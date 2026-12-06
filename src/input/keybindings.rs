@@ -83,9 +83,16 @@ pub(crate) fn resolve_prefix_binding(
     keybinds: &Keybinds,
     key: &TerminalKey,
 ) -> Option<KeybindMatch> {
+    let generated_key = generated_character_key(key);
+    // Some layouts report AltGr as text without a shortcut modifier.
+    // Match that character instead of the underlying unmodified key.
+    if key.modifiers.is_empty() && matches!(key.code, KeyCode::Char(_)) {
+        let key = generated_key.as_ref().unwrap_or(key);
+        return resolve_exact_binding(keybinds, key, KeybindDispatch::Prefix);
+    }
     resolve_exact_binding(keybinds, key, KeybindDispatch::Prefix).or_else(|| {
-        generated_character_key(key).and_then(|generated_key| {
-            resolve_exact_binding(keybinds, &generated_key, KeybindDispatch::Prefix)
+        generated_key.as_ref().and_then(|generated_key| {
+            resolve_exact_binding(keybinds, generated_key, KeybindDispatch::Prefix)
         })
     })
 }
@@ -330,5 +337,24 @@ mod tests {
             resolve_prefix_binding(&keybinds, &key),
             Some(KeybindMatch::Action(KeybindAction::Help))
         ));
+    }
+
+    #[test]
+    fn prefix_uses_unmodified_character_reported_as_terminal_text() {
+        let keybinds = Keybinds::default();
+        let key = crate::input::parse_terminal_key_sequence("\x1b[119;1;45u").unwrap();
+        assert!(matches!(
+            resolve_prefix_binding(&keybinds, &key),
+            Some(KeybindMatch::Action(KeybindAction::SplitHorizontal))
+        ));
+
+        let plain_w = TerminalKey::new(KeyCode::Char('w'), KeyModifiers::empty());
+        assert!(matches!(
+            resolve_prefix_binding(&keybinds, &plain_w),
+            Some(KeybindMatch::Action(KeybindAction::WorkspacePicker))
+        ));
+
+        let unbound_text = plain_w.with_generated_text(Some("€".into()));
+        assert!(resolve_prefix_binding(&keybinds, &unbound_text).is_none());
     }
 }
