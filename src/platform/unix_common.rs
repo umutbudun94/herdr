@@ -444,6 +444,12 @@ pub(crate) fn create_remote_ssh_config_dir(control_socket_name: &str) -> std::io
     if bases.first() != Some(&short_tmp) {
         bases.push(short_tmp);
     }
+    // Every remote CLI call makes these entries under its own pid. A process
+    // that dies before its cleanup runs leaves them behind for good, so clear
+    // the ones whose process is gone before adding new ones.
+    for base in &bases {
+        sweep_stale_remote_ssh_entries(base, crate::platform::process_exists);
+    }
 
     let mut last_error = None;
     let mut path_fits = false;
@@ -481,6 +487,68 @@ pub(crate) fn create_remote_ssh_config_dir(control_socket_name: &str) -> std::io
         },
         message,
     ))
+}
+
+/// Name prefixes of the per-process SSH entries a remote CLI call creates in
+/// the temp dir: its private config dir and its local bridge sockets.
+const REMOTE_SSH_ENTRY_PREFIXES: [&str; 4] =
+    ["herdr-ssh-", "herdr-api-ssh-", "herdr-s-", "herdr-api-"];
+
+/// Returns the pid a herdr remote SSH entry name was made for, and whether
+/// the entry is a socket (as opposed to a config dir).
+fn remote_ssh_entry_owner_pid(name: &str) -> Option<(u32, bool)> {
+    let prefix = REMOTE_SSH_ENTRY_PREFIXES
+        .iter()
+        .find(|prefix| name.starts_with(**prefix))?;
+    let rest = &name[prefix.len()..];
+    let (pid, suffix) = rest.split_once('-')?;
+    if pid.is_empty() || !pid.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    let pid = pid.parse().ok()?;
+    if let Some(id) = suffix.strip_suffix(".sock") {
+        let hex = !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_hexdigit());
+        return hex.then_some((pid, true));
+    }
+    let attempt = *prefix == "herdr-ssh-"
+        && !suffix.is_empty()
+        && suffix.bytes().all(|byte| byte.is_ascii_digit());
+    attempt.then_some((pid, false))
+}
+
+/// Removes this user's herdr remote SSH entries in `base` whose process no
+/// longer exists. Entries of live processes, of other users, and anything not
+/// shaped exactly like one (including symlinks) are left alone.
+fn sweep_stale_remote_ssh_entries(base: &Path, process_exists: impl Fn(u32) -> bool) {
+    use std::os::unix::fs::{FileTypeExt as _, MetadataExt as _};
+
+    let Ok(entries) = std::fs::read_dir(base) else {
+        return;
+    };
+    let uid = unsafe { libc::geteuid() };
+    let own_pid = std::process::id();
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some((pid, socket)) = name.to_str().and_then(remote_ssh_entry_owner_pid) else {
+            continue;
+        };
+        if pid == own_pid || process_exists(pid) {
+            continue;
+        }
+        let path = entry.path();
+        let Ok(metadata) = std::fs::symlink_metadata(&path) else {
+            continue;
+        };
+        if metadata.uid() != uid {
+            continue;
+        }
+        let file_type = metadata.file_type();
+        if socket && file_type.is_socket() {
+            let _ = std::fs::remove_file(&path);
+        } else if !socket && file_type.is_dir() {
+            let _ = std::fs::remove_dir_all(&path);
+        }
+    }
 }
 
 pub(crate) fn create_remote_ssh_config_file(path: &Path) -> std::io::Result<std::fs::File> {
@@ -843,6 +911,82 @@ impl Drop for PinnedSshControlSocket {
 #[cfg(test)]
 mod shared_ssh_tests {
     use super::*;
+
+    #[test]
+    fn remote_ssh_entry_names_parse_to_their_pid() {
+        assert_eq!(
+            remote_ssh_entry_owner_pid("herdr-ssh-42-0"),
+            Some((42, false))
+        );
+        assert_eq!(
+            remote_ssh_entry_owner_pid("herdr-ssh-42-0123456789abcdef0123456789abcdef.sock"),
+            Some((42, true))
+        );
+        assert_eq!(
+            remote_ssh_entry_owner_pid("herdr-api-ssh-7-0123456789abcdef.sock"),
+            Some((7, true))
+        );
+        assert_eq!(
+            remote_ssh_entry_owner_pid("herdr-s-7-0123abcd.sock"),
+            Some((7, true))
+        );
+        assert_eq!(
+            remote_ssh_entry_owner_pid("herdr-api-7-0123abcd.sock"),
+            Some((7, true))
+        );
+        for name in [
+            "herdr-ssh-agent-42",
+            "herdr-ssh-metadata-42",
+            "herdr-ssh-42-",
+            "herdr-ssh-x-1",
+            "herdr-api-7-notes.txt",
+            "herdr-s-7-0.sock.bak",
+            "herdr-api-ssh-7-0",
+            "other-42-0",
+        ] {
+            assert_eq!(remote_ssh_entry_owner_pid(name), None, "{name}");
+        }
+    }
+
+    #[test]
+    fn sweep_removes_only_entries_of_exited_processes() {
+        use std::os::unix::net::UnixListener;
+
+        let base = std::env::temp_dir().join(format!(
+            "hsw-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|elapsed| elapsed.as_nanos())
+                .unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&base).unwrap();
+        let dead_dir = base.join("herdr-ssh-1001-0");
+        let live_dir = base.join("herdr-ssh-1002-0");
+        std::fs::create_dir(&dead_dir).unwrap();
+        std::fs::write(dead_dir.join("config"), b"Host *\n").unwrap();
+        std::fs::create_dir(&live_dir).unwrap();
+        let dead_socket = base.join("herdr-api-ssh-1001-00ff.sock");
+        let live_socket = base.join("herdr-api-ssh-1002-00ff.sock");
+        let dead_listener = UnixListener::bind(&dead_socket).unwrap();
+        let live_listener = UnixListener::bind(&live_socket).unwrap();
+        // Right name, wrong kind: a plain file never matches a socket name.
+        let plain = base.join("herdr-s-1001-00ff.sock");
+        std::fs::write(&plain, b"").unwrap();
+        let unrelated = base.join("herdr-ssh-agent-1001");
+        std::fs::create_dir(&unrelated).unwrap();
+
+        sweep_stale_remote_ssh_entries(&base, |pid| pid == 1002);
+
+        assert!(!dead_dir.exists());
+        assert!(!dead_socket.exists());
+        assert!(live_dir.exists());
+        assert!(live_socket.exists());
+        assert!(plain.exists());
+        assert!(unrelated.exists());
+        drop((dead_listener, live_listener));
+        std::fs::remove_dir_all(&base).unwrap();
+    }
 
     #[test]
     fn pinned_ssh_socket_connects_old_listener_after_original_is_replaced() {
