@@ -1,7 +1,7 @@
 #!/bin/sh
 # managed by herdr; reinstalling the integration replaces this file.
 # HERDR_INTEGRATION_ID=cursor
-# HERDR_INTEGRATION_VERSION=2
+# HERDR_INTEGRATION_VERSION=3
 
 [ "${1:-}" = "session" ] || exit 0
 [ "${HERDR_ENV:-}" = "1" ] || exit 0
@@ -36,7 +36,7 @@ session_id = first_text("session_id", "sessionId", "conversation_id", "conversat
 if session_id is None:
     raise SystemExit(0)
 
-seq = time.time_ns()
+seq = (time.time_ns() if hasattr(time, "time_ns") else int(time.time() * 1_000_000_000))
 request = json.dumps({
     "id": f"herdr:cursor:{seq}",
     "method": "pane.report_agent_session",

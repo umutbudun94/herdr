@@ -1435,7 +1435,7 @@ fn codex_v2_integration_status_is_outdated() {
 
     assert_eq!(codex.path, hook_path);
     assert_eq!(codex.installed_version, Some(2));
-    assert_eq!(codex.expected_version, 10);
+    assert_eq!(codex.expected_version, 11);
     assert_eq!(codex.state, IntegrationStatusKind::Outdated);
 
     std::env::remove_var("HOME");
@@ -4238,7 +4238,7 @@ fn install_qwen_writes_session_hook_and_preserves_settings() {
     assert!(settings.get("permissions").is_some());
     let hook_asset = fs::read_to_string(&installed.hook_path).unwrap();
     assert!(hook_asset.contains("HERDR_INTEGRATION_ID=qwen"));
-    assert!(hook_asset.contains("HERDR_INTEGRATION_VERSION=2"));
+    assert!(hook_asset.contains("HERDR_INTEGRATION_VERSION=3"));
     assert!(hook_asset.contains("herdr:qwen"));
 
     install_qwen().unwrap();
@@ -4428,6 +4428,50 @@ fn letta_session_hook_is_silent_and_encodes_default_conversation() {
         std::env::remove_var("HOME");
     }
     let _ = fs::remove_dir_all(base);
+}
+
+#[test]
+fn bundled_unix_hooks_fall_back_when_time_ns_is_missing() {
+    // Python 3.6 has no time.time_ns(); every hook must fall back to time.time().
+    let guarded = "time.time_ns() if hasattr(time, \"time_ns\")";
+    for (name, asset) in [
+        (
+            "antigravity_cli",
+            include_str!("assets/antigravity_cli/herdr-agent-state.sh"),
+        ),
+        ("claude", include_str!("assets/claude/herdr-agent-state.sh")),
+        ("codex", include_str!("assets/codex/herdr-agent-state.sh")),
+        (
+            "copilot",
+            include_str!("assets/copilot/herdr-agent-state.sh"),
+        ),
+        ("cursor", include_str!("assets/cursor/herdr-agent-state.sh")),
+        ("devin", include_str!("assets/devin/herdr-agent-state.sh")),
+        ("droid", include_str!("assets/droid/herdr-agent-state.sh")),
+        ("grok", include_str!("assets/grok/herdr-agent-state.sh")),
+        ("kimi", include_str!("assets/kimi/herdr-agent-state.sh")),
+        ("letta", include_str!("assets/letta/herdr-agent-session.sh")),
+        (
+            "mastracode",
+            include_str!("assets/mastracode/herdr-agent-state.sh"),
+        ),
+        (
+            "qodercli",
+            include_str!("assets/qodercli/herdr-agent-state.sh"),
+        ),
+        ("qwen", include_str!("assets/qwen/herdr-agent-session.sh")),
+    ] {
+        assert!(
+            asset.contains(guarded),
+            "{name} hook lost its time_ns fallback"
+        );
+        for (index, _) in asset.match_indices("time.time_ns()") {
+            assert!(
+                asset[index..].starts_with(guarded),
+                "{name} hook calls time.time_ns() without a fallback"
+            );
+        }
+    }
 }
 
 #[cfg(unix)]
@@ -5228,7 +5272,7 @@ fn install_antigravity_cli_writes_hook_and_updates_hooks_json() {
 }
 
 #[test]
-fn antigravity_cli_v3_install_is_outdated_until_reinstalled() {
+fn antigravity_cli_v4_install_is_outdated_until_reinstalled() {
     let _lock = integration_env_lock();
     let base = unique_base();
     let agy_dir = base.join(".gemini").join("config");
@@ -5237,7 +5281,7 @@ fn antigravity_cli_v3_install_is_outdated_until_reinstalled() {
     fs::write(
         hook_dir.join(ANTIGRAVITY_CLI_HOOK_INSTALL_NAME),
         ANTIGRAVITY_CLI_HOOK_ASSET
-            .replace("HERDR_INTEGRATION_VERSION=4", "HERDR_INTEGRATION_VERSION=3"),
+            .replace("HERDR_INTEGRATION_VERSION=5", "HERDR_INTEGRATION_VERSION=4"),
     )
     .unwrap();
     std::env::set_var(ANTIGRAVITY_CLI_CONFIG_DIR_ENV_VAR, &agy_dir);
@@ -5250,8 +5294,8 @@ fn antigravity_cli_v3_install_is_outdated_until_reinstalled() {
     };
     let outdated = status();
     assert_eq!(outdated.state, IntegrationStatusKind::Outdated);
-    assert_eq!(outdated.installed_version, Some(3));
-    assert_eq!(outdated.expected_version, 4);
+    assert_eq!(outdated.installed_version, Some(4));
+    assert_eq!(outdated.expected_version, 5);
 
     install_antigravity_cli().unwrap();
     assert_eq!(status().state, IntegrationStatusKind::Current);
