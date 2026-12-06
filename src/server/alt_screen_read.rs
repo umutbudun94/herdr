@@ -11,6 +11,11 @@ use crate::terminal::{ScreenSnapshot, TerminalId, TerminalRuntime, UpwardMerge};
 const INITIAL_QUIET: Duration = Duration::from_millis(10);
 const OUTPUT_QUIET: Duration = Duration::from_millis(10);
 const STEP_TIMEOUT: Duration = Duration::from_millis(120);
+// An upward step that expired without a redraw may only mean the program is
+// slow. Wait this long again (scaled by the slowest redraw seen in this read)
+// before taking the silence as the top of the history.
+const MIN_TOP_SETTLE: Duration = Duration::from_millis(360);
+const MAX_TOP_SETTLE: Duration = Duration::from_millis(880);
 const MAX_DURATION: Duration = Duration::from_secs(15);
 const MAX_RESTORE_DURATION: Duration = Duration::from_secs(5);
 const WHEEL_STEP_EVENTS: usize = 3;
@@ -47,6 +52,9 @@ pub(crate) struct PendingAltScreenRead {
     upward_events: usize,
     reached_top: bool,
     valid: bool,
+    step_started_at: Instant,
+    slowest_redraw: Duration,
+    top_settle_pending: bool,
 }
 
 impl PendingAltScreenRead {
@@ -85,6 +93,9 @@ impl PendingAltScreenRead {
             upward_events: 0,
             reached_top: false,
             valid: true,
+            step_started_at: now,
+            slowest_redraw: Duration::ZERO,
+            top_settle_pending: false,
         }
     }
 
@@ -298,12 +309,25 @@ impl PendingAltScreenRead {
                 );
                 match merge {
                     UpwardMerge::Advanced { .. } => {
+                        self.slowest_redraw = self
+                            .slowest_redraw
+                            .max(now.saturating_duration_since(self.step_started_at));
                         self.previous = snapshot;
                         if self.history.len() >= self.lines {
                             self.start_restore(runtime, now, Some(snapshot_seq))
                         } else {
                             self.start_harvest(runtime, now, snapshot_seq)
                         }
+                    }
+                    UpwardMerge::Unchanged if step_expired && !self.top_settle_pending => {
+                        // A slow redraw lands in this extra wait and the climb
+                        // continues; only a step still unchanged after it is
+                        // taken as the top.
+                        self.top_settle_pending = true;
+                        self.step_observed_output = false;
+                        self.step_deadline = now + self.top_settle_window();
+                        self.next_poll_at = self.step_deadline;
+                        Some(self)
                     }
                     UpwardMerge::Unchanged if step_expired => {
                         self.reached_top = true;
@@ -390,7 +414,15 @@ impl PendingAltScreenRead {
         Some(self)
     }
 
+    fn top_settle_window(&self) -> Duration {
+        self.slowest_redraw
+            .saturating_mul(2)
+            .clamp(MIN_TOP_SETTLE, MAX_TOP_SETTLE)
+    }
+
     fn arm_step(&mut self, baseline_seq: u64, now: Instant) {
+        self.step_started_at = now;
+        self.top_settle_pending = false;
         self.observed_content_seq = baseline_seq;
         self.output_quiet_until = None;
         self.step_observed_output = false;
@@ -988,6 +1020,112 @@ mod tests {
             response_text(&response_rx),
             "13\n14\n15\n16\n17\n18\n19\n20\n"
         );
+
+        drop(runtime);
+        drop(_guard);
+        rt.shutdown_timeout(Duration::from_millis(100));
+    }
+
+    #[test]
+    fn slow_redraw_after_the_step_timeout_continues_the_climb() {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime");
+        let _guard = rt.enter();
+        let initial = ["16", "17", "18", "19", "20"];
+        let (runtime, mut input_rx) = TerminalRuntime::test_with_channel_capacity(20, 5, 8);
+        runtime.test_process_pty_bytes(&draw(&initial, true));
+        let started = Instant::now();
+        let (pending, response_rx) = pending_read(&runtime, started, 11);
+        let harvest_started = started + INITIAL_QUIET + STEP_TIMEOUT;
+
+        let pending = pending
+            .poll(Some(&runtime), started + INITIAL_QUIET)
+            .expect("bottom probe");
+        input_rx.try_recv().expect("bottom wheel probe");
+        let pending = pending
+            .poll(Some(&runtime), harvest_started)
+            .expect("history harvest");
+        input_rx.try_recv().expect("upward wheel batch");
+
+        let pending = pending
+            .poll(Some(&runtime), harvest_started + STEP_TIMEOUT)
+            .expect("a step without a redraw yet must not end the climb");
+        assert!(input_rx.try_recv().is_err(), "no restore before the settle");
+
+        let redraw_at = harvest_started + Duration::from_millis(130);
+        runtime.test_process_pty_bytes(&draw(&["13", "14", "15", "16", "17"], false));
+        let pending = pending
+            .poll(Some(&runtime), redraw_at + Duration::from_millis(1))
+            .expect("slow redraw coalescing");
+        let pending = pending
+            .poll(Some(&runtime), redraw_at + Duration::from_millis(11))
+            .expect("slow redraw advances the climb");
+        input_rx.try_recv().expect("next upward wheel batch");
+
+        runtime.test_process_pty_bytes(&draw(&["10", "11", "12", "13", "14"], false));
+        let pending = pending
+            .poll(Some(&runtime), redraw_at + Duration::from_millis(12))
+            .expect("second redraw coalescing");
+        let pending = pending
+            .poll(Some(&runtime), redraw_at + Duration::from_millis(22))
+            .expect("viewport restore");
+        input_rx.try_recv().expect("restore wheel batch");
+
+        runtime.test_process_pty_bytes(&draw(&initial, false));
+        let pending = pending
+            .poll(Some(&runtime), redraw_at + Duration::from_millis(23))
+            .expect("restore redraw coalescing");
+        assert!(pending
+            .poll(Some(&runtime), redraw_at + Duration::from_millis(33))
+            .is_none());
+        assert_eq!(
+            response_text(&response_rx),
+            "10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n"
+        );
+
+        drop(runtime);
+        drop(_guard);
+        rt.shutdown_timeout(Duration::from_millis(100));
+    }
+
+    #[test]
+    fn silent_top_completes_after_the_settle_window() {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime");
+        let _guard = rt.enter();
+        let initial = ["16", "17", "18", "19", "20"];
+        let (runtime, mut input_rx) = TerminalRuntime::test_with_channel_capacity(20, 5, 8);
+        runtime.test_process_pty_bytes(&draw(&initial, true));
+        let started = Instant::now();
+        let (pending, response_rx) = pending_read(&runtime, started, 8);
+        let harvest_started = started + INITIAL_QUIET + STEP_TIMEOUT;
+
+        let pending = pending
+            .poll(Some(&runtime), started + INITIAL_QUIET)
+            .expect("bottom probe");
+        input_rx.try_recv().expect("bottom wheel probe");
+        let pending = pending
+            .poll(Some(&runtime), harvest_started)
+            .expect("history harvest");
+        input_rx.try_recv().expect("upward wheel batch");
+
+        let pending = pending
+            .poll(Some(&runtime), harvest_started + STEP_TIMEOUT)
+            .expect("settle before taking silence as the top");
+        assert!(input_rx.try_recv().is_err());
+        let top_at = harvest_started + STEP_TIMEOUT + MIN_TOP_SETTLE;
+        let pending = pending
+            .poll(Some(&runtime), top_at)
+            .expect("restore after the settle window");
+        input_rx.try_recv().expect("restore wheel batch");
+        assert!(pending
+            .poll(Some(&runtime), top_at + STEP_TIMEOUT)
+            .is_none());
+        assert_eq!(response_text(&response_rx), "16\n17\n18\n19\n20\n");
 
         drop(runtime);
         drop(_guard);
