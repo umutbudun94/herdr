@@ -166,6 +166,15 @@ const SHUTDOWN_API_TIMEOUT: Duration = Duration::from_secs(5);
 /// avoid reintroducing the idle CPU spin.
 const CLIENT_ACCEPT_POLL_INTERVAL: Duration = Duration::from_millis(250);
 
+/// Longest the idle loop sleeps on Unix, where a new client connection wakes
+/// it directly (see [`client_listener_readable`]). The loop still wakes this
+/// often to notice state that is set without a wake-up, such as the API stop
+/// flag.
+#[cfg(unix)]
+const IDLE_LOOP_WAKE_INTERVAL: Duration = Duration::from_secs(1);
+#[cfg(not(unix))]
+const IDLE_LOOP_WAKE_INTERVAL: Duration = CLIENT_ACCEPT_POLL_INTERVAL;
+
 // Split shell redraws need several early updates; sustained output still coalesces.
 const INTERACTIVE_RENDER_BUDGET: u8 = 16;
 const INTERACTIVE_RENDER_WINDOW: Duration = Duration::from_millis(32);
@@ -198,6 +207,10 @@ pub struct HeadlessServer {
     api_server: Option<api::ServerHandle>,
     #[cfg(unix)]
     client_listener: LocalListener,
+    /// Whether the last accept pass emptied the listener backlog. Only then
+    /// does the idle loop wait for readiness instead of polling.
+    #[cfg(unix)]
+    client_listener_drained: bool,
     client_socket_path: PathBuf,
     client_socket_identity: SocketFileIdentity,
     clients: HashMap<u64, ClientConnection>,
@@ -355,6 +368,8 @@ impl HeadlessServer {
             api_server,
             #[cfg(unix)]
             client_listener: listener,
+            #[cfg(unix)]
+            client_listener_drained: false,
             client_socket_path: client_path,
             client_socket_identity,
             clients: HashMap::new(),
@@ -614,8 +629,8 @@ impl HeadlessServer {
                     needs_render,
                     self.git_refresh_scheduled(),
                 )
-                .map(|deadline| deadline.min(now + CLIENT_ACCEPT_POLL_INTERVAL))
-                .or(Some(now + CLIENT_ACCEPT_POLL_INTERVAL));
+                .map(|deadline| deadline.min(now + IDLE_LOOP_WAKE_INTERVAL))
+                .or(Some(now + IDLE_LOOP_WAKE_INTERVAL));
             let next_deadline = self
                 .pending_alt_screen_reads
                 .iter()
@@ -623,6 +638,12 @@ impl HeadlessServer {
                 .fold(next_deadline, |deadline, pending| {
                     Some(deadline.map_or(pending, |current| current.min(pending)))
                 });
+            #[cfg(unix)]
+            let listener_ready =
+                client_listener_readable(&self.client_listener, self.client_listener_drained);
+            // Windows accepts clients on a dedicated thread that reports over a channel.
+            #[cfg(not(unix))]
+            let listener_ready = std::future::pending::<()>();
             let event = {
                 tokio::select! {
                     maybe_api = self.app.api_rx.recv() => match maybe_api {
@@ -638,6 +659,7 @@ impl HeadlessServer {
                         None => LoopEvent::Timer,
                     },
                     _ = sleep_until_or_pending(next_deadline) => LoopEvent::Timer,
+                    _ = listener_ready => LoopEvent::Timer,
                     _ = self.app.render_notify.notified() => LoopEvent::RenderRequested,
                 }
             };
@@ -1044,15 +1066,17 @@ impl HeadlessServer {
     /// Accepts pending client connections from the non-blocking listener.
     #[cfg(unix)]
     fn accept_client_connections(&mut self) -> io::Result<()> {
-        if self.handoff_in_progress {
-            return reject_pending_client_connections(&self.client_listener);
-        }
-        accept_pending_client_connections(
-            &self.client_listener,
-            &mut self.next_client_id,
-            &self.should_quit,
-            &self.server_event_tx,
-        )
+        self.client_listener_drained = if self.handoff_in_progress {
+            reject_pending_client_connections(&self.client_listener)?
+        } else {
+            accept_pending_client_connections(
+                &self.client_listener,
+                &mut self.next_client_id,
+                &self.should_quit,
+                &self.server_event_tx,
+            )?
+        };
+        Ok(())
     }
 
     /// Windows named-pipe clients can block in connect unless the server has a
@@ -3415,6 +3439,33 @@ impl Drop for HeadlessServer {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/// Resolves when a client connection is waiting on the listener, so the idle
+/// loop can accept it without polling. Falls back to the old accept poll if
+/// the listener cannot be registered with the runtime.
+#[cfg(unix)]
+async fn client_listener_readable(listener: &LocalListener, drained: bool) {
+    use std::os::fd::AsFd;
+
+    if !drained {
+        // Connections are still queued (an accept failed or was cut short):
+        // waiting for readiness would return at once, so poll as before.
+        tokio::time::sleep(CLIENT_ACCEPT_POLL_INTERVAL).await;
+        return;
+    }
+    let LocalListener::UdSocket(listener) = listener;
+    match tokio::io::unix::AsyncFd::with_interest(listener.as_fd(), tokio::io::Interest::READABLE) {
+        Ok(fd) => {
+            if fd.readable().await.is_err() {
+                tokio::time::sleep(CLIENT_ACCEPT_POLL_INTERVAL).await;
+            }
+        }
+        Err(err) => {
+            debug!(err = %err, "client listener readiness unavailable; polling");
+            tokio::time::sleep(CLIENT_ACCEPT_POLL_INTERVAL).await;
+        }
+    }
+}
 
 /// Sleep until a deadline, or return pending if none.
 async fn sleep_until_or_pending(deadline: Option<Instant>) {
