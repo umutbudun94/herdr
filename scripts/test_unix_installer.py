@@ -172,6 +172,25 @@ exec {sha256sum} "$@"
         self.assertFalse((self.root / "curl-called").exists())
         self.assertEqual(installed.read_bytes(), b"existing-herdr\n")
 
+    def test_path_check_ignores_trailing_slashes_but_not_partial_entries(self) -> None:
+        for path_suffix, install_suffix, warns in (
+            ("", "", False),
+            ("///", "", False),
+            ("", "/", False),
+            ("-other/", "", True),
+        ):
+            with self.subTest(path_suffix=path_suffix, install_suffix=install_suffix):
+                (self.bin_dir / "sha256sum").unlink(missing_ok=True)
+                result = self._run_installer(
+                    self.expected_sha256,
+                    extra_env={
+                        "PATH": f"{self.bin_dir}:{self.install_dir}{path_suffix}",
+                        "HERDR_INSTALL_DIR": f"{self.install_dir}{install_suffix}",
+                    },
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("is not in your PATH" in result.stdout, warns)
+
     def test_missing_uname_operating_system_flag_keeps_linux_supported(self) -> None:
         result = self._run_installer(
             self.expected_sha256,
