@@ -317,7 +317,13 @@ fn config_check(args: &[String]) -> std::io::Result<i32> {
         }
     }
 
-    let diagnostics = crate::config::Config::load().diagnostics;
+    let loaded = crate::config::Config::load();
+    let mut diagnostics = loaded.diagnostics;
+    diagnostics.extend(
+        loaded
+            .config
+            .default_shell_diagnostic(std::env::var_os("PATH")),
+    );
     if diagnostics.is_empty() {
         println!("config: ok");
     } else {

@@ -134,6 +134,22 @@ impl Config {
         }
     }
 
+    /// Reports a `[terminal] default_shell` that cannot be launched: a path
+    /// that is not a file, or a bare name not found on `path_env`. Herdr
+    /// otherwise starts with this config and then fails to open any pane.
+    pub(crate) fn default_shell_diagnostic(
+        &self,
+        path_env: Option<std::ffi::OsString>,
+    ) -> Option<String> {
+        let shell = self.terminal.default_shell.trim();
+        if shell.is_empty() || shell_is_launchable(shell, path_env) {
+            return None;
+        }
+        Some(format!(
+            "terminal.default_shell = \"{shell}\" was not found; panes cannot start until it names an installed shell"
+        ))
+    }
+
     pub(crate) fn invalid_headless_size_diagnostic(&self) -> Option<String> {
         (self.server.headless_cols == 0 || self.server.headless_rows == 0).then(|| {
             format!(
@@ -196,9 +212,77 @@ pub(crate) fn keybindings_from_profile_toml(profile: &str) -> Result<LiveKeybind
         .map_err(|diagnostics| diagnostics.join("; "))
 }
 
+fn shell_is_launchable(shell: &str, path_env: Option<std::ffi::OsString>) -> bool {
+    let candidate = std::path::Path::new(shell);
+    if candidate.is_absolute() || candidate.components().count() > 1 {
+        return candidate.is_file();
+    }
+    let mut names = vec![shell.to_string()];
+    if cfg!(windows) && candidate.extension().is_none() {
+        names.push(format!("{shell}.exe"));
+    }
+    path_env
+        .iter()
+        .flat_map(std::env::split_paths)
+        .any(|dir| names.iter().any(|name| dir.join(name).is_file()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn default_shell_diagnostic_reports_missing_shells_only() {
+        let dir = std::env::temp_dir().join(format!(
+            "herdr-default-shell-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let shell_path = dir.join("myshell");
+        std::fs::write(&shell_path, "").unwrap();
+        let path_env = Some(std::ffi::OsString::from(dir.as_os_str()));
+        let config_with = |shell: &str| {
+            let mut config = Config::default();
+            config.terminal.default_shell = shell.to_string();
+            config
+        };
+
+        assert_eq!(
+            config_with("").default_shell_diagnostic(path_env.clone()),
+            None
+        );
+        assert_eq!(
+            config_with("myshell").default_shell_diagnostic(path_env.clone()),
+            None
+        );
+        assert_eq!(
+            config_with(&shell_path.display().to_string()).default_shell_diagnostic(None),
+            None
+        );
+
+        let missing = dir.join("zsh-does-not-exist").display().to_string();
+        let diagnostic = config_with(&missing)
+            .default_shell_diagnostic(path_env.clone())
+            .unwrap();
+        assert!(
+            diagnostic.starts_with("terminal.default_shell = "),
+            "{diagnostic}"
+        );
+        assert!(diagnostic.contains(&missing), "{diagnostic}");
+        assert!(config_with("not-a-shell-on-path")
+            .default_shell_diagnostic(path_env.clone())
+            .is_some());
+        // A directory is not a launchable shell.
+        assert!(config_with(&dir.display().to_string())
+            .default_shell_diagnostic(None)
+            .is_some());
+
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     #[test]
     fn local_keybindings_profile_preserves_plus_prefixes() {
