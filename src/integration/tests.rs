@@ -1534,6 +1534,69 @@ fn install_codex_is_idempotent_for_hook_entries_and_feature_flag() {
     let _ = fs::remove_dir_all(base);
 }
 
+#[cfg(unix)]
+#[test]
+fn install_codex_replaces_unquoted_legacy_session_hook() {
+    let _lock = integration_env_lock();
+    let base = unique_base();
+    let home = base.join("home");
+    let codex_dir = home.join(".codex");
+    fs::create_dir_all(&codex_dir).unwrap();
+    let hook_path = codex_dir.join(CODEX_HOOK_INSTALL_NAME);
+    let keep = json!({"type": "command", "command": "printf keep", "timeout": 3});
+    let hooks = json!({
+        "hooks": {
+            "SessionStart": [
+                {"hooks": [keep.clone()]},
+                {"hooks": [{"type": "command", "command": format!("bash {} session", hook_path.display()), "timeout": 10}]},
+                {"hooks": [{"type": "command", "command": hook_command(&hook_path, Some("session")), "timeout": 10}]}
+            ]
+        }
+    });
+    fs::write(
+        codex_dir.join("hooks.json"),
+        serde_json::to_string(&hooks).unwrap(),
+    )
+    .unwrap();
+    fs::write(codex_dir.join("config.toml"), "[features]\nhooks = true\n").unwrap();
+    std::env::set_var("HOME", &home);
+
+    install_codex().unwrap();
+    install_codex().unwrap();
+
+    let hooks: Value =
+        serde_json::from_str(&fs::read_to_string(codex_dir.join("hooks.json")).unwrap()).unwrap();
+    let commands: Vec<&str> = hooks["hooks"]["SessionStart"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|entry| entry["hooks"].as_array().unwrap())
+        .map(|hook| hook["command"].as_str().unwrap())
+        .collect();
+    let owned = hook_command(&hook_path, Some("session"));
+    assert_eq!(commands, ["printf keep", owned.as_str()]);
+
+    std::env::remove_var("HOME");
+    let _ = fs::remove_dir_all(base);
+}
+
+#[cfg(unix)]
+#[test]
+fn hook_command_variants_include_unquoted_bash_form_only_for_shell_safe_paths() {
+    let variants = hook_command_variants(
+        Path::new("/tmp/codex/herdr-agent-state.sh"),
+        Some("session"),
+    );
+    assert!(variants.contains(&"bash '/tmp/codex/herdr-agent-state.sh' session".to_string()));
+    assert!(variants.contains(&"bash /tmp/codex/herdr-agent-state.sh session".to_string()));
+
+    let variants = hook_command_variants(
+        Path::new("/tmp/my codex/herdr-agent-state.sh"),
+        Some("session"),
+    );
+    assert!(!variants.contains(&"bash /tmp/my codex/herdr-agent-state.sh session".to_string()));
+}
+
 #[test]
 fn codex_config_merges_hooks_into_quoted_features_table() {
     let content = "\"model\" = \"gpt-5\"\n\n[\"features\"]\n\n[\"tui\"]\ntheme = \"dark\"\n";
