@@ -57,6 +57,26 @@ pub(crate) fn legacy_bash_hook_command(hook_path: &Path, action: Option<&str>) -
     command
 }
 
+/// The same `bash <path> <action>` command with the path left unquoted, as
+/// written by hand or by older installers. Only returned when the path needs
+/// no shell quoting, so the unquoted command runs the same file.
+pub(crate) fn unquoted_bash_hook_command(hook_path: &Path, action: Option<&str>) -> Option<String> {
+    let path = hook_path.display().to_string();
+    let shell_safe = !path.is_empty()
+        && path
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || "/._-+@%:,=".contains(ch));
+    if !shell_safe {
+        return None;
+    }
+    let mut command = format!("bash {path}");
+    if let Some(action) = action {
+        command.push(' ');
+        command.push_str(action);
+    }
+    Some(command)
+}
+
 #[cfg(windows)]
 fn windows_command_quote(value: &str) -> String {
     format!("\"{}\"", value.replace('"', "\\\""))
