@@ -3,7 +3,7 @@
 # managed by herdr; reinstalling or updating the integration overwrites this file.
 # add custom hooks beside this file instead of editing it.
 # HERDR_INTEGRATION_ID=devin
-# HERDR_INTEGRATION_VERSION=3
+# HERDR_INTEGRATION_VERSION=4
 
 set -eu
 
@@ -23,7 +23,7 @@ esac
 command -v python3 >/dev/null 2>&1 || exit 0
 
 HERDR_HOOK_INPUT_FILE="$hook_input_file" python3 - <<'PY'
-from __future__ import annotations
+from typing import Optional
 
 import json
 import os
@@ -36,7 +36,7 @@ SOURCE = "herdr:devin"
 AGENT = "devin"
 
 
-def load_hook_input(path: str | None) -> dict:
+def load_hook_input(path: Optional[str]) -> dict:
     if not path:
         return {}
     try:
@@ -50,7 +50,7 @@ def load_hook_input(path: str | None) -> dict:
         return {}
 
 
-def load_session_list(project_dir: str | None):
+def load_session_list(project_dir: Optional[str]):
     injected = os.environ.get("HERDR_DEVIN_LIST_JSON")
     if injected is not None:
         try:
@@ -64,8 +64,9 @@ def load_session_list(project_dir: str | None):
         result = subprocess.run(
             cmd,
             cwd=project_dir or None,
-            capture_output=True,
-            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            universal_newlines=True,
             timeout=2,
             check=False,
         )
@@ -82,7 +83,7 @@ def load_session_list(project_dir: str | None):
         return []
 
 
-def normalize_path(path: str | None) -> str | None:
+def normalize_path(path: Optional[str]) -> Optional[str]:
     if not isinstance(path, str) or not path:
         return None
     try:
@@ -91,7 +92,7 @@ def normalize_path(path: str | None) -> str | None:
         return path
 
 
-def hook_session_id(hook_input: dict) -> str | None:
+def hook_session_id(hook_input: dict) -> Optional[str]:
     for key in ("session_id", "sessionId"):
         value = hook_input.get(key)
         if isinstance(value, str) and value:
@@ -113,7 +114,7 @@ def allow_session_list_fallback(hook_input: dict) -> bool:
     return True
 
 
-def resolve_session_id(project_dir: str, hook_input: dict) -> str | None:
+def resolve_session_id(project_dir: str, hook_input: dict) -> Optional[str]:
     direct = hook_session_id(hook_input)
     if direct:
         return direct
@@ -143,7 +144,7 @@ if not pane_id or not socket_path:
     raise SystemExit(0)
 
 request_id = f"{SOURCE}:{int(time.time() * 1000)}:{random.randrange(1_000_000):06d}"
-report_seq = time.time_ns()
+report_seq = (time.time_ns() if hasattr(time, "time_ns") else int(time.time() * 1_000_000_000))
 
 session_id = resolve_session_id(project_dir, hook_input)
 if not session_id:

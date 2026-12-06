@@ -1,7 +1,7 @@
 #!/bin/sh
 # managed by herdr; reinstalling the integration replaces this file.
 # HERDR_INTEGRATION_ID=letta
-# HERDR_INTEGRATION_VERSION=2
+# HERDR_INTEGRATION_VERSION=3
 
 [ "${1:-}" = "session" ] || exit 0
 [ "${HERDR_ENV:-}" = "1" ] || exit 0
@@ -40,7 +40,7 @@ try:
     args = [
         command, "pane", "report-agent-session", os.environ["HERDR_PANE_ID"],
         "--source", "herdr:letta", "--agent", "letta",
-        "--agent-session-id", session_id, "--seq", str(time.time_ns()),
+        "--agent-session-id", session_id, "--seq", str((time.time_ns() if hasattr(time, "time_ns") else int(time.time() * 1_000_000_000))),
         "--session-start-source", "new" if payload.get("is_new_session") else "resume",
     ]
     subprocess.run(

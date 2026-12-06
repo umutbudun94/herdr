@@ -1,7 +1,7 @@
 #!/bin/sh
 # managed by herdr; reinstalling the integration replaces this file.
 # HERDR_INTEGRATION_ID=kimi
-# HERDR_INTEGRATION_VERSION=8
+# HERDR_INTEGRATION_VERSION=9
 
 action="${1:-}"
 case "$action" in
@@ -31,7 +31,7 @@ session_id = payload.get("session_id")
 if not isinstance(session_id, str) or not session_id:
     session_id = None
 
-seq = time.time_ns()
+seq = (time.time_ns() if hasattr(time, "time_ns") else int(time.time() * 1_000_000_000))
 params = {
     "pane_id": os.environ["HERDR_PANE_ID"],
     "source": "herdr:kimi",

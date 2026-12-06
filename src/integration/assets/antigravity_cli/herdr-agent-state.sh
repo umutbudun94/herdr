@@ -3,7 +3,7 @@
 # managed by herdr; reinstalling or updating the integration overwrites this file.
 # add custom hooks beside this file instead of editing it.
 # HERDR_INTEGRATION_ID=antigravity_cli
-# HERDR_INTEGRATION_VERSION=4
+# HERDR_INTEGRATION_VERSION=5
 
 # Session-only: this hook reports the Antigravity conversation so Herdr can
 # resume the pane. Lifecycle state comes from Herdr's screen detection.
@@ -46,7 +46,7 @@ session_id = text("conversationId")
 if session_id is None:
     raise SystemExit(0)
 
-seq = time.time_ns()
+seq = (time.time_ns() if hasattr(time, "time_ns") else int(time.time() * 1_000_000_000))
 params = {
     "pane_id": os.environ["HERDR_PANE_ID"],
     "source": "herdr:antigravity_cli",

@@ -1,7 +1,7 @@
 #!/bin/sh
 # managed by herdr; reinstalling the integration replaces this file.
 # HERDR_INTEGRATION_ID=qodercli
-# HERDR_INTEGRATION_VERSION=4
+# HERDR_INTEGRATION_VERSION=5
 
 [ "${1:-}" = "session" ] || exit 0
 [ "${HERDR_ENV:-}" = "1" ] || exit 0
@@ -26,7 +26,7 @@ try:
             os.environ.get("HERDR_BIN_PATH") or "herdr",
             "pane", "report-agent-session", os.environ["HERDR_PANE_ID"],
             "--source", "herdr:qodercli", "--agent", "qodercli",
-            "--agent-session-id", session_id, "--seq", str(time.time_ns()),
+            "--agent-session-id", session_id, "--seq", str((time.time_ns() if hasattr(time, "time_ns") else int(time.time() * 1_000_000_000))),
         ],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
