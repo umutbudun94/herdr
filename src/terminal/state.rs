@@ -2485,6 +2485,13 @@ impl TerminalState {
         });
     }
 
+    /// Removes only the user-visible alias. The agent keeps running, so its
+    /// managed-agent readiness and launch session stay as they are.
+    pub fn clear_agent_display_name(&mut self) {
+        self.agent_name = None;
+        self.agent_name_owner = None;
+    }
+
     pub fn clear_agent_name(&mut self) {
         self.codex_prompt_ready = false;
         if self
@@ -2795,6 +2802,28 @@ mod tests {
         let release = terminal.clear_self_reported_agent(reported_at).unwrap();
         assert!(release.agent_released);
         assert_eq!(terminal.state, AgentState::Unknown);
+    }
+
+    #[test]
+    fn clearing_display_name_keeps_a_ready_managed_agent() {
+        let mut terminal = test_terminal();
+        let now = Instant::now();
+        terminal.begin_managed_agent(
+            "reviewer".into(),
+            Agent::Pi,
+            now,
+            Duration::from_millis(100),
+            Duration::from_secs(1),
+        );
+        terminal.set_detected_state(Some(Agent::Pi), AgentState::Idle);
+        assert!(terminal.reconcile_managed_agent_at(now + Duration::from_millis(100), false));
+        assert!(terminal.managed_agent_interactive_ready());
+
+        terminal.clear_agent_display_name();
+
+        assert_eq!(terminal.agent_name, None);
+        assert!(terminal.managed_agent_interactive_ready());
+        assert_eq!(terminal.managed_agent_kind(), Some(Agent::Pi));
     }
 
     #[test]
