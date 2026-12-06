@@ -460,6 +460,33 @@ fn machine_api_never_replays_a_mutation_when_its_response_is_lost() {
 }
 
 #[test]
+fn machine_api_cleans_temporary_ssh_files_after_success_and_failure() {
+    let harness = Harness::new();
+    let temporary = harness.root.join("tmp");
+    fs::create_dir(&temporary).unwrap();
+
+    let server = harness.serve(json!({}), 0);
+    success(
+        harness
+            .command(&["--machine", "mac", "status", "server", "--json"])
+            .env("TMPDIR", &temporary)
+            .output()
+            .unwrap(),
+    );
+    assert_eq!(server.join().unwrap()["method"], "ping");
+    assert!(fs::read_dir(&temporary).unwrap().next().is_none());
+
+    let failure = harness
+        .command(&["--machine", "mac", "agent", "list"])
+        .env("TMPDIR", &temporary)
+        .env("TEST_MODE", "offline")
+        .output()
+        .unwrap();
+    assert!(!failure.status.success());
+    assert!(fs::read_dir(&temporary).unwrap().next().is_none());
+}
+
+#[test]
 fn machine_api_transient_connection_failure_keeps_working_metadata() {
     let harness = Harness::new();
     harness.warm_metadata();
