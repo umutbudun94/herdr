@@ -765,15 +765,21 @@ fn process_allows_remote_memory_read(state: char, comm: &str, running_inside_wsl
 
 fn process_argv(pid: u32) -> Option<Vec<String>> {
     let bytes = std::fs::read(format!("/proc/{pid}/cmdline")).ok()?;
+    parse_proc_cmdline(&bytes)
+}
+
+/// Splits `/proc/<pid>/cmdline` into argv. Each argument ends with one NUL,
+/// so only the final terminator is dropped and empty arguments are kept.
+fn parse_proc_cmdline(bytes: &[u8]) -> Option<Vec<String>> {
+    let bytes = bytes.strip_suffix(&[0]).unwrap_or(bytes);
     if bytes.is_empty() {
         return None;
     }
     let parts: Vec<String> = bytes
         .split(|&b| b == 0)
-        .filter(|part| !part.is_empty())
         .map(|part| String::from_utf8_lossy(part).into_owned())
         .collect();
-    (!parts.is_empty()).then_some(parts)
+    parts.iter().any(|part| !part.is_empty()).then_some(parts)
 }
 
 /// Get the current working directory of a process.
@@ -2231,5 +2237,64 @@ mod tests {
         assert_eq!(argv[1], "-c");
         assert!(argv[2].contains("EDITOR:-vi"));
         assert!(argv[2].contains("/tmp/herdr scrollback.txt"));
+    }
+
+    #[test]
+    fn parse_proc_cmdline_keeps_empty_arguments() {
+        assert_eq!(
+            parse_proc_cmdline(b"python3\0-c\0import time; time.sleep(30)\0a\0\0b\0\0"),
+            Some(
+                [
+                    "python3",
+                    "-c",
+                    "import time; time.sleep(30)",
+                    "a",
+                    "",
+                    "b",
+                    ""
+                ]
+                .map(String::from)
+                .to_vec()
+            )
+        );
+    }
+
+    #[test]
+    fn parse_proc_cmdline_handles_terminators_and_empty_input() {
+        assert_eq!(
+            parse_proc_cmdline(b"sh\0-c\0echo hi\0"),
+            Some(["sh", "-c", "echo hi"].map(String::from).to_vec())
+        );
+        // A process that rewrote its title may leave no trailing NUL.
+        assert_eq!(
+            parse_proc_cmdline(b"postgres: writer"),
+            Some(vec!["postgres: writer".to_string()])
+        );
+        assert_eq!(parse_proc_cmdline(b""), None);
+        assert_eq!(parse_proc_cmdline(b"\0"), None);
+        assert_eq!(parse_proc_cmdline(b"\0\0"), None);
+    }
+
+    #[test]
+    fn process_argv_reports_empty_arguments_of_a_live_process() {
+        let expected: Vec<String> = ["sh", "-c", "sleep 5; :", "herdr-argv-test", ""]
+            .map(String::from)
+            .to_vec();
+        let Ok(mut child) = std::process::Command::new("sh")
+            .args(&expected[1..])
+            .spawn()
+        else {
+            return;
+        };
+        // The child may still show the test binary's argv until exec finishes.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        let mut argv = process_argv(child.id());
+        while argv.as_ref() != Some(&expected) && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            argv = process_argv(child.id());
+        }
+        let _ = child.kill();
+        let _ = child.wait();
+        assert_eq!(argv, Some(expected));
     }
 }
