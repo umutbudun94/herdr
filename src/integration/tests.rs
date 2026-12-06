@@ -1535,6 +1535,46 @@ fn install_codex_is_idempotent_for_hook_entries_and_feature_flag() {
 }
 
 #[test]
+fn codex_config_merges_hooks_into_quoted_features_table() {
+    let content = "\"model\" = \"gpt-5\"\n\n[\"features\"]\n\n[\"tui\"]\ntheme = \"dark\"\n";
+    let updated = build_codex_config_with_hooks(content);
+    assert_eq!(
+        updated,
+        "\"model\" = \"gpt-5\"\n\n[\"features\"]\nhooks = true\n\n[\"tui\"]\ntheme = \"dark\"\n"
+    );
+    assert!(updated.parse::<toml::Value>().is_ok());
+
+    for header in ["['features']", "[ features ]", "[ \"features\" ] # codex"] {
+        let content = format!("{header}\nother = true\n");
+        let updated = build_codex_config_with_hooks(&content);
+        assert_eq!(updated, format!("{header}\nhooks = true\nother = true\n"));
+        assert!(updated.parse::<toml::Value>().is_ok(), "{updated}");
+    }
+}
+
+#[test]
+fn codex_config_treats_quoted_hooks_key_as_hooks() {
+    let content = "[features]\n\"hooks\" = true\n";
+    assert_eq!(build_codex_config_with_hooks(content), content);
+
+    let content = "[features]\n'hooks' = false # off\n\"codex_hooks\" = true\n";
+    let updated = build_codex_config_with_hooks(content);
+    assert_eq!(updated, "[features]\nhooks = true\n");
+    assert!(updated.parse::<toml::Value>().is_ok());
+}
+
+#[test]
+fn codex_config_ignores_nested_or_lookalike_features_tables() {
+    let content = "[\"features.x\"]\nhooks = false\n";
+    let updated = build_codex_config_with_hooks(content);
+    assert_eq!(
+        updated,
+        "[\"features.x\"]\nhooks = false\n\n[features]\nhooks = true\n"
+    );
+    assert!(updated.parse::<toml::Value>().is_ok());
+}
+
+#[test]
 fn install_codex_only_migrates_top_level_feature_flags() {
     let _lock = integration_env_lock();
     let base = unique_base();
