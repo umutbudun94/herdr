@@ -21,6 +21,11 @@ impl TerminalRuntime {
         self.0.shutdown();
     }
 
+    /// Shuts the terminal down without waiting for its processes to exit.
+    pub fn shutdown_in_background(self) -> Option<std::thread::JoinHandle<()>> {
+        self.0.shutdown_in_background()
+    }
+
     #[cfg(unix)]
     pub fn duplicate_handoff_fd(&self) -> std::io::Result<std::os::fd::RawFd> {
         self.0.duplicate_handoff_fd()

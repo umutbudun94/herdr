@@ -2304,6 +2304,40 @@ impl PaneRuntime {
         self.preserve_processes_on_drop = true;
     }
 
+    /// Like [`Self::shutdown`], but the signal escalation (up to ~750 ms for a
+    /// process that ignores SIGHUP and SIGTERM) runs on its own thread, so the
+    /// caller is not held while the pane's processes exit. Returns the thread,
+    /// or `None` when the escalation already ran inline.
+    pub fn shutdown_in_background(mut self) -> Option<std::thread::JoinHandle<()>> {
+        if let Some(handle) = self.detect_handle.take() {
+            handle.abort();
+        }
+        self.compression.abort();
+        self.io.shutdown();
+        self.preserve_processes_on_drop = true;
+        let pane_id = self.pane_id;
+        let child_pid = self.child_pid.load(Ordering::Acquire);
+        if child_pid == 0 {
+            return None;
+        }
+        let child_wait_completed = self.child_wait_completed.clone();
+        let spawned = crate::thread_spawn::spawn_named("herdr-pane-shutdown", move || {
+            shutdown_pane_processes(pane_id, child_pid, child_wait_completed.as_deref());
+        });
+        match spawned {
+            Ok(handle) => Some(handle),
+            Err(err) => {
+                warn!(
+                    pane = pane_id.raw(),
+                    err = %err,
+                    "failed to spawn pane shutdown thread; shutting down inline"
+                );
+                shutdown_pane_processes(pane_id, child_pid, self.child_wait_completed.as_deref());
+                None
+            }
+        }
+    }
+
     #[cfg(unix)]
     pub fn duplicate_handoff_fd(&self) -> std::io::Result<std::os::fd::RawFd> {
         self.io.duplicate_handoff_fd()
@@ -4640,6 +4674,46 @@ mod tests {
         *runtime.reported_cwd.lock().unwrap() = Some(cwd.clone());
 
         assert_eq!(runtime.follow_cwd(), Some(cwd));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn background_shutdown_returns_before_a_stubborn_process_exits() {
+        use std::os::unix::process::CommandExt;
+        use std::os::unix::process::ExitStatusExt;
+
+        let mut command = std::process::Command::new("/bin/sh");
+        command.args(["-c", "trap '' HUP TERM; while :; do sleep 0.05; done"]);
+        // A session of its own, so the shutdown only signals this process.
+        unsafe {
+            command.pre_exec(|| {
+                if libc::setsid() == -1 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
+        let mut child = command.spawn().expect("spawn stubborn process");
+        // Give the shell time to install its traps.
+        std::thread::sleep(std::time::Duration::from_millis(200));
+
+        let (runtime, _rx) = PaneRuntime::test_with_channel(80, 24);
+        runtime.child_pid.store(child.id(), Ordering::Release);
+
+        let started = std::time::Instant::now();
+        let shutdown = runtime.shutdown_in_background();
+        let returned_after = started.elapsed();
+
+        assert!(
+            returned_after < std::time::Duration::from_millis(200),
+            "shutdown_in_background blocked for {returned_after:?}"
+        );
+        shutdown
+            .expect("a shutdown thread for a live process")
+            .join()
+            .expect("shutdown thread");
+        let status = child.wait().expect("wait for stubborn process");
+        assert_eq!(status.signal(), Some(libc::SIGKILL));
     }
 
     #[test]

@@ -35,8 +35,26 @@ impl App {
 
     pub(crate) fn shutdown_detached_terminal_runtimes(&mut self) {
         let terminal_ids = std::mem::take(&mut self.state.terminal_runtime_shutdowns);
+        if terminal_ids.is_empty() {
+            return;
+        }
+        // Closed panes may hold processes that take a while to exit. Let them
+        // finish on their own threads so other requests are not kept waiting.
+        self.pane_shutdown_threads
+            .retain(|handle| !handle.is_finished());
         for terminal_id in terminal_ids {
-            self.shutdown_terminal_runtime(terminal_id);
+            if let Some(runtime) = self.terminal_runtimes.remove(&terminal_id) {
+                self.pane_shutdown_threads
+                    .extend(runtime.shutdown_in_background());
+            }
+        }
+    }
+
+    /// Waits for closed panes' processes to finish exiting, so none outlive
+    /// the server.
+    pub(crate) fn join_pane_shutdown_threads(&mut self) {
+        for handle in self.pane_shutdown_threads.drain(..) {
+            let _ = handle.join();
         }
     }
 
