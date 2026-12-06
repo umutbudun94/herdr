@@ -1,22 +1,26 @@
-name: Herdr installer patch validation
+name: Herdr consolidated patch validation
 on:
   push:
     branches: [odev-gece-dogrulama]
 permissions:
   contents: read
 jobs:
-  validate-installer:
+  validate-consolidated:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 25
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "1"
+      CARGO_PROFILE_TEST_DEBUG: "1"
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
           persist-credentials: false
-      - name: Reproduce the false PATH warning before the fix
+          ref: 6282493a3995dda3541f7a294d00a56ac5d572ed
+      - name: Apply the assignment changes on top of v5
         run: |
-          cat > /tmp/herdr-installer.patch <<'PATCH'
+          cat > /tmp/herdr-consolidated.patch <<'PATCH'
           diff --git a/distribution/install.sh b/distribution/install.sh
-          index 18bbfaa..b017caf 100644
+          index 18bbfaa..b017caf 100755
           --- a/distribution/install.sh
           +++ b/distribution/install.sh
           @@ -116,17 +116,14 @@ main() {
@@ -98,19 +102,129 @@ jobs:
                def test_missing_uname_operating_system_flag_keeps_linux_supported(self) -> None:
                    result = self._run_installer(
                        self.expected_sha256,
+          diff --git a/src/input/keybindings.rs b/src/input/keybindings.rs
+          index 9ffce2e..44e73c5 100644
+          --- a/src/input/keybindings.rs
+          +++ b/src/input/keybindings.rs
+          @@ -83,9 +83,16 @@ pub(crate) fn resolve_prefix_binding(
+               keybinds: &Keybinds,
+               key: &TerminalKey,
+           ) -> Option<KeybindMatch> {
+          +    let generated_key = generated_character_key(key);
+          +    // Some layouts report AltGr as text without a shortcut modifier.
+          +    // Match that character instead of the underlying unmodified key.
+          +    if key.modifiers.is_empty() && matches!(key.code, KeyCode::Char(_)) {
+          +        let key = generated_key.as_ref().unwrap_or(key);
+          +        return resolve_exact_binding(keybinds, key, KeybindDispatch::Prefix);
+          +    }
+               resolve_exact_binding(keybinds, key, KeybindDispatch::Prefix).or_else(|| {
+          -        generated_character_key(key).and_then(|generated_key| {
+          -            resolve_exact_binding(keybinds, &generated_key, KeybindDispatch::Prefix)
+          +        generated_key.as_ref().and_then(|generated_key| {
+          +            resolve_exact_binding(keybinds, generated_key, KeybindDispatch::Prefix)
+                   })
+               })
+           }
+          @@ -331,4 +338,23 @@ mod tests {
+                       Some(KeybindMatch::Action(KeybindAction::Help))
+                   ));
+               }
+          +
+          +    #[test]
+          +    fn prefix_uses_unmodified_character_reported_as_terminal_text() {
+          +        let keybinds = Keybinds::default();
+          +        let key = crate::input::parse_terminal_key_sequence("\x1b[119;1;45u").unwrap();
+          +        assert!(matches!(
+          +            resolve_prefix_binding(&keybinds, &key),
+          +            Some(KeybindMatch::Action(KeybindAction::SplitHorizontal))
+          +        ));
+          +
+          +        let plain_w = TerminalKey::new(KeyCode::Char('w'), KeyModifiers::empty());
+          +        assert!(matches!(
+          +            resolve_prefix_binding(&keybinds, &plain_w),
+          +            Some(KeybindMatch::Action(KeybindAction::WorkspacePicker))
+          +        ));
+          +
+          +        let unbound_text = plain_w.with_generated_text(Some("€".into()));
+          +        assert!(resolve_prefix_binding(&keybinds, &unbound_text).is_none());
+          +    }
+           }
+          diff --git a/tests/machine_api.rs b/tests/machine_api.rs
+          index f707aed..0849191 100644
+          --- a/tests/machine_api.rs
+          +++ b/tests/machine_api.rs
+          @@ -459,6 +459,33 @@ fn machine_api_never_replays_a_mutation_when_its_response_is_lost() {
+               harness.assert_local_untouched();
+           }
+           
+          +#[test]
+          +fn machine_api_cleans_temporary_ssh_files_after_success_and_failure() {
+          +    let harness = Harness::new();
+          +    let temporary = harness.root.join("tmp");
+          +    fs::create_dir(&temporary).unwrap();
+          +
+          +    let server = harness.serve(json!({}), 0);
+          +    success(
+          +        harness
+          +            .command(&["--machine", "mac", "status", "server", "--json"])
+          +            .env("TMPDIR", &temporary)
+          +            .output()
+          +            .unwrap(),
+          +    );
+          +    assert_eq!(server.join().unwrap()["method"], "ping");
+          +    assert!(fs::read_dir(&temporary).unwrap().next().is_none());
+          +
+          +    let failure = harness
+          +        .command(&["--machine", "mac", "agent", "list"])
+          +        .env("TMPDIR", &temporary)
+          +        .env("TEST_MODE", "offline")
+          +        .output()
+          +        .unwrap();
+          +    assert!(!failure.status.success());
+          +    assert!(fs::read_dir(&temporary).unwrap().next().is_none());
+          +}
+          +
+           #[test]
+           fn machine_api_transient_connection_failure_keeps_working_metadata() {
+               let harness = Harness::new();
+          diff --git a/src/remote/attach.rs b/src/remote/attach.rs
+          index 6a0338d..e0d7f99 100644
+          --- a/src/remote/attach.rs
+          +++ b/src/remote/attach.rs
+          @@ -1948,6 +1948,7 @@ fi
+                   r#"if [ -n "$home" ]; then
+               emit "$home/.local/share/mise/installs/herdr/$version/bin/herdr"
+               emit "$home/.local/share/mise/installs/herdr/$version/herdr"
+          +    emit "$home/.local/share/mise/installs/github-herdrdev-herdr/$version/herdr"
+               emit "$home/.local/share/mise/installs/github-ogulcancelik-herdr/$version/herdr"
+               emit "$home/.nix-profile/bin/herdr"
+           fi
+          @@ -5665,6 +5666,9 @@ function Get-Process {
+                       script.contains("emit \"$home/.local/share/mise/installs/herdr/$version/bin/herdr\"")
+                   );
+                   assert!(script.contains("emit \"$home/.local/share/mise/installs/herdr/$version/herdr\""));
+          +        assert!(script.contains(
+          +            "emit \"$home/.local/share/mise/installs/github-herdrdev-herdr/$version/herdr\""
+          +        ));
+                   assert!(script.contains(
+                       "emit \"$home/.local/share/mise/installs/github-ogulcancelik-herdr/$version/herdr\""
+                   ));
           PATCH
-          git apply --check /tmp/herdr-installer.patch
-          git apply --include=scripts/test_unix_installer.py /tmp/herdr-installer.patch
-          if python3 -m unittest scripts.test_unix_installer.UnixInstallerTests.test_path_check_ignores_trailing_slashes_but_not_partial_entries > /tmp/herdr-before.log 2>&1; then
-            cat /tmp/herdr-before.log
-            echo "Expected the old installer to fail the new test"
-            exit 1
-          fi
-          cat /tmp/herdr-before.log
-          grep -F "AssertionError: True != False" /tmp/herdr-before.log
-      - name: Apply the fix and run the installer suite
-        run: |
-          git apply --include=distribution/install.sh /tmp/herdr-installer.patch
+          git apply --check /tmp/herdr-consolidated.patch
+          git apply /tmp/herdr-consolidated.patch
           git diff --check
-          sh -n distribution/install.sh
-          python3 -m unittest -v scripts.test_unix_installer
+      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8
+        with:
+          toolchain: 1.96.1
+          components: rustfmt,clippy
+      - uses: taiki-e/install-action@83ac0ad63c0167e6f06796fab0fce28db1bf3db0
+        with:
+          tool: just,cargo-nextest
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+      - uses: vercel-labs/setup-zig@83c1594f26b86da8a9a8ddd9b5ee5f3af0f96943
+        with:
+          version: 0.16.0
+      - name: Run project lint and test suite
+        run: just ci
+      - name: Check documentation contracts
+        run: just docs-contract-test
