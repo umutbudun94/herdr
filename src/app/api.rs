@@ -332,6 +332,20 @@ impl App {
                 }
             }
         }
+        // A pane exit can remove its workspace inside the state layer. Snapshot
+        // it now so the same close events as an explicit close can follow.
+        let pane_exit_workspace = if let AppEvent::PaneDied { pane_id, .. } = &ev {
+            self.find_pane(*pane_id).and_then(|(ws_idx, _)| {
+                Some((
+                    self.state.workspaces.get(ws_idx)?.id.clone(),
+                    self.public_pane_id(ws_idx, *pane_id)?,
+                    self.public_workspace_id(ws_idx),
+                    self.workspace_info(ws_idx),
+                ))
+            })
+        } else {
+            None
+        };
         let pane_exit_layout_target = if let AppEvent::PaneDied { pane_id, .. } = &ev {
             self.find_pane(*pane_id).and_then(|(ws_idx, _)| {
                 self.layout_update_target_after_pane_removal(ws_idx, *pane_id)
@@ -431,6 +445,24 @@ impl App {
         }
         if let Some((ws_idx, tab_idx)) = pane_exit_layout_target {
             self.emit_layout_updated_event(ws_idx, tab_idx);
+        }
+        if let Some((internal_id, pane_id, workspace_id, workspace)) = pane_exit_workspace {
+            if !self.state.workspaces.iter().any(|ws| ws.id == internal_id) {
+                self.emit_event(crate::api::schema::EventEnvelope {
+                    event: crate::api::schema::EventKind::PaneClosed,
+                    data: crate::api::schema::EventData::PaneClosed {
+                        pane_id,
+                        workspace_id: workspace_id.clone(),
+                    },
+                });
+                self.emit_event(crate::api::schema::EventEnvelope {
+                    event: crate::api::schema::EventKind::WorkspaceClosed,
+                    data: crate::api::schema::EventData::WorkspaceClosed {
+                        workspace_id,
+                        workspace: Some(workspace),
+                    },
+                });
+            }
         }
 
         self.sync_toast_deadline(previous_toast);
@@ -2066,6 +2098,92 @@ mod tests {
         assert_eq!(overlay_tab.layout.focused(), previous_focus);
         assert!(overlay_tab.zoomed);
         assert!(app.overlay_panes.is_empty());
+    }
+
+    #[test]
+    fn last_pane_exit_emits_pane_and_workspace_closed() {
+        let event_hub = crate::api::EventHub::default();
+        let (_api_tx, api_rx) = tokio::sync::mpsc::unbounded_channel();
+        let mut app = App::new(
+            &crate::config::Config::default(),
+            crate::app::AppPolicy::TEST,
+            None,
+            api_rx,
+            event_hub.clone(),
+        );
+        let workspace = crate::workspace::Workspace::test_new("lone-pane-exit");
+        let lone_pane = workspace.tabs[0].root_pane;
+        app.state.workspaces = vec![workspace];
+        app.state.ensure_test_terminals();
+        let workspace_id = app.public_workspace_id(0);
+        let pane_id = app.public_pane_id(0, lone_pane).unwrap();
+
+        app.handle_internal_event(AppEvent::PaneDied {
+            pane_id: lone_pane,
+            exit_reason: crate::platform::ChildExitReason::Exited,
+        });
+
+        assert!(app.state.workspaces.is_empty());
+        let kinds: Vec<_> = event_hub
+            .events_after(0)
+            .into_iter()
+            .map(|(_, event)| event)
+            .filter(|event| {
+                matches!(
+                    event.event,
+                    crate::api::schema::EventKind::PaneExited
+                        | crate::api::schema::EventKind::PaneClosed
+                        | crate::api::schema::EventKind::WorkspaceClosed
+                )
+            })
+            .collect();
+        assert_eq!(
+            kinds.iter().map(|event| event.event).collect::<Vec<_>>(),
+            [
+                crate::api::schema::EventKind::PaneExited,
+                crate::api::schema::EventKind::PaneClosed,
+                crate::api::schema::EventKind::WorkspaceClosed,
+            ]
+        );
+        assert!(matches!(
+            &kinds[1].data,
+            crate::api::schema::EventData::PaneClosed { pane_id: closed, workspace_id: ws }
+                if *closed == pane_id && *ws == workspace_id
+        ));
+        assert!(matches!(
+            &kinds[2].data,
+            crate::api::schema::EventData::WorkspaceClosed { workspace_id: ws, workspace: Some(_) }
+                if *ws == workspace_id
+        ));
+    }
+
+    #[test]
+    fn pane_exit_in_surviving_workspace_emits_no_close_events() {
+        let event_hub = crate::api::EventHub::default();
+        let (_api_tx, api_rx) = tokio::sync::mpsc::unbounded_channel();
+        let mut app = App::new(
+            &crate::config::Config::default(),
+            crate::app::AppPolicy::TEST,
+            None,
+            api_rx,
+            event_hub.clone(),
+        );
+        let mut workspace = crate::workspace::Workspace::test_new("surviving-workspace");
+        let dead_pane = workspace.test_split(ratatui::layout::Direction::Horizontal);
+        app.state.workspaces = vec![workspace];
+        app.state.ensure_test_terminals();
+
+        app.handle_internal_event(AppEvent::PaneDied {
+            pane_id: dead_pane,
+            exit_reason: crate::platform::ChildExitReason::Exited,
+        });
+
+        assert_eq!(app.state.workspaces.len(), 1);
+        assert!(!event_hub.events_after(0).iter().any(|(_, event)| matches!(
+            event.event,
+            crate::api::schema::EventKind::PaneClosed
+                | crate::api::schema::EventKind::WorkspaceClosed
+        )));
     }
 
     #[test]
