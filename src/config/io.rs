@@ -573,11 +573,11 @@ pub(crate) fn upsert_top_level_bool(content: &str, key: &str, value: bool) -> St
     let mut in_section = false;
 
     for line in &mut lines {
-        let trimmed = line.trim();
-        if trimmed.starts_with('[') && trimmed.ends_with(']') {
+        if table_header_name(line).is_some() {
             in_section = true;
             continue;
         }
+        let trimmed = line.trim();
         if in_section {
             continue;
         }
@@ -604,7 +604,6 @@ pub fn upsert_section_bool(content: &str, section: &str, key: &str, value: bool)
 }
 
 pub fn remove_section_key(content: &str, section: &str, key: &str) -> String {
-    let header = format!("[{section}]");
     let lines: Vec<&str> = content.lines().collect();
     let mut result = Vec::new();
     let mut i = 0;
@@ -614,8 +613,8 @@ pub fn remove_section_key(content: &str, section: &str, key: &str) -> String {
         let line = lines[i];
         let trimmed = line.trim();
 
-        if trimmed.starts_with('[') && trimmed.ends_with(']') {
-            in_section = trimmed == header;
+        if let Some(name) = table_header_name(line) {
+            in_section = name == section;
             result.push(line.to_string());
             i += 1;
             continue;
@@ -644,9 +643,9 @@ pub fn remove_keybinding_config_sections(content: &str) -> (String, bool) {
     for line in content.lines() {
         let trimmed = line.trim();
 
-        if let Some(table_name) = toml_table_header_name(trimmed) {
+        if let Some(table_name) = table_header_name(line) {
             in_table = true;
-            skipping_key_section = is_keys_table_name(table_name);
+            skipping_key_section = is_keys_table_name(&table_name);
             if skipping_key_section {
                 removed = true;
                 continue;
@@ -679,6 +678,33 @@ fn toml_table_header_name(trimmed: &str) -> Option<&str> {
         .map(str::trim)
 }
 
+/// Returns the normalized name of a TOML table header line, or `None` when the
+/// line is not a header. Accepts a trailing comment and whitespace around the
+/// name and its dotted parts, so `[ ui . sound ] # note` yields `ui.sound`.
+fn table_header_name(line: &str) -> Option<String> {
+    let header = strip_toml_comment(line).trim();
+    let name = toml_table_header_name(header)?;
+    Some(name.split('.').map(str::trim).collect::<Vec<_>>().join("."))
+}
+
+/// Drops a `#` comment that starts outside a quoted string.
+fn strip_toml_comment(line: &str) -> &str {
+    let mut quote = None;
+    let mut escaped = false;
+    for (index, ch) in line.char_indices() {
+        match quote {
+            Some('"') if escaped => escaped = false,
+            Some('"') if ch == '\\' => escaped = true,
+            Some(open) if ch == open => quote = None,
+            Some(_) => {}
+            None if ch == '"' || ch == '\'' => quote = Some(ch),
+            None if ch == '#' => return &line[..index],
+            None => {}
+        }
+    }
+    line
+}
+
 fn is_keys_table_name(name: &str) -> bool {
     name == "keys" || name.starts_with("keys.")
 }
@@ -698,9 +724,8 @@ fn upsert_section_raw(content: &str, section: &str, key: &str, value: &str) -> S
 
     while i < lines.len() {
         let line = lines[i];
-        let trimmed = line.trim();
 
-        if trimmed == header {
+        if table_header_name(line).as_deref() == Some(section) {
             found_section = true;
             result.push(line.to_string());
             i += 1;
@@ -708,7 +733,7 @@ fn upsert_section_raw(content: &str, section: &str, key: &str, value: &str) -> S
             while i < lines.len() {
                 let current = lines[i];
                 let current_trimmed = current.trim();
-                if current_trimmed.starts_with('[') && current_trimmed.ends_with(']') {
+                if table_header_name(current).is_some() {
                     if !inserted {
                         result.push(assignment.clone());
                         inserted = true;
@@ -764,6 +789,71 @@ mod tests {
         let updated = upsert_section_bool("", "ui.toast", "enabled", true);
         assert!(updated.contains("[ui.toast]"));
         assert!(updated.contains("enabled = true"));
+    }
+
+    #[test]
+    fn upsert_section_bool_edits_header_with_trailing_comment() {
+        let content = "onboarding = false\n\n[ui.sound] # quiet\nenabled = true\n";
+        let updated = upsert_section_bool(content, "ui.sound", "enabled", false);
+        assert_eq!(
+            updated,
+            "onboarding = false\n\n[ui.sound] # quiet\nenabled = false\n"
+        );
+        assert!(updated.parse::<toml::Value>().is_ok());
+    }
+
+    #[test]
+    fn upsert_section_value_edits_header_with_inner_spaces() {
+        let content = "[ ui.toast ]\ndelivery = \"system\"\n";
+        let updated = upsert_section_value(content, "ui.toast", "delivery", "\"herdr\"");
+        assert_eq!(updated, "[ ui.toast ]\ndelivery = \"herdr\"\n");
+
+        let content = "[ ui . sound ]\nenabled = true\n";
+        let updated = upsert_section_bool(content, "ui.sound", "enabled", false);
+        assert_eq!(updated, "[ ui . sound ]\nenabled = false\n");
+    }
+
+    #[test]
+    fn upsert_section_bool_stops_at_next_commented_header() {
+        let content = "[ui.sound]\n[ui.toast] # popups\nenabled = true\n";
+        let updated = upsert_section_bool(content, "ui.sound", "enabled", false);
+        assert_eq!(
+            updated,
+            "[ui.sound]\nenabled = false\n[ui.toast] # popups\nenabled = true\n"
+        );
+    }
+
+    #[test]
+    fn upsert_section_bool_ignores_hash_inside_quoted_header() {
+        let content = "[\"ui#sound\"]\nenabled = true\n";
+        let updated = upsert_section_bool(content, "ui.sound", "enabled", false);
+        assert!(updated.starts_with("[\"ui#sound\"]\nenabled = true\n"));
+        assert!(updated.ends_with("[ui.sound]\nenabled = false\n"));
+    }
+
+    #[test]
+    fn remove_section_key_handles_commented_header() {
+        let content = "[ui.toast] # popups\nenabled = true\ndelivery = \"herdr\"\n";
+        let updated = remove_section_key(content, "ui.toast", "enabled");
+        assert_eq!(updated, "[ui.toast] # popups\ndelivery = \"herdr\"\n");
+    }
+
+    #[test]
+    fn upsert_top_level_bool_skips_keys_under_commented_first_header() {
+        let content = "[ui] # display\nonboarding = true\n";
+        let updated = upsert_top_level_bool(content, "onboarding", false);
+        assert_eq!(
+            updated,
+            "onboarding = false\n[ui] # display\nonboarding = true\n"
+        );
+    }
+
+    #[test]
+    fn remove_keybinding_config_sections_removes_commented_keys_header() {
+        let content = "[keys] # mine\nprefix = \"ctrl+a\"\n\n[ui]\nmouse_capture = false\n";
+        let (updated, removed) = remove_keybinding_config_sections(content);
+        assert!(removed);
+        assert_eq!(updated, "[ui]\nmouse_capture = false\n");
     }
 
     #[test]
