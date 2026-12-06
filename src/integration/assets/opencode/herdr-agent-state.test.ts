@@ -227,6 +227,62 @@ test("routes nested child prompts to their own root, not the last active root", 
   ]);
 });
 
+test("reports tool execution through plugin hooks, skipping child sessions", async () => {
+  const plugin = await loadPlugin();
+  await plugin.event({
+    event: {
+      type: "session.created",
+      properties: { info: { id: "child-session", parentID: "root-session" } },
+    },
+  });
+
+  await plugin["tool.execute.before"]({ tool: "bash", sessionID: "root-session", callID: "c1" });
+  await plugin["tool.execute.after"]({ tool: "bash", sessionID: "root-session", callID: "c1" });
+  await plugin["tool.execute.before"]({ tool: "bash", sessionID: "child-session", callID: "c2" });
+
+  expect(requests.map(requestState)).toEqual(["working", "working"]);
+  expect(requests.map(requestSessionID)).toEqual(["root-session", "root-session"]);
+});
+
+test("message events do not register message ids as child sessions", async () => {
+  const plugin = await loadPlugin();
+  await plugin.event({
+    event: {
+      type: "message.updated",
+      properties: { info: { id: "msg-assistant", parentID: "msg-user", role: "assistant" } },
+    },
+  });
+  await plugin.event({
+    event: {
+      type: "session.status",
+      properties: { sessionID: "msg-assistant", status: { type: "busy" } },
+    },
+  });
+
+  expect(requests.map(requestState)).toEqual(["working"]);
+  expect(requests.map(requestSessionID)).toEqual(["msg-assistant"]);
+});
+
+test("deleting a child session forgets it", async () => {
+  const plugin = await loadPlugin();
+  await plugin.event({
+    event: {
+      type: "session.created",
+      properties: { info: { id: "child-session", parentID: "root-session" } },
+    },
+  });
+  await plugin.event({
+    event: {
+      type: "session.deleted",
+      properties: { info: { id: "child-session", parentID: "root-session" } },
+    },
+  });
+  await plugin["chat.message"]({ sessionID: "child-session" });
+
+  expect(requests.map(requestState)).toEqual(["working"]);
+  expect(requests.map(requestSessionID)).toEqual(["child-session"]);
+});
+
 test("only local run and Mini own server lifecycle, never shared servers or TUI workers", async () => {
   for (const args of [
     ["run"], ["run", "--session", "existing"], ["--mini"], ["--mini", "--session", "existing"],

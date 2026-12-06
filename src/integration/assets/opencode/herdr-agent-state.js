@@ -2,7 +2,7 @@
 // managed by herdr; reinstalling or updating the integration overwrites this file.
 // add custom hooks/plugins beside this file instead of editing it.
 // HERDR_INTEGRATION_ID=opencode
-// HERDR_INTEGRATION_VERSION=13
+// HERDR_INTEGRATION_VERSION=14
 
 import net from "node:net";
 
@@ -142,20 +142,33 @@ export const HerdrAgentStatePlugin = async () => {
     return {};
   }
 
+  // Prompts and tool calls are plugin hooks, not bus events. Child-session
+  // activity must not replace the pane's root session.
+  const reportWorking = async ({ sessionID } = {}) => {
+    if (sessionID && childSessions.has(sessionID)) {
+      return;
+    }
+    await reportState("working", sessionID);
+  };
+
   return {
-    "chat.message": async ({ sessionID }) => {
-      if (sessionID && childSessions.has(sessionID)) {
-        return;
-      }
-      await reportState("working", sessionID);
-    },
+    "chat.message": reportWorking,
+    "tool.execute.before": reportWorking,
+    "tool.execute.after": reportWorking,
     event: async ({ event }) => {
       const type = event?.type;
       const properties = event?.properties ?? {};
       const sessionID = sessionIDFromProperties(properties);
 
+      // Only session events carry a Session in `info`; message events carry a
+      // Message whose parentID is a message id, not a parent session.
       const info = properties.info;
-      if (info?.id && info.parentID) {
+      if (type === "session.deleted") {
+        const deletedID = typeof info?.id === "string" && info.id ? info.id : sessionID;
+        if (deletedID) {
+          childSessions.delete(deletedID);
+        }
+      } else if (type?.startsWith("session.") && info?.id && info.parentID) {
         childSessions.set(info.id, info.parentID);
       }
       if (sessionID && childSessions.has(sessionID)) {
@@ -190,8 +203,6 @@ export const HerdrAgentStatePlugin = async () => {
           }
           break;
         }
-        case "tool.execute.before":
-        case "tool.execute.after":
         case "permission.replied":
         case "question.replied":
         case "question.rejected":
