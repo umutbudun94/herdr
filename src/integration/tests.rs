@@ -1137,7 +1137,7 @@ fn claude_v9_integration_status_is_outdated_until_reinstalled() {
 
     assert_eq!(claude.path, hook_path);
     assert_eq!(claude.installed_version, Some(9));
-    assert_eq!(claude.expected_version, 11);
+    assert_eq!(claude.expected_version, 12);
     assert_eq!(claude.state, IntegrationStatusKind::Outdated);
 
     install_claude().unwrap();
@@ -1146,7 +1146,7 @@ fn claude_v9_integration_status_is_outdated_until_reinstalled() {
         hook_path,
         CLAUDE_INTEGRATION_VERSION,
     );
-    assert_eq!(status.installed_version, Some(11));
+    assert_eq!(status.installed_version, Some(12));
     assert_eq!(status.state, IntegrationStatusKind::Current);
 
     std::env::remove_var("HOME");
@@ -1176,7 +1176,7 @@ fn claude_v2_integration_status_is_outdated() {
 
     assert_eq!(claude.path, hook_path);
     assert_eq!(claude.installed_version, Some(2));
-    assert_eq!(claude.expected_version, 11);
+    assert_eq!(claude.expected_version, 12);
     assert_eq!(claude.state, IntegrationStatusKind::Outdated);
 
     std::env::remove_var("HOME");
@@ -4324,6 +4324,106 @@ fn letta_session_hook_is_silent_and_encodes_default_conversation() {
     } else {
         std::env::remove_var("HOME");
     }
+    let _ = fs::remove_dir_all(base);
+}
+
+#[cfg(unix)]
+#[test]
+fn claude_session_hook_reports_on_python_without_time_ns() {
+    use std::io::{BufRead, BufReader, Write};
+    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::net::UnixListener;
+    use std::process::{Command, Stdio};
+
+    let Some(real_python) = Command::new("sh")
+        .args(["-c", "command -v python3"])
+        .output()
+        .ok()
+        .filter(|output| output.status.success())
+        .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string())
+        .filter(|path| !path.is_empty())
+    else {
+        return;
+    };
+
+    let _lock = integration_env_lock();
+    let base = unique_base();
+    let bin_dir = base.join("bin");
+    fs::create_dir_all(&bin_dir).unwrap();
+
+    // Python 3.6 has no time.time_ns(); emulate it by removing the attribute
+    // before the hook's script runs.
+    let fake_python = bin_dir.join("python3");
+    fs::write(
+        &fake_python,
+        format!(
+            "#!/bin/sh\nexec '{real_python}' -c 'import sys, time\ndel time.time_ns\nexec(compile(sys.stdin.read(), \"<stdin>\", \"exec\"), {{\"__name__\": \"__main__\"}})'\n"
+        ),
+    )
+    .unwrap();
+    let mut permissions = fs::metadata(&fake_python).unwrap().permissions();
+    permissions.set_mode(0o755);
+    fs::set_permissions(&fake_python, permissions).unwrap();
+
+    let hook_path = base.join("herdr-agent-state.sh");
+    fs::write(
+        &hook_path,
+        include_str!("assets/claude/herdr-agent-state.sh"),
+    )
+    .unwrap();
+
+    let socket_path = base.join("herdr.sock");
+    let listener = UnixListener::bind(&socket_path).unwrap();
+    let server = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut line = String::new();
+        BufReader::new(stream.try_clone().unwrap())
+            .read_line(&mut line)
+            .unwrap();
+        let _ = stream.write_all(b"{}\n");
+        line
+    });
+
+    let path = format!(
+        "{}:{}",
+        bin_dir.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let mut child = Command::new("sh")
+        .arg(&hook_path)
+        .arg("session")
+        .env("PATH", path)
+        .env("HERDR_ENV", "1")
+        .env("HERDR_PANE_ID", "w1:p1")
+        .env("HERDR_SOCKET_PATH", &socket_path)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(br#"{"hook_event_name":"SessionStart","session_id":"s1","source":"startup"}"#)
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        output.stderr.is_empty(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let request: Value = serde_json::from_str(&server.join().unwrap()).unwrap();
+    assert_eq!(request["method"], "pane.report_agent_session");
+    assert_eq!(request["params"]["agent_session_id"], "s1");
+    assert!(request["params"]["seq"].as_u64().unwrap() > 0);
+
     let _ = fs::remove_dir_all(base);
 }
 
