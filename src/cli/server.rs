@@ -56,10 +56,22 @@ fn server_reload_config(args: &[String]) -> std::io::Result<i32> {
         return Ok(2);
     }
 
-    super::print_response(&super::send_request(&Request {
+    let response = super::send_request(&Request {
         id: "cli:server:reload-config".into(),
         method: Method::ServerReloadConfig(EmptyParams::default()),
-    })?)
+    })?;
+    let code = super::print_response(&response)?;
+    Ok(reload_config_exit_code(code, &response))
+}
+
+/// A reload the server reports as failed keeps the previous config, so the
+/// command must not exit 0 and let `reload-config && ...` continue.
+fn reload_config_exit_code(printed: i32, response: &serde_json::Value) -> i32 {
+    if printed == 0 && response["result"]["status"] == "failed" {
+        1
+    } else {
+        printed
+    }
 }
 
 fn server_agent_manifests(args: &[String]) -> std::io::Result<i32> {
@@ -270,6 +282,26 @@ fn print_server_help() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reload_config_exit_code_fails_when_the_reload_failed() {
+        let failed = serde_json::json!({
+            "id": "cli:server:reload-config",
+            "result": {"type": "config_reload", "status": "failed", "diagnostics": ["config parse error"]}
+        });
+        assert_eq!(reload_config_exit_code(0, &failed), 1);
+
+        for status in ["applied", "partial"] {
+            let response = serde_json::json!({
+                "id": "cli:server:reload-config",
+                "result": {"type": "config_reload", "status": status, "diagnostics": []}
+            });
+            assert_eq!(reload_config_exit_code(0, &response), 0, "{status}");
+        }
+
+        let error = serde_json::json!({"id": "cli:server:reload-config", "error": {"code": "x"}});
+        assert_eq!(reload_config_exit_code(1, &error), 1);
+    }
 
     #[test]
     fn update_agent_manifest_status_fetches_reloads_then_reads_status() {
