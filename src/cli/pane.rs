@@ -1026,4 +1026,26 @@ mod tests {
             assert_eq!(run_pane_command(&args(&[name])).unwrap(), 2);
         }
     }
+
+    #[test]
+    fn release_agent_accepts_options_before_the_pane_id() {
+        // refs #6255: the order shown by `--help` must parse like the other orders.
+        let after = request(
+            "release-agent",
+            &["w1:p1", "--source", "custom:x", "--agent", "claude"],
+        )
+        .unwrap();
+        for values in [
+            &["--source", "custom:x", "--agent", "claude", "w1:p1"][..],
+            &["w1:p1", "--source=custom:x", "--agent=claude"][..],
+            &["--source=custom:x", "--agent=claude", "w1:p1"][..],
+        ] {
+            let parsed = request("release-agent", values).unwrap();
+            assert_eq!(
+                serde_json::to_value(&parsed).unwrap(),
+                serde_json::to_value(&after).unwrap(),
+                "{values:?}"
+            );
+        }
+    }
 }

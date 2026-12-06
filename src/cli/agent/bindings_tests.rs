@@ -212,3 +212,20 @@ fn agent_projection_clap_relations_and_help_before_transport() {
         );
     }
 }
+
+#[test]
+fn agent_prompt_skips_leading_end_of_options_marker() {
+    // refs #6344: `--` before the positionals must never become the target.
+    assert_eq!(
+        params(&["prompt", "--", "opaque", "hi"]),
+        params(&["prompt", "opaque", "hi"])
+    );
+    assert_eq!(
+        params(&["prompt", "--", "opaque", "--help"]),
+        serde_json::json!({"target":"opaque", "text":"--help"})
+    );
+    assert_eq!(
+        params(&["prompt", "--", "opaque", "hi"]),
+        serde_json::json!({"target":"opaque", "text":"hi"})
+    );
+}
