@@ -808,7 +808,8 @@ pub(crate) fn build_codex_config_with_hooks(content: &str) -> String {
 
     for (index, line) in lines.iter().enumerate() {
         if let Some(header) = toml_table_header(line) {
-            in_top_level_features = header == "[features]";
+            in_top_level_features =
+                toml_table_name(header).is_some_and(|name| name == ["features"]);
             if in_top_level_features && features_header_index.is_none() {
                 features_header_index = Some(index);
             }
@@ -827,7 +828,9 @@ pub(crate) fn build_codex_config_with_hooks(content: &str) -> String {
     }
 
     if let Some(index) = hooks_index {
-        lines[index] = "hooks = true".to_string();
+        if !is_toml_true_assignment(&lines[index]) {
+            lines[index] = "hooks = true".to_string();
+        }
     }
 
     for index in deprecated_hooks_indexes.into_iter().rev() {
@@ -974,11 +977,107 @@ pub(crate) fn toml_table_header(line: &str) -> Option<&str> {
     Some(header)
 }
 
+/// Whether `line` assigns `key`, written bare (`hooks`) or quoted
+/// (`"hooks"`, `'hooks'`).
 pub(crate) fn is_toml_key(line: &str, key: &str) -> bool {
-    let trimmed = line.trim();
-    if trimmed.starts_with('#') || !trimmed.starts_with(key) {
-        return false;
-    }
+    toml_assignment_key(line).is_some_and(|segments| segments == [key])
+}
 
-    trimmed[key.len()..].trim_start().starts_with('=')
+/// Whether `line` is an assignment whose value is exactly `true`.
+fn is_toml_true_assignment(line: &str) -> bool {
+    let Some(equals) = toml_unquoted_find(line, '=') else {
+        return false;
+    };
+    let value = &line[equals + 1..];
+    let value = toml_unquoted_find(value, '#').map_or(value, |hash| &value[..hash]);
+    value.trim() == "true"
+}
+
+/// The key segments of a `key = value` line, or `None` for other lines.
+fn toml_assignment_key(line: &str) -> Option<Vec<String>> {
+    let trimmed = line.trim();
+    if trimmed.starts_with('#') || trimmed.starts_with('[') {
+        return None;
+    }
+    let equals = toml_unquoted_find(trimmed, '=')?;
+    toml_key_segments(&trimmed[..equals])
+}
+
+/// The key segments of a table header such as `[ "features" ]` or
+/// `[[a.'b']]`, with quotes removed.
+pub(crate) fn toml_table_name(header: &str) -> Option<Vec<String>> {
+    let inner = header
+        .strip_prefix("[[")
+        .and_then(|header| header.strip_suffix("]]"))
+        .or_else(|| {
+            header
+                .strip_prefix('[')
+                .and_then(|header| header.strip_suffix(']'))
+        })?;
+    toml_key_segments(inner)
+}
+
+/// Splits a dotted TOML key into its segments. Bare, basic ("...") and
+/// literal ('...') segments are accepted; anything else yields `None`.
+fn toml_key_segments(key: &str) -> Option<Vec<String>> {
+    let mut segments = Vec::new();
+    let mut rest = key.trim();
+    loop {
+        let (segment, after) = if let Some(quoted) = rest.strip_prefix('"') {
+            let mut value = String::new();
+            let mut chars = quoted.char_indices();
+            let end = loop {
+                let (index, ch) = chars.next()?;
+                match ch {
+                    '"' => break index,
+                    '\\' => {
+                        let (_, escaped) = chars.next()?;
+                        value.push(match escaped {
+                            'n' => '\n',
+                            't' => '\t',
+                            'r' => '\r',
+                            other => other,
+                        });
+                    }
+                    other => value.push(other),
+                }
+            };
+            (value, &quoted[end + 1..])
+        } else if let Some(quoted) = rest.strip_prefix('\'') {
+            let end = quoted.find('\'')?;
+            (quoted[..end].to_string(), &quoted[end + 1..])
+        } else {
+            let end = rest
+                .find(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '_' || ch == '-'))
+                .unwrap_or(rest.len());
+            if end == 0 {
+                return None;
+            }
+            (rest[..end].to_string(), &rest[end..])
+        };
+        segments.push(segment);
+        let after = after.trim_start();
+        if after.is_empty() {
+            return Some(segments);
+        }
+        rest = after.strip_prefix('.')?.trim_start();
+    }
+}
+
+/// Byte index of the first `needle` outside basic or literal strings.
+fn toml_unquoted_find(text: &str, needle: char) -> Option<usize> {
+    let mut quote = None;
+    let mut escaped = false;
+    for (index, ch) in text.char_indices() {
+        match quote {
+            Some('"') if escaped => escaped = false,
+            Some('"') if ch == '\\' => escaped = true,
+            Some(open) if ch == open => quote = None,
+            Some(_) => {}
+            None if ch == '"' || ch == '\'' => quote = Some(ch),
+            None if ch == needle => return Some(index),
+            None => {}
+        }
+    }
+    None
 }
