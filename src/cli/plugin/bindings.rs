@@ -481,4 +481,23 @@ mod tests {
             matches!(parse(&["pane", "open", "--help"]), Err(ParseError::Clap(error)) if error.kind() == clap::error::ErrorKind::DisplayHelp)
         );
     }
+
+    #[test]
+    fn action_invoke_accepts_plugin_option_before_the_action_id() {
+        // refs #6255: `invoke --plugin <id> <action>` follows the usage line.
+        let (before, _) =
+            parse(&["action", "invoke", "--plugin", "omac-herdr", "start-claude"]).unwrap();
+        let (after, _) =
+            parse(&["action", "invoke", "start-claude", "--plugin", "omac-herdr"]).unwrap();
+        let (joined, _) =
+            parse(&["action", "invoke", "--plugin=omac-herdr", "start-claude"]).unwrap();
+        let Method::PluginActionInvoke(params) = &before else {
+            panic!("action request");
+        };
+        assert_eq!(params.action_id, "start-claude");
+        assert_eq!(params.plugin_id.as_deref(), Some("omac-herdr"));
+        let before = serde_json::to_value(&before).unwrap();
+        assert_eq!(before, serde_json::to_value(&after).unwrap());
+        assert_eq!(before, serde_json::to_value(&joined).unwrap());
+    }
 }
