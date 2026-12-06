@@ -519,6 +519,18 @@ droid = "off"
 claude = "on"
 ```
 
+## Terminal bell
+
+When a program in a pane rings the terminal bell, Herdr passes the bell on to your outer terminal, which then runs its own bell action (a sound, a flash, or a configured command).
+
+- Only a standalone BEL byte (`\a`, `0x07`) rings. A BEL that ends an escape sequence, such as an OSC 0 window title, an OSC 8 link, or an OSC 133 prompt mark, is part of that sequence and does not ring.
+- Bells replayed from restored scrollback do not ring; only live pane output does.
+- The server sends the bell to the attached client that currently owns the display. With no attached client the bell is dropped, and it is not replayed later.
+- The forwarded bell is a plain BEL written by the client. It does not say which pane, tab, or agent rang, so a bell command in the outer terminal cannot tell them apart.
+- No config key turns bell forwarding on or off.
+
+To learn that a specific agent finished or needs input, use the [notifications](#notifications) and [sound](#sound) settings above, or `herdr agent wait` from a script, rather than the outer terminal bell.
+
 ## Advanced configuration
 
 Search the [Config reference](/docs/config-reference/) for scrollback limits, nested launches, and other advanced or experimental settings. See [Session state and restore](/docs/session-state/) before enabling pane screen history; that guide explains the security trade-off of saving pane contents.
