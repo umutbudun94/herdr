@@ -116,17 +116,14 @@ main() {
     log "installed ${BIN} to ${INSTALL_DIR}/${BIN}"
 
     # check PATH
-    case ":${PATH}:" in
-        *":${INSTALL_DIR}:"*) ;;
-        *)
-            echo ""
-            warn "${INSTALL_DIR} is not in your PATH"
-            echo "  add it to your shell config:"
-            echo ""
-            echo "    export PATH=\"${INSTALL_DIR}:\$PATH\""
-            echo ""
-            ;;
-    esac
+    if ! path_contains_directory "$INSTALL_DIR"; then
+        echo ""
+        warn "${INSTALL_DIR} is not in your PATH"
+        echo "  add it to your shell config:"
+        echo ""
+        echo "    export PATH=\"${INSTALL_DIR}:\$PATH\""
+        echo ""
+    fi
 
     # verify
     if command -v "$BIN" >/dev/null 2>&1; then
@@ -139,12 +136,30 @@ main() {
 
 log()  { printf '  \033[32m>\033[0m %s\n' "$1"; }
 warn() { printf '  \033[33m!\033[0m %s\n' "$1"; }
-err()  { printf '  \033[31m✗\033[0m %s\n' "$1" >&2; exit 1; }
+err()  { printf '  \033[31m?\033[0m %s\n' "$1" >&2; exit 1; }
 
 need() {
     if ! command -v "$1" >/dev/null 2>&1; then
-        err "requires '$1' — install it first, or download a binary manually from https://herdr.dev/docs/install/"
+        err "requires '$1' - install it first, or download a binary manually from https://herdr.dev/docs/install/"
     fi
 }
+
+path_contains_directory() (
+    directory=$1
+    # Strip the suffix after the last non-slash character.
+    directory=${directory%"${directory##*[!/]}"}
+    remaining=${PATH}:
+    while [ -n "$remaining" ]; do
+        entry=${remaining%%:*}
+        remaining=${remaining#*:}
+        # An empty entry means the current directory, not the root.
+        [ -n "$entry" ] || continue
+        entry=${entry%"${entry##*[!/]}"}
+        if [ "$entry" = "$directory" ]; then
+            return 0
+        fi
+    done
+    return 1
+)
 
 main "$@"
