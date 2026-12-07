@@ -2061,6 +2061,21 @@ mod tests {
     // ---- Screen detection routing ----
 
     #[test]
+    fn claude_permission_dialog_stays_blocked_below_a_stray_rule() {
+        let rule = "\u{2500}".repeat(60);
+        let screen = format!(
+            "ok\n{rule}\n\u{276f} echo hello\n  hello\n{rule}\n \
+Bash command\n\n   curl -s https://example.com\n\n \
+Do you want to proceed?\n \u{276f} 1. Yes\n   2. Yes, and don't ask again for curl\n   3. No\n\n \
+Esc to cancel \u{00b7} Tab to amend \u{00b7} ctrl+e to explain\n"
+        );
+        assert_eq!(
+            detect_state(Some(Agent::Claude), &screen),
+            AgentState::Blocked
+        );
+    }
+
+    #[test]
     fn muse_prompt_reads_idle_with_either_prompt_glyph() {
         // Newer Muse builds draw their input prompt as ❯ instead of ⟩.
         for prompt in ["\u{27e9}", "\u{276f}"] {
