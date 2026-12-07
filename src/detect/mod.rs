@@ -2061,6 +2061,23 @@ mod tests {
     // ---- Screen detection routing ----
 
     #[test]
+    fn codex_model_picker_that_goes_back_is_blocked() {
+        // Codex ends some pickers with "esc to go back" instead of "esc to cancel".
+        let screen = "Approaching rate limits\n\
+Switch to gpt-6-luna for lower credit usage?\n\
+\n\
+\u{203a} 1. Switch to gpt-6-luna\n\
+  2. Keep current model\n\
+  3. Keep current model (never show again)\n\
+\n\
+Press enter to confirm or esc to go back\n";
+        assert_eq!(
+            detect_state(Some(Agent::Codex), screen),
+            AgentState::Blocked
+        );
+    }
+
+    #[test]
     fn devin_workspace_trust_prompt_is_blocked() {
         // The choice ends its line, so a needle with a trailing space never
         // matched once the screen text was taken line by line.
