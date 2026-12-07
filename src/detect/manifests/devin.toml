@@ -1,5 +1,5 @@
 id = "devin"
-version = "2026.12.07.1"
+version = "2026.12.07.2"
 min_engine_version = 1
 updated_at = "2026-12-07T00:00:00Z"
 aliases = ["devin-cli", "devin cli"]
@@ -25,14 +25,55 @@ visible_blocker = true
 contains = ["approve once", "select", "confirm", "esc cancel"]
 
 [[rules]]
+id = "question_prompt"
+state = "blocked"
+priority = 285
+region = "bottom_non_empty_lines(8)"
+visible_blocker = true
+contains = ["switch question", "esc cancel"]
+
+[[rules]]
+id = "thinking_footer"
+state = "working"
+priority = 205
+region = "bottom_non_empty_lines(8)"
+visible_working = true
+contains = ["thinking ·"]
+any = [
+  { contains = ["esc to interrupt"] },
+  { contains = ["esc twice to interrupt"] },
+]
+not = [
+  { contains = ["approve once", "esc cancel"] },
+  { contains = ["switch question", "esc cancel"] },
+]
+
+[[rules]]
 id = "running_tools_footer"
 state = "working"
 priority = 200
 region = "bottom_non_empty_lines(8)"
 visible_working = true
-contains = ["running tools", "esc to interrupt"]
+contains = ["running tools"]
+any = [
+  { contains = ["esc to interrupt"] },
+  { contains = ["esc twice to interrupt"] },
+]
 not = [
   { contains = ["approve once", "esc cancel"] },
+  { contains = ["switch question", "esc cancel"] },
+]
+
+[[rules]]
+id = "queued_messages_footer"
+state = "working"
+priority = 195
+region = "bottom_non_empty_lines(8)"
+visible_working = true
+contains = ["press enter to send queued messages now"]
+not = [
+  { contains = ["approve once", "esc cancel"] },
+  { contains = ["switch question", "esc cancel"] },
 ]
 
 [[rules]]

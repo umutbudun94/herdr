@@ -2078,6 +2078,36 @@ Press enter to confirm or esc to go back\n";
     }
 
     #[test]
+    fn devin_current_footers_report_working_and_blocked() {
+        let devin = |footer: &str| {
+            detect_state(
+                Some(Agent::Devin),
+                &format!("\u{2731} Working on the change\n\n{footer}\n"),
+            )
+        };
+        assert_eq!(
+            devin("thinking \u{00b7} esc to interrupt"),
+            AgentState::Working
+        );
+        assert_eq!(
+            devin("thinking \u{00b7} esc twice to interrupt"),
+            AgentState::Working
+        );
+        assert_eq!(
+            devin("running tools \u{00b7} esc twice to interrupt"),
+            AgentState::Working
+        );
+        assert_eq!(
+            devin("Press Enter to send queued messages now"),
+            AgentState::Working
+        );
+        assert_eq!(
+            devin("\u{2191}\u{2193} select \u{00b7} enter confirm \u{00b7} tab switch question \u{00b7} esc cancel"),
+            AgentState::Blocked
+        );
+    }
+
+    #[test]
     fn devin_workspace_trust_prompt_is_blocked() {
         // The choice ends its line, so a needle with a trailing space never
         // matched once the screen text was taken line by line.
