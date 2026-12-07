@@ -19,7 +19,7 @@ Bu klasör, herdr projesinin açık issue'ları üzerinde yapılan hata düzeltm
 
 | Sonuç | Sayı |
 |---|---|
-| ✅ Düzeltilen hata | **34** |
+| ✅ Düzeltilen hata | **38** |
 | 🧪 Regresyon testi eklenen (master'da zaten çözülmüş) | 2 |
 | 📝 Dokümantasyon | 1 |
 | 🔍 İncelenip gerekçesiyle kapsam dışı bırakılan | 22 başlık |
@@ -71,9 +71,13 @@ Bu klasör, herdr projesinin açık issue'ları üzerinde yapılan hata düzeltm
 | 32 | [#6141](https://github.com/herdrdev/herdr/issues/6141) | agy dosya izin diyalogları 'boşta' görünüyor | Yeni file_permission_prompt kuralı 'Navigate · f full diff' ipucu satırını 'esc to cancel' ile birlikte görünce paneli bloke sayıyor. | Birim testi: issue'daki üç diyalog da 'Blocked' algılanıyor. |
 | 33 | [#6133](https://github.com/herdrdev/herdr/issues/6133) | Kimi güven ekranı ve Grok giriş ekranı 'boşta' görünüyor | Kimi'nin eski ve yeni güven diyaloğu ile Grok'un tarayıcı onayı ekranı için 'blocked' kuralları; metinler Kimi Code kaynak kodundan doğrulandı. | 2 birim testi: üç Kimi ekranı ve Grok giriş ekranı 'Blocked' algılanıyor. |
 | 34 | [#6209](https://github.com/herdrdev/herdr/issues/6209) | omp sıkıştırma sırasında 'boşta' görünüyor | Entegrasyon sıkıştırma olaylarını izliyor; iptal, olayın abort sinyaliyle yakalanıyor. | Bun testi: başlangıçta 'working', bitişte ve iptalde 'idle'. |
-| 35 | [#5968](https://github.com/herdrdev/herdr/issues/5968) | Terminal zili (bell) davranışı dokümante değil | Koddan doğrulanan davranış İngilizce, Japonca ve Çince dokümana eklendi. | Doküman testleri ve çeviri başlık eşleşmesi kontrolü geçti. |
-| 36 | [#6344](https://github.com/herdrdev/herdr/issues/6344) | agent prompt -- işaretini hedef sanıyor | Beklenen davranışı sabitleyen regresyon testleri eklendi. | Testler güncel kodda geçti: hata master'da zaten çözülmüş. |
-| 37 | [#6255](https://github.com/herdrdev/herdr/issues/6255) | Seçenek argümandan önce yazılınca hata | Beklenen davranışı sabitleyen regresyon testleri eklendi (pane ve plugin komutları). | Testler güncel kodda geçti: hata master'da zaten çözülmüş. |
+| 35 | [#5924](https://github.com/herdrdev/herdr/issues/5924) | Qoder CN CLI (Windows) hiç ajan olarak algılanmıyor | Sürümlü ikili adları (qoderclicn-1.1.85.exe, qodercli-<sürüm>) Qoder olarak tanınıyor; Muse'daki muse-bin-<sürüm> yaklaşımıyla aynı. | Birim testi: sürümlü adlar ve Windows yolu tanınıyor; qodercli-helper gibi adlar tanınmıyor. |
+| 36 | [#6063](https://github.com/herdrdev/herdr/issues/6063) | Claude --name oturumunda izin diyaloğu 'done' görünüyor | Yeni prompt_box_numbered_dialog kuralı (öncelik 955) giriş kutusu bölgesindeki '❯ 1. Yes' / '2. Yes|No' listesini bloke sayıyor. | Birim testi: issue'daki WebFetch diyaloğu adlandırılmış oturumda 'Blocked'. |
+| 37 | [#6104](https://github.com/herdrdev/herdr/issues/6104) | Dar panelde kısaltılmış oturum adı Claude giriş kutusunu gizliyor | '…' ile kesilmiş başlıkla başlayıp tirelerle biten satır da yatay çizgi sayılıyor; giriş kutusu bölgesi yeniden bulunuyor. | Birim testi: kesilmiş başlık satırı çizgi sayılıyor, giriş kutusu gövdesi '❯' döndürüyor; 'Thinking…' çizgi sayılmıyor. |
+| 38 | [#5890](https://github.com/herdrdev/herdr/issues/5890) | Cursor güven modali 'boşta' görünüyor, ilk prompt kayboluyor | Yeni workspace_trust_prompt kuralı 'Do you trust the contents of this directory?' modalını bloke sayıyor. | Birim testi: issue'daki modal 'Blocked' algılanıyor. |
+| 39 | [#5968](https://github.com/herdrdev/herdr/issues/5968) | Terminal zili (bell) davranışı dokümante değil | Koddan doğrulanan davranış İngilizce, Japonca ve Çince dokümana eklendi. | Doküman testleri ve çeviri başlık eşleşmesi kontrolü geçti. |
+| 40 | [#6344](https://github.com/herdrdev/herdr/issues/6344) | agent prompt -- işaretini hedef sanıyor | Beklenen davranışı sabitleyen regresyon testleri eklendi. | Testler güncel kodda geçti: hata master'da zaten çözülmüş. |
+| 41 | [#6255](https://github.com/herdrdev/herdr/issues/6255) | Seçenek argümandan önce yazılınca hata | Beklenen davranışı sabitleyen regresyon testleri eklendi (pane ve plugin komutları). | Testler güncel kodda geçti: hata master'da zaten çözülmüş. |
 
 ## 🔗 Commit serisi
 
@@ -116,6 +120,10 @@ Aşağıdaki liste CI tarafından `herdr-fixes` dalından otomatik üretilmişti
 | 33 | [`1c63ee0`](https://github.com/umutbudun94/herdr/commit/1c63ee0bede7acdac89606af7823e020e673012a) | fix: block agy file create and edit permission dialogs |
 | 34 | [`f927e58`](https://github.com/umutbudun94/herdr/commit/f927e584a1a371423c58fb9fc3a44f14c3cdc90f) | fix: block kimi folder trust and grok sign-in screens |
 | 35 | [`60447e8`](https://github.com/umutbudun94/herdr/commit/60447e8197a4497a11d53f08178ca9d502f45167) | fix: report omp as working while it compacts the context |
+| 36 | [`7d607ab`](https://github.com/umutbudun94/herdr/commit/7d607ab3fa42bbf3c35a19613ce3c88adef27af2) | fix: identify qoder's versioned cli binaries |
+| 37 | [`1f9dfde`](https://github.com/umutbudun94/herdr/commit/1f9dfdefffc3e5e18a6af5997f7fe68417efe226) | fix: block claude permission dialogs in named sessions |
+| 38 | [`e7596ea`](https://github.com/umutbudun94/herdr/commit/e7596ea97307899ad1903d9a82afda327b231a85) | fix: find claude's prompt box under a truncated session name |
+| 39 | [`f2e371e`](https://github.com/umutbudun94/herdr/commit/f2e371e1f68609f7ea4ebecebf0c1c896ac733a2) | fix: block cursor's workspace trust modal |
 
 ## 🔍 İncelenip kapsam dışı bırakılanlar
 
