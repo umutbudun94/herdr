@@ -937,6 +937,7 @@ impl ClientShellState {
                     .workspace_id
                     .clone();
                 self.reveal_workspace(&workspace_id);
+                self.reveal_workspace_agents(&workspace_id);
                 Some(Method::WorkspaceFocus(WorkspaceTarget { workspace_id }))
             }
             KeybindAction::PreviousWorkspace | KeybindAction::NextWorkspace => {
@@ -960,6 +961,7 @@ impl ClientShellState {
                     .workspace_id
                     .clone();
                 self.reveal_workspace(&workspace_id);
+                self.reveal_workspace_agents(&workspace_id);
                 Some(Method::WorkspaceFocus(WorkspaceTarget { workspace_id }))
             }
             KeybindAction::SwitchTab(index) => {
