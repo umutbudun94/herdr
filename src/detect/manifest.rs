@@ -1506,7 +1506,7 @@ fn is_horizontal_rule(line: &str) -> bool {
 
     let rule_chars = trimmed.chars().take_while(|&ch| ch == '─').count();
     if rule_chars == 0 {
-        return false;
+        return is_truncated_title_rule(trimmed);
     }
 
     let rule_bytes = trimmed
@@ -1517,6 +1517,17 @@ fn is_horizontal_rule(line: &str) -> bool {
     let suffix = trimmed[rule_bytes..].trim_start();
 
     suffix.is_empty() || rule_chars >= 3
+}
+
+/// A top border whose title (Claude's `--name`) is too wide for the pane is
+/// cut with an ellipsis and starts with the title instead of dashes:
+/// `Refactor the payment retry scheduler… ─` (#6104).
+fn is_truncated_title_rule(trimmed: &str) -> bool {
+    let Some(title) = trimmed.strip_suffix('─') else {
+        return false;
+    };
+    let title = title.trim_end_matches('─').trim_end();
+    title.ends_with('…') && title.chars().count() > 1
 }
 
 fn slice_from_line_index<'a>(content: &'a str, lines: &[&str], index: usize) -> &'a str {

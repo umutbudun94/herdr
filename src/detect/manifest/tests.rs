@@ -907,3 +907,19 @@ contains = ["active"]
 "#;
     assert!(parse_manifest(manifest).is_err());
 }
+
+#[test]
+fn truncated_title_border_still_opens_the_prompt_box() {
+    // refs #6104: a --name too wide for the pane starts the border row.
+    assert!(is_horizontal_rule(
+        " Refactor the payment retry scheduler\u{2026} \u{2500}"
+    ));
+    assert!(is_horizontal_rule(
+        "Long session name\u{2026} \u{2500}\u{2500}\u{2500}"
+    ));
+    assert!(!is_horizontal_rule("Thinking\u{2026}"));
+    assert!(!is_horizontal_rule("a \u{2500} b"));
+    let screen = "\u{25cf} Done.\n\n Refactor the payment retry scheduler\u{2026} \u{2500}\n\u{276f} \n\n\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\n  ? for shortcuts\n";
+    let body = prompt_box_body(screen).expect("prompt box found");
+    assert_eq!(body.trim(), "\u{276f}");
+}
