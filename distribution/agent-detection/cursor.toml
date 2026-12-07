@@ -1,7 +1,7 @@
 id = "cursor"
-version = "2026.08.03.1"
+version = "2026.12.07.5"
 min_engine_version = 1
-updated_at = "2026-08-03T01:08:04Z"
+updated_at = "2026-12-07T00:00:00Z"
 aliases = ["cursor-agent"]
 
 [[rules]]
@@ -16,6 +16,16 @@ any = [
   { contains = ["esc or n or p"] },
   { contains = ["add write("] },
 ]
+
+[[rules]]
+id = "workspace_trust_prompt"
+state = "blocked"
+# The first start in an untrusted directory opens a modal; Enter on it picks
+# the highlighted choice and the typed prompt is lost (#5890).
+priority = 310
+region = "whole_recent"
+visible_blocker = true
+contains = ["do you trust the contents of this directory?", "trust this workspace"]
 
 [[rules]]
 id = "approval_prompt"
