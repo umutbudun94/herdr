@@ -337,6 +337,10 @@ fn run_linux_player(path: &Path) -> Result<Output, String> {
     let mut errors = Vec::new();
 
     for player in linux_audio_players() {
+        if player.program == "paplay" && program_on_path_is_pacat_alias("paplay") {
+            errors.push("paplay skipped: it is pacat, which cannot decode mp3".to_string());
+            continue;
+        }
         match player.output(path) {
             Ok(output) if output.status.success() => return Ok(output),
             Ok(output) => errors.push(player_error(*player, &output)),
@@ -348,6 +352,28 @@ fn run_linux_player(path: &Path) -> Result<Output, String> {
         "no mp3-capable audio player available: {}",
         errors.join("; ")
     ))
+}
+
+/// On Fedora and Arch `paplay` can be a link to `pacat`, which plays any file as
+/// raw PCM: an mp3 comes out as near-silence and the player still exits 0, so the
+/// fallback chain never reaches a player that can decode it (#5675).
+#[cfg(not(any(windows, target_os = "macos")))]
+fn program_on_path_is_pacat_alias(program: &str) -> bool {
+    let Some(path) = std::env::var_os("PATH") else {
+        return false;
+    };
+    std::env::split_paths(&path)
+        .map(|dir| dir.join(program))
+        .find(|candidate| candidate.is_file())
+        .is_some_and(|candidate| resolves_to_pacat(&candidate))
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn resolves_to_pacat(path: &Path) -> bool {
+    std::fs::canonicalize(path)
+        .ok()
+        .and_then(|target| target.file_name().map(|name| name == "pacat"))
+        .unwrap_or(false)
 }
 
 #[cfg(not(any(windows, target_os = "macos")))]
@@ -381,6 +407,24 @@ mod tests {
 
         assert_eq!(programs, ["paplay", "pw-play", "ffplay", "mpg123", "mpv"]);
         assert!(!programs.contains(&"aplay"));
+    }
+
+    #[cfg(not(any(windows, target_os = "macos")))]
+    #[test]
+    fn paplay_linked_to_pacat_is_recognised() {
+        let dir = std::env::temp_dir().join(format!("herdr-pacat-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let pacat = dir.join("pacat");
+        std::fs::write(&pacat, b"").unwrap();
+        let linked = dir.join("paplay");
+        std::os::unix::fs::symlink("pacat", &linked).unwrap();
+        let real = dir.join("real-paplay");
+        std::fs::write(&real, b"").unwrap();
+
+        assert!(resolves_to_pacat(&linked));
+        assert!(!resolves_to_pacat(&real));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[cfg(not(any(windows, target_os = "macos")))]
