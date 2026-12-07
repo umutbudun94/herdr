@@ -1,3 +1,6 @@
+<!-- odev-banner -->
+> **📌 Ödev çalışması — Umut Büdün:** Bu fork, herdrdev/herdr için yapılmış ve CI ile doğrulanmış hata düzeltmelerini içerir. Rapor: [**odev/README.md**](odev/README.md) · Excel: [odev/herdr-odev-duzeltmeler.xlsx](odev/herdr-odev-duzeltmeler.xlsx) · Kod: [`herdr-fixes`](https://github.com/umutbudun94/herdr/tree/herdr-fixes) dalı · Yama: [herdr-fixes-final](https://github.com/umutbudun94/herdr/releases/tag/herdr-fixes-final)
+
 # herdr
 
 

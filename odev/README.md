@@ -1,0 +1,154 @@
+# herdr — Açık Kaynak Katkı Çalışması
+
+**Hazırlayan:** Umut Büdün · Ankara Üniversitesi, Yapay Zeka ve Veri Mühendisliği  
+**Upstream proje:** [herdrdev/herdr](https://github.com/herdrdev/herdr) (Rust, terminal çalışma alanı yöneticisi)  
+**Tarih:** Aralık 2026
+
+Bu klasör, herdr projesinin açık issue'ları üzerinde yapılan hata düzeltme çalışmasının raporudur. Her düzeltme kök neden analizi, en küçük güvenli kod değişikliği ve onu kanıtlayan bir regresyon testiyle birlikte gelir. Tüm değişiklikler projenin kendi CI kontrollerinden (lint, testler, doküman kontrolleri) geçmiştir.
+
+## 📦 Teslim edilenler
+
+| Ne | Nerede |
+|---|---|
+| Düzeltme tablosu (Excel) | [`odev/herdr-odev-duzeltmeler.xlsx`](herdr-odev-duzeltmeler.xlsx) |
+| Kod değişiklikleri (dal) | [`herdr-fixes`](https://github.com/umutbudun94/herdr/tree/herdr-fixes) — upstream `master` üzerine commit serisi |
+| Yama dosyası + Excel (sürüm) | [Release `herdr-fixes-final`](https://github.com/umutbudun94/herdr/releases/tag/herdr-fixes-final) |
+| CI çalıştırmaları | [Actions](https://github.com/umutbudun94/herdr/actions) |
+
+## 📊 Özet
+
+| Sonuç | Sayı |
+|---|---|
+| ✅ Düzeltilen hata | **31** |
+| 🧪 Regresyon testi eklenen (master'da zaten çözülmüş) | 2 |
+| 📝 Dokümantasyon | 1 |
+| 🔍 İncelenip gerekçesiyle kapsam dışı bırakılan | 18 başlık |
+
+## 🛠️ Çalışma yöntemi
+
+1. **Seçim:** Linux'ta yeniden üretilebilen ve testle kanıtlanabilen açık issue'lar seçildi.
+2. **Kök neden:** Issue'daki belirti kodda izlendi; düzeltme belirtiyi değil nedeni hedefledi.
+3. **En küçük değişiklik:** Davranışı yalnızca hatalı durumda değiştiren, geriye uyumlu değişiklik yapıldı.
+4. **Regresyon testi:** Düzeltmelere hatayı yakalayan birim testleri eklendi (doğrudan terminale yazan tek bir değişiklik mevcut testlerle doğrulandı; tabloda belirtilmiştir).
+5. **Doğrulama:** Upstream'in CI tarifleri çalıştırıldı: `just lint`, `cargo nextest run`, `just maintenance-test`, `just ui-hot-path-architecture-test`, `just integration-assets-test`, `just docs-contract-test`, doküman çeviri eşliği.
+6. **Commit kuralı:** Her commit tek konuyu kapsar ve `refs #<issue>` ile issue'ya bağlanır.
+
+## ✅ Düzeltmeler
+
+| # | Issue | Konu | Yapılan değişiklik | Test |
+|---|---|---|---|---|
+| 1 | [#5970](https://github.com/herdrdev/herdr/issues/5970) | Python 3.6'da hook'ların çökmesi | time_ns yoksa time.time()*1e9 ile yedek hesaplama; Devin'de Optional ve stdout/stderr pipe; 13 entegrasyonun sürümü artırıldı. | Python 3.6 taklidiyle 13 hook eski kodda çöktü, yeni kodda rapor gönderdi; Rust testi korumasız time_ns çağrısını yakalıyor. |
+| 2 | [#6309](https://github.com/herdrdev/herdr/issues/6309) | Yorumlu [ui.sound] başlığı config.toml'u bozuyor | Yorumu (tırnak dışındaysa) ve boşlukları temizleyip başlık adını çıkaran ortak yardımcı fonksiyon. | 7 yeni test: eski kodda 6'sı başarısız, yenisinde 12/12 geçti. |
+| 3 | [#6276](https://github.com/herdrdev/herdr/issues/6276) | process-info boş argümanları atıyor | Sadece son NUL sonlandırıcı atılıyor, boş argümanlar korunuyor; ayrıştırma test edilebilir fonksiyona taşındı. | 3 yeni test (biri canlı süreçle): eski kodda 2'si başarısız, yenisinde 3/3. |
+| 4 | [#5607](https://github.com/herdrdev/herdr/issues/5607) | Codex kurulumu tırnaklı ["features"] başlığını görmüyor | TOML anahtar adları bölümlere ayrılıp tırnaklı/tırnaksız biçimler eşit kabul ediliyor. | 3 yeni test; tüm çıktılar Python tomllib ile geçerli TOML. |
+| 5 | [#5570](https://github.com/herdrdev/herdr/issues/5570) | Tırnaksız eski Codex hook kaydı kalıyor | Yol kabuk açısından güvenliyse tırnaksız biçim de tanınan biçimlere eklendi. | Issue'daki hooks.json ile benzetim: eski kodda 2 kayıt, yenisinde 1 kayıt. |
+| 6 | [#5778](https://github.com/herdrdev/herdr/issues/5778) | server reload-config hata olsa da 0 ile çıkıyor | status 'failed' ise çıkış kodu 1; davranış 3 dilde dokümana eklendi. | Birim testi: failed → 1, applied/partial → 0. |
+| 7 | [#5777](https://github.com/herdrdev/herdr/issues/5777) | config check geçersiz default_shell'i görmüyor | config check, yolu ya da PATH'teki adı kontrol edip bulunamazsa uyarı veriyor ve 1 ile çıkıyor. | Birim testi: boş, PATH'te olan, tam yol, eksik yol ve klasör durumları. |
+| 8 | [#6146](https://github.com/herdrdev/herdr/issues/6146) | OpenCode tool.execute olayları ölü kod | İki hook doğru yere kaydedildi, alt oturum koruması paylaşıldı, ölü kod silindi; sürüm 14. | Bun testi: eski kodda başarısız, yenisinde geçti (12/12). |
+| 9 | [#6145](https://github.com/herdrdev/herdr/issues/6145) | OpenCode childSessions haritası büyüyor | Sadece session.* olayları ekleniyor; session.deleted ilgili kaydı siliyor. | 2 Bun testi: eski kodda başarısız, yenisinde geçti. |
+| 10 | [#6129](https://github.com/herdrdev/herdr/issues/6129) | agent rename --clear interactive_ready'i siliyor | Sadece görünen adı temizleyen yeni fonksiyon eklendi ve rename --clear'da kullanıldı. | Birim testi: ad temizlendikten sonra ajan hazır kalıyor. |
+| 11 | [#6234](https://github.com/herdrdev/herdr/issues/6234) | Son panel kapanınca workspace.closed olayı gelmiyor | Çıkıştan önce alanın görüntüsü alınıyor; çıkıştan sonra alan yoksa elle kapatmadaki sırayla pane.closed ve workspace.closed yayınlanıyor. | 2 birim testi: tek panelin çıkışı 3 olayı doğru sırayla üretiyor; alan yaşıyorsa ek olay yok. |
+| 12 | [#6259](https://github.com/herdrdev/herdr/issues/6259) | Yavaş ekran çizen programda geçmiş kesik okunuyor | Sessizlik en üst sayılmadan önce bu okumada görülen en yavaş çizimin 2 katı (360-880 ms) kadar bir kez daha bekleniyor. | 2 birim testi: 130 ms geç çizim tırmanmayı sürdürüyor; gerçekten en üstteyse bekleme sonrası okuma bitiyor. |
+| 13 | [#6351](https://github.com/herdrdev/herdr/issues/6351) | Panel kapanırken diğer istekler bekliyor | Kapatılan panellerin sinyal bekleme işi ayrı bir iş parçacığına alındı; sunucu kapanırken bu iş parçacıkları beklenir, hiçbir süreç sunucudan uzun yaşamaz. | Birim testi: HUP ve TERM'i yok sayan süreçte kapatma 200 ms'den kısa sürede dönüyor, süreç yine SIGKILL ile sonlanıyor. |
+| 14 | [#5994](https://github.com/herdrdev/herdr/issues/5994) | İstemcisiz sunucu saniyede ~16 kez uyanıyor | Unix'te döngü soket okunabilir olunca uyanıyor; yedek uyanma 250 ms yerine 1 sn. Soket kaydedilemezse eski yönteme dönülüyor. | Birim testi: boş soket 500 ms boyunca döngüyü uyandırmıyor, bağlantı gelince 250 ms'den kısa sürede uyandırıyor. |
+| 15 | [#6291](https://github.com/herdrdev/herdr/issues/6291) | Uzak CLI /tmp'de herdr-ssh-* klasör ve soket bırakıyor | Her yeni uzak çağrı, aynı kullanıcıya ait ve süreci artık çalışmayan herdr-ssh-*/herdr-api-ssh-* kayıtlarını siliyor; canlı süreçlerin, başka kullanıcıların kayıtları ve sembolik bağlar korunuyor. | 2 birim testi: isim ayrıştırma (benzer isimler eşleşmiyor) ve süpürme (yalnızca ölü sürecin klasörü ve soketi siliniyor). |
+| 16 | [#6360](https://github.com/herdrdev/herdr/issues/6360) | Devin güven sorusunda 'bloke' görünmüyor | Sondaki boşluk kaldırıldı; kurulu kopyaların da güncellenmesi için manifest sürümü yükseltildi (2026.12.07.1). | Birim testi: issue'daki gerçek ekran metni Devin için 'Blocked' olarak algılanıyor. |
+| 17 | [#6269](https://github.com/herdrdev/herdr/issues/6269) | machine rename etiketteki boşlukları saklıyor | Yeniden adlandırmada etiketin başındaki ve sonundaki boşluklar kırpılıyor. | Birim testi: '  Release \t' etiketi 'Release' olarak kaydediliyor. |
+| 18 | [#6270](https://github.com/herdrdev/herdr/issues/6270) | machine rename aynı etiketi iki makineye veriyor | Başka makinenin kullandığı etiket reddediliyor; makinenin kendi etiketini koruması serbest, eski kayıtlar yüklenmeye devam ediyor. | Aynı birim testi: başka makinenin etiketi 'already exists' hatası veriyor, eski etiket değişmiyor. |
+| 19 | [#5775](https://github.com/herdrdev/herdr/issues/5775) | Codex model seçici 'boşta' görünüyor | 'Press enter to confirm or esc to go back' de engelleyici olarak eklendi; manifest sürümü yükseltildi (2026.12.07.1). | Birim testi: issue'daki seçici ekranı Codex için 'Blocked' algılanıyor. |
+| 20 | [#5648](https://github.com/herdrdev/herdr/issues/5648) | Devin'in yeni alt bilgi satırları tanınmıyor | thinking/running tools ('esc twice to interrupt' dahil) ve kuyruk satırı 'çalışıyor', soru seçici 'bloke' olarak eklendi; sürüm 2026.12.07.2. | Birim testi: 5 alt bilgi satırının her biri doğru duruma eşleniyor. |
+| 21 | [#5934](https://github.com/herdrdev/herdr/issues/5934) | Muse paneli istemde beklerken hiç 'boşta' olmuyor | Boşta kuralı iki işareti de ([⟩❯]) kabul ediyor; manifest sürümü 2026.12.07.1. | Birim testi: iki istem işaretinde de Muse paneli 'Idle' algılanıyor. |
+| 22 | [#5667](https://github.com/herdrdev/herdr/issues/5667) | Claude izin penceresi 'boşta' görünüyor | Yalnızca son ─ satırının altına bakan 'generic_permission_prompt' önceliği 960'a çıkarıldı; manifest sürümü 2026.12.07.1. | Birim testi: başıboş ─ satırının altındaki izin penceresi 'Blocked' algılanıyor. |
+| 23 | [#5834](https://github.com/herdrdev/herdr/issues/5834) | Başka adla kurulu ajana agent prompt gönderilemiyor | Ön plandaki iş tanınmıyorsa: hook beklenen ajanı bildirmişse ve ön planda panelin kendi kabuğu değil başka bir iş varsa kabul ediliyor. Kabuğa dönülünce yine reddediliyor. | 4 birim testi: yeniden adlandırılmış ajan kabul, kabuk/rapor yok/yanlış ajan reddediliyor. |
+| 24 | [#5744](https://github.com/herdrdev/herdr/issues/5744) | brush kabuğunda agent start paneli 'meşgul' sayıyor | brush ile ash, yash, oksh POSIX kabukları listeye eklendi (POSIX tırnaklama kullanıyorlar). | Birim testi: brush, /usr/bin/brush, ash, yash, oksh kabuk olarak tanınıyor; vim/cargo vb. tanınmıyor. |
+| 25 | [#5675](https://github.com/herdrdev/herdr/issues/5675) | Fedora/Arch'ta bildirim sesi sessiz çalıyor | PATH'teki paplay pacat'a çözülüyorsa atlanıyor, sebebi hata listesine yazılıyor; pw-play/ffplay/mpg123/mpv deneniyor. | Birim testi: pacat'a sembolik bağlantı tanınıyor, gerçek dosya tanınmıyor. |
+| 26 | [#5627](https://github.com/herdrdev/herdr/issues/5627) | agent start ile açılan ajan adını kaybediyor | Süre dolduğunda beklenen ajan çalışıyorsa ad korunuyor, ajan süresiz olarak boşta olmayı bekliyor. Ajan hiç görünmezse ad yine siliniyor. | Birim testi: süre aşımında 'worker' adı kalıyor, ajan boşta olunca hazır sayılıyor. |
+| 27 | [#5767](https://github.com/herdrdev/herdr/issues/5767) | Geri yüklenen Claude oturumu yanlış klasörde açılıyor | Panelde devam ettirilebilir bir ajan çalışıyorsa, ön plandaki ajan sürecinin klasörü kaydediliyor. | Birim testi: ajan klasörü kabuk klasörüne tercih ediliyor; ajan yoksa veya yol göreliyse kabuk klasörü kalıyor. |
+| 28 | [#5888](https://github.com/herdrdev/herdr/issues/5888) | Ajanın ilk açılış ekranları 'boşta' görünüyor | Her ekran kendi iki satırıyla tanınıp 'bloke' raporlanıyor; Claude ve Codex manifest sürümleri 2026.12.07.2. | Birim testi: dört ilk açılış ekranı da 'Blocked' algılanıyor. |
+| 29 | [#6208](https://github.com/herdrdev/herdr/issues/6208) | Devin'de değişen oturum kaydedilmiyor | Devin'in son oturum raporu eskisinin yerine geçiyor (antigravity ile aynı kural). | Birim testi: session-a'dan sonra gelen session-b kaydediliyor. |
+| 30 | [#5659](https://github.com/herdrdev/herdr/issues/5659) | Çalışma alanı değişince ajan listesi kaydırılmıyor | Çalışma alanı değişince liste, o alanın (önce aktif sekmesindeki) ajanını gösterecek kadar kaydırılıyor. | Birim testi: aktif sekmedeki ajan tercih ediliyor, yoksa ilk ajan, alan yoksa hiçbiri. |
+| 31 | [#5786](https://github.com/herdrdev/herdr/issues/5786) | Önek tuşuna basınca ekranda kaçış dizisi görünüyor | Diziler yalnızca kurulumda kitty protokolünü doğrulayan terminallere gönderiliyor. | Mevcut klavye protokolü testleri CI'da geçiyor (fonksiyon doğrudan stdout'a yazdığı için ayrı birim testi yok). |
+| 32 | [#5968](https://github.com/herdrdev/herdr/issues/5968) | Terminal zili (bell) davranışı dokümante değil | Koddan doğrulanan davranış İngilizce, Japonca ve Çince dokümana eklendi. | Doküman testleri ve çeviri başlık eşleşmesi kontrolü geçti. |
+| 33 | [#6344](https://github.com/herdrdev/herdr/issues/6344) | agent prompt -- işaretini hedef sanıyor | Beklenen davranışı sabitleyen regresyon testleri eklendi. | Testler güncel kodda geçti: hata master'da zaten çözülmüş. |
+| 34 | [#6255](https://github.com/herdrdev/herdr/issues/6255) | Seçenek argümandan önce yazılınca hata | Beklenen davranışı sabitleyen regresyon testleri eklendi (pane ve plugin komutları). | Testler güncel kodda geçti: hata master'da zaten çözülmüş. |
+
+## 🔗 Commit serisi
+
+Aşağıdaki liste CI tarafından `herdr-fixes` dalından otomatik üretilmiştir.
+
+| # | Commit | Açıklama |
+|---|---|---|
+| 1 | [`8408d76`](https://github.com/umutbudun94/herdr/commit/8408d7636943381d83af03c355a34caf4539fb7f) | fix: report claude sessions on python without time.time_ns |
+| 2 | [`703095b`](https://github.com/umutbudun94/herdr/commit/703095bc6db15c9fbe83640bb32490fca22c0621) | fix: edit commented config section headers in place |
+| 3 | [`468998c`](https://github.com/umutbudun94/herdr/commit/468998c0f4d0eee1f8ac74ce42544c6a9d22c02c) | fix: keep empty arguments in linux process argv |
+| 4 | [`9048982`](https://github.com/umutbudun94/herdr/commit/90489825d31d88595b718ee4490e85a2cd66697f) | fix: merge codex hooks flag into quoted features table |
+| 5 | [`e4aa4a0`](https://github.com/umutbudun94/herdr/commit/e4aa4a079b76677460a785b2a4f6f8a914025e68) | fix: treat unquoted bash hook commands as herdr-owned |
+| 6 | [`554b176`](https://github.com/umutbudun94/herdr/commit/554b17660159aa1671e5964784f874a860a36c03) | docs: describe terminal bell forwarding |
+| 7 | [`68e4240`](https://github.com/umutbudun94/herdr/commit/68e4240bbe7cba3d286f2ca6b36ef44e5c090ffd) | test: cover cli option order from #6344 and #6255 |
+| 8 | [`7de121b`](https://github.com/umutbudun94/herdr/commit/7de121b0ddb952e387d27702dddb92124f9baa50) | fix: run every python hook on python without time.time_ns |
+| 9 | [`132bf50`](https://github.com/umutbudun94/herdr/commit/132bf5059ceac6ed0494185b4576558c46ebbd10) | fix: exit non-zero when server reload-config fails |
+| 10 | [`6068879`](https://github.com/umutbudun94/herdr/commit/60688799811316fb7ae111ca126d0186d5a49b70) | fix: report an unusable default_shell in config check |
+| 11 | [`f73b384`](https://github.com/umutbudun94/herdr/commit/f73b384d3c7ca3dfe3b0a7016278e56e107b1ac8) | fix: report opencode tool calls and prune its child session map |
+| 12 | [`754141f`](https://github.com/umutbudun94/herdr/commit/754141f788cdf560f9e062a0c05af28d2914595e) | fix: keep a managed agent ready after agent rename --clear |
+| 13 | [`3119f4b`](https://github.com/umutbudun94/herdr/commit/3119f4b7365e6ea4bdd484bd7d04d2585339a917) | fix: emit workspace.closed when the last pane exits |
+| 14 | [`a11b283`](https://github.com/umutbudun94/herdr/commit/a11b2830b5c9522508fd5c5a7f5ae20d03444ab6) | fix: don't end an alternate-screen read at the first slow redraw |
+| 15 | [`aeef9b4`](https://github.com/umutbudun94/herdr/commit/aeef9b4d2a44274d5f70d65d3b056684991ce998) | fix: stop a closing pane from holding up other requests |
+| 16 | [`2658105`](https://github.com/umutbudun94/herdr/commit/26581054c990256a6138602ae9f7ec5d04d3c920) | fix: wake the idle server on client connections instead of polling |
+| 17 | [`6282493`](https://github.com/umutbudun94/herdr/commit/6282493a3995dda3541f7a294d00a56ac5d572ed) | fix: sweep ssh dirs and sockets left by exited remote CLI calls |
+| 18 | [`0717f4f`](https://github.com/umutbudun94/herdr/commit/0717f4fbcaa8a88c834b0d34161a07972e2ba51d) | fix: detect devin's workspace trust prompt as blocked |
+| 19 | [`39dc90f`](https://github.com/umutbudun94/herdr/commit/39dc90fb15d84821cb711ae30c5f751ecdc9b7e3) | fix: trim machine labels on rename and refuse taken labels |
+| 20 | [`e0a3a48`](https://github.com/umutbudun94/herdr/commit/e0a3a481d73f87e5fd87b9f5566b5d4f7a836f5c) | fix: report codex pickers that end in esc to go back as blocked |
+| 21 | [`ce7c92a`](https://github.com/umutbudun94/herdr/commit/ce7c92a4a58add9e877605f8f6a34cb5b08e4f21) | fix: recognize the current devin thinking, queued and question footers |
+| 22 | [`7589a81`](https://github.com/umutbudun94/herdr/commit/7589a811a9c44b2482f42fdeb9d0f78ffa131d67) | fix: read muse panes at the ❯ prompt as idle |
+| 23 | [`1280370`](https://github.com/umutbudun94/herdr/commit/12803709f79f768746d2da3a411b83b24db0b040) | fix: keep claude permission dialogs blocked below a stray rule |
+| 24 | [`98bbb29`](https://github.com/umutbudun94/herdr/commit/98bbb29d18a0550056ed9054f839ae37cfc0794e) | fix: let agent prompt reach a reported agent under another binary name |
+| 25 | [`7bb260f`](https://github.com/umutbudun94/herdr/commit/7bb260f5677f19b5b8205fd6942ba437ec8e5323) | fix: accept brush and other POSIX shells as available pane shells |
+| 26 | [`d0aaeba`](https://github.com/umutbudun94/herdr/commit/d0aaebacc207cfb6bcf137b9264f5c5aa825c92f) | fix: skip a paplay that is pacat when playing linux sounds |
+| 27 | [`4d33070`](https://github.com/umutbudun94/herdr/commit/4d33070c18f79cf220684d22045bc975e41b45a7) | fix: keep an agent's name when its first turn outlasts agent start |
+| 28 | [`e3609c7`](https://github.com/umutbudun94/herdr/commit/e3609c740c0c546de4877ca1680e5c131a8839ef) | fix: restore a resumed agent in the directory it ran in |
+| 29 | [`db0f8c5`](https://github.com/umutbudun94/herdr/commit/db0f8c5e4f86fd8b08a072dfc331b84b185822f1) | fix: report claude and codex first-run screens as blocked |
+| 30 | [`e31a0eb`](https://github.com/umutbudun94/herdr/commit/e31a0eb94d26aa8c74c6909fbbd27c6217d0d60f) | fix: let a devin session switched in-process replace the stored one |
+| 31 | [`d047305`](https://github.com/umutbudun94/herdr/commit/d047305426a9bb61a3a98c9c0e9cb5d2503fabf0) | fix: reveal the focused workspace's agents after a workspace switch |
+| 32 | [`b3b53c5`](https://github.com/umutbudun94/herdr/commit/b3b53c513e9396a8d185e8f68b6641a8010d5fe0) | fix: send kitty keyboard stack changes only to hosts that support them |
+
+## 🔍 İncelenip kapsam dışı bırakılanlar
+
+Bu issue'lar incelendi; güvenli ve testle kanıtlanabilir bir düzeltme bu ortamda mümkün olmadığı için gerekçesiyle bırakıldı.
+
+| Issue | Konu | Gerekçe |
+|---|---|---|
+| #6069 | New Worktree seçili dalı kullanmıyor | Kod bilerek yeni worktree'yi deponun ana dalından başlatıyor (linked_worktree_source hatası). Davranışı değiştirmek proje ekibinin tasarım kararı. |
+| #6271 | IBus ile Çince yazınca 'big5-0' çıkıyor | Gerçek X11 masaüstü ve IBus giriş yöntemi gerekiyor; burada yeniden üretilemiyor ve testle kanıtlanamıyor. |
+| #5933 | Eklenti komutları göreli betik yolunu bulamıyor | Kod komutları zaten eklenti klasöründe (current_dir) çalıştırıyor. 'os error 2' bir başlatma hatası (program veya klasör yok); raporlayanın ortamına bağlı. |
+| #5676 | Yapılandırma yeniden yüklenince ses kesiliyor | Ses kodunda sesi kalıcı kapatan bir durum bulunamadı; sebebi bulmak için hatanın yeniden üretilmesi gerekiyor. |
+| #6246 | Bluefin'de geri yüklenen Claude devam etmiyor | Komut kabuk açılır açılmaz yazılıyor, karşılama betiği yazılanı yutuyor. Çözüm, olay döngüsüne 'kabuk istemi hazır olunca gönder' mekanizması eklemeyi gerektiriyor; Bluefin olmadan test edilemiyor. |
+| #5724 | Yeni sekme menüsünden açılan ajan PATH'i eksik | Issue'da anlatılan 'sh -c ... exec $SHELL' başlatıcısı ve menü kodu güncel master'da yok; bu kod üzerinde düzeltilecek bir yer bulunamadı. |
+| #6183 | Claude ekip modunda başlık 'çalışıyor' takılı kalıyor | Kök neden Claude Code'un eski 'meşgul' başlığını bırakması. Herdr'da düzeltmek algılama motoruna kural içi bölge desteği eklemeyi gerektiriyor ve normal turlarda 'çalışıyor' algısını bozma riski var. |
+| #5688 | pi, Ctrl+G editöründen sonra durum bildirmiyor | Hook bildirimlerini bastıran yaşam döngüsü mantığında; yeniden üretmeden değiştirmek riskli. |
+| #5791 | terminal attach girişi kuyruk dolunca kayboluyor | Çözüm için geri basınç tasarımı (okuma döngüsünü bekletme veya istemciye yeni hata mesajı) gerekiyor; küçük ve güvenli bir düzeltme değil. |
+| #5787 | agent read 'recent' kaynağı tutarsız pencere döndürüyor | Alternatif ekran okuma mantığının tasarımıyla ilgili; davranışı değiştirmek bakımcı kararı gerektiriyor. |
+| #5842 | WezTerm'de 'rgb:' renk yanıtları istemde görünüyor | Renk yanıtı filtreleme zaten var; raporlayan tetikleyiciyi bulamamış, burada yeniden üretilemiyor. |
+| #6213, #6179, #5881, #5877, #5619 | Worktree boş panel, Wayland odak, Wayland CPU, ssh FIDO2 çizim, Textual fare | Gerçek masaüstü, Wayland, güvenlik anahtarı veya GUI terminal gerekiyor; burada yeniden üretilip testle kanıtlanamıyor. |
+| #6283 | Kök /llms.txt yanlış dokümana yönlendiriyor | Dosya herdr.dev web sitesinde; bu depoda llms.txt yok, buradan düzeltilemez. |
+| #6096 | Sarılmış URL'nin ilk satırı kesik açılıyor | Mevcut testler (ilk satırdan tıklama dahil) geçiyor; hata gerçek terminal + tıklama ile yeniden üretilmeli, burada GUI yok. |
+| #5900, #6319 | Kurulum PATH uyarısı, AltGr önek tuşu | Senin 'odev-gece-dogrulama' dalındaki başka bir oturum bunlar üzerinde çalışıyor; çakışmamak için dokunulmadı. |
+| macOS / Windows | Bu platformlara özel issue'lar (ör. #5599, #6087, #6046) | Linux test ortamında yeniden üretilemiyor ve testle kanıtlanamıyor. |
+| Ajan algılama | Claude, Codex, Pi, Cursor vb. ekran algılama sorunları | İlgili ajan programlarının kurulu ve çalışır olması gerekiyor. |
+| maintainer-needed | Bakımcı kararı bekleyen issue'lar | Ürün yönü ve tasarım kararı gerektiriyor. |
+
+## ▶️ Yamayı uygulamak
+
+```bash
+git clone https://github.com/herdrdev/herdr && cd herdr
+curl -LO https://github.com/umutbudun94/herdr/releases/download/herdr-fixes-final/herdr-fixes.patch
+git am herdr-fixes.patch
+cargo nextest run
+```
+
+## 🌿 Dal yapısı
+
+| Dal | Amaç |
+|---|---|
+| `master` | Upstream `master` + bu rapor ve Excel (`odev/`) |
+| `herdr-fixes` | Tüm düzeltmeler, upstream `master` üzerine temiz commit serisi |
+| `apply-fixes` | Teslim/CI dalı: yamaların CI'da uygulanıp test edildiği iş akışları |
