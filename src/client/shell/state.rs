@@ -1219,6 +1219,30 @@ impl ClientShellState {
         }
     }
 
+    /// After a workspace switch, scroll the agent list just enough to show that
+    /// workspace's agent, as cycling agents already does (#5659). An agent in the
+    /// workspace's active tab is preferred.
+    pub(super) fn reveal_workspace_agents(&mut self, workspace_id: &str) {
+        let Some(snapshot) = self.snapshot.as_deref() else {
+            return;
+        };
+        let order =
+            super::agent_sidebar::ordered_agent_pane_ids(snapshot, self.config.agent_panel_sort);
+        let target = workspace_agent_index(snapshot, &order, workspace_id);
+        let Some(target) = target else {
+            return;
+        };
+        if self
+            .hits
+            .agents
+            .iter()
+            .any(|(_, visible_pane_id)| visible_pane_id == &order[target])
+        {
+            return;
+        }
+        self.agent_scroll = target.min(self.hits.agent_max_scroll);
+    }
+
     pub(super) fn layout(&self, cols: u16, rows: u16) -> ClientShellLayout {
         self.config.layout(
             cols,
@@ -1895,4 +1919,36 @@ impl ClientShellState {
         self.hits = ShellHitMap::default();
         self.host_mouse_pixels = None;
     }
+}
+
+/// Index in `order` of the agent to show for `workspace_id`: one in the
+/// workspace's active tab if there is one, otherwise its first agent.
+pub(super) fn workspace_agent_index(
+    snapshot: &crate::protocol::ClientShellSnapshot,
+    order: &[String],
+    workspace_id: &str,
+) -> Option<usize> {
+    let active_tab = snapshot
+        .workspaces
+        .iter()
+        .find(|workspace| workspace.workspace_id == workspace_id)
+        .map(|workspace| workspace.active_tab_id.as_str());
+    let agent_of = |pane_id: &String| {
+        snapshot
+            .agents
+            .iter()
+            .find(|agent| &agent.pane_id == pane_id)
+    };
+    order
+        .iter()
+        .position(|pane_id| {
+            agent_of(pane_id).is_some_and(|agent| {
+                agent.workspace_id == workspace_id && Some(agent.tab_id.as_str()) == active_tab
+            })
+        })
+        .or_else(|| {
+            order.iter().position(|pane_id| {
+                agent_of(pane_id).is_some_and(|agent| agent.workspace_id == workspace_id)
+            })
+        })
 }

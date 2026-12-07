@@ -3020,3 +3020,45 @@ fn navigator_foreign_workspace_heading_keeps_the_workspace_target() {
         }] if activated == &endpoint_id && workspace_id == "ws_1"
     ));
 }
+
+#[test]
+fn workspace_agent_index_prefers_the_active_tab_of_the_target_workspace() {
+    let mut projected = snapshot();
+    let mut second = projected.workspaces[0].clone();
+    second.workspace_id = "ws_2".into();
+    second.active_tab_id = "tab_b".into();
+    projected.workspaces.push(second);
+    projected.agents = vec![
+        ClientShellAgent {
+            pane_id: "pane_1".into(),
+            ..agent("one", crate::api::schema::AgentStatus::Idle, 1)
+        },
+        ClientShellAgent {
+            pane_id: "pane_2".into(),
+            workspace_id: "ws_2".into(),
+            tab_id: "tab_a".into(),
+            ..agent("two", crate::api::schema::AgentStatus::Idle, 1)
+        },
+        ClientShellAgent {
+            pane_id: "pane_3".into(),
+            workspace_id: "ws_2".into(),
+            tab_id: "tab_b".into(),
+            ..agent("three", crate::api::schema::AgentStatus::Idle, 1)
+        },
+    ];
+    let order: Vec<String> = ["pane_1", "pane_2", "pane_3"].map(String::from).to_vec();
+
+    assert_eq!(
+        super::super::state::workspace_agent_index(&projected, &order, "ws_2"),
+        Some(2)
+    );
+    projected.workspaces[1].active_tab_id = "tab_missing".into();
+    assert_eq!(
+        super::super::state::workspace_agent_index(&projected, &order, "ws_2"),
+        Some(1)
+    );
+    assert_eq!(
+        super::super::state::workspace_agent_index(&projected, &order, "ws_none"),
+        None
+    );
+}
