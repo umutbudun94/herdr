@@ -2,7 +2,7 @@
 // managed by herdr; reinstalling or updating the integration overwrites this file.
 // add custom hooks/plugins beside this file instead of editing it.
 // HERDR_INTEGRATION_ID=omp
-// HERDR_INTEGRATION_VERSION=10
+// HERDR_INTEGRATION_VERSION=11
 // @ts-nocheck
 
 import net from "node:net";
@@ -248,6 +248,9 @@ export default function (pi) {
   }
 
   let agentActive = false;
+  // Set while OMP compacts the context, which can run from an idle session
+  // (`/compact`) with no agent_start around it.
+  let compacting = false;
   let retryHoldActive = false;
   let failureBlocked = false;
   let failureMessage: string | undefined;
@@ -285,7 +288,7 @@ export default function (pi) {
     if (failureBlocked) {
       return { state: "blocked" as const, message: failureMessage };
     }
-    if (agentActive || retryHoldActive) {
+    if (agentActive || retryHoldActive || compacting) {
       return { state: "working" as const, message: undefined };
     }
     return { state: "idle" as const, message: undefined };
@@ -341,6 +344,7 @@ export default function (pi) {
     clearPendingTimers();
     clearFailureState();
     agentActive = false;
+    compacting = false;
     blockedCount = 0;
     blockedMessage = undefined;
   }
@@ -397,8 +401,44 @@ export default function (pi) {
     void reportSession();
     clearPendingTimers();
     clearFailureState();
+    compacting = false;
     agentActive = true;
     publishState();
+  });
+
+  function startCompaction(ctx, signal?: AbortSignal) {
+    if (!rootSession && !activateRootSession(ctx)) {
+      return;
+    }
+    compacting = true;
+    // A cancelled manual compaction throws without a session_compact event;
+    // its abort signal is the only end it reports.
+    signal?.addEventListener?.("abort", endCompaction, { once: true });
+    publishState();
+  }
+
+  function endCompaction() {
+    if (!rootSession || !compacting) {
+      return;
+    }
+    compacting = false;
+    publishState();
+  }
+
+  pi.on("session_before_compact", (event, ctx) => {
+    startCompaction(ctx, event?.signal);
+  });
+
+  pi.on("session_compact", () => {
+    endCompaction();
+  });
+
+  pi.on("auto_compaction_start", (_event, ctx) => {
+    startCompaction(ctx);
+  });
+
+  pi.on("auto_compaction_end", () => {
+    endCompaction();
   });
 
   pi.on("tool_approval_requested", (event, ctx) => {
