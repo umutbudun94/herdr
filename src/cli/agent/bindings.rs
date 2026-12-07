@@ -310,7 +310,49 @@ cli_projection! {
     }
 }
 
+/// `agent top` refresh choice.
+pub(crate) struct Top {
+    pub(crate) once: bool,
+    pub(crate) interval: u64,
+}
+
+cli_projection! {
+    TopProjection for Top {
+        once => Field::new(false).input(Input::flag("once", |slot, _| { *slot = true; Ok(()) })
+            .help("Print one frame and exit instead of refreshing")),
+        interval => Field::new(1000).input(Input::value("interval", "MS", |slot, value| {
+            *slot = value.parse::<u64>().ok().filter(|ms| *ms >= 100).ok_or_else(|| {
+                format!("invalid --interval value: {value} (expected milliseconds, at least 100)")
+            })?;
+            Ok(())
+        }).help("Refresh interval in milliseconds (default 1000)")),
+    }
+}
+
+/// `agent race` contestants, shared prompt and deadline.
+pub(crate) struct Race {
+    pub(crate) targets: Vec<String>,
+    pub(crate) prompt: String,
+    pub(crate) timeout: Option<u64>,
+    pub(crate) json: bool,
+}
+
+cli_projection! {
+    RaceProjection for Race {
+        targets => Field::new(Vec::new()).input(Input::<Vec<String>>::positional("target", 0, |slot, value| {
+            slot.push(value.to_owned());
+            Ok(())
+        }).configure(|arg| arg.value_name("TARGET").allow_hyphen_values(false).num_args(2..))),
+        prompt => Field::new(String::new()).input(Input::value("prompt", "TEXT", |slot, value| { *slot = value.to_owned(); Ok(()) }).required()
+            .help("Prompt sent to every agent")),
+        timeout => Field::new(None).input(timeout()),
+        json => Field::new(false).input(Input::flag("json", |slot, _| { *slot = true; Ok(()) })),
+    }
+}
+
 pub(crate) enum Operation {
+    Top(Top),
+    Race(Race),
     SuggestRule(SuggestRule),
     List(List),
     Summary(Summary),
@@ -340,6 +382,11 @@ pub(crate) fn command() -> Command {
         .subcommand(leaf("summary", SummaryProjection::arguments(), "Count agents by state on one line"))
         .subcommand(leaf("wait-all", WaitAllProjection::arguments(), "Wait until every agent reaches one of the requested states")
             .after_help("Without --until, matches idle, done, or blocked. Polls agent list until every agent matches. Without --timeout, waits indefinitely."))
+        .subcommand(leaf("top", TopProjection::arguments(), "Show a live dashboard of every agent")
+            .after_help("Lists agents that need you first, then working, done, and idle ones, with a one-line summary. Refreshes until interrupted; --once prints a single frame."))
+        .subcommand(leaf("race", RaceProjection::arguments(), "Send one prompt to several agents and rank them by finish time")
+            .override_usage("herdr agent race <TARGET> <TARGET>... --prompt TEXT [--timeout MS] [--json]")
+            .after_help("Every agent must be idle or done before the race starts. An agent finishes when it returns to idle or done after working; one that stops at a blocking prompt is listed as blocked. Without --timeout, waits until every agent has finished."))
         .subcommand(leaf("suggest-rule", SuggestRuleProjection::arguments(), "Draft a detection rule from a saved screen")
             .override_usage("herdr agent suggest-rule --file PATH --agent LABEL [--state STATE] [--id RULE_ID] [--json]")
             .after_help("Picks the most distinctive lines at the bottom of the screen, sets a priority above the rule that matches the screen today, and checks the draft against the screen. Review the draft, add it to a local override, then run herdr agent check-manifest."))
@@ -378,6 +425,8 @@ pub(crate) fn from_matches(matches: &ArgMatches) -> Result<Operation, ParseError
         "list" => Operation::List(ListProjection::from_matches(matches)?),
         "summary" => Operation::Summary(SummaryProjection::from_matches(matches)?),
         "wait-all" => Operation::WaitAll(WaitAllProjection::from_matches(matches)?),
+        "top" => Operation::Top(TopProjection::from_matches(matches)?),
+        "race" => Operation::Race(RaceProjection::from_matches(matches)?),
         "suggest-rule" => Operation::SuggestRule(SuggestRuleProjection::from_matches(matches)?),
         "check-manifest" => {
             Operation::CheckManifest(CheckManifestProjection::from_matches(matches)?)

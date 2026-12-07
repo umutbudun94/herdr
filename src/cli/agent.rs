@@ -55,6 +55,8 @@ pub(super) fn run_agent_command(args: &[String]) -> std::io::Result<i32> {
         Operation::WaitAll(params) => agent_wait_all(params),
         Operation::CheckManifest(params) => agent_check_manifest(params),
         Operation::SuggestRule(params) => agent_suggest_rule(params),
+        Operation::Top(params) => agent_top(params),
+        Operation::Race(params) => agent_race(params),
         Operation::Get(params) => agent_get(params),
         Operation::Focus(params) => agent_focus(params),
         Operation::Read(params) => agent_read(params),
@@ -543,6 +545,262 @@ fn agent_suggest_rule(params: bindings::SuggestRule) -> std::io::Result<i32> {
             eprintln!("error: {error}");
             return Ok(1);
         }
+    }
+    Ok(0)
+}
+
+/// Longest text a dashboard column shows before it is cut with "…".
+fn fit(text: &str, width: usize) -> String {
+    if text.chars().count() <= width {
+        return text.to_owned();
+    }
+    let mut cut: String = text.chars().take(width.saturating_sub(1)).collect();
+    cut.push('…');
+    cut
+}
+
+fn agent_kind(agent: &serde_json::Value) -> &str {
+    agent["display_agent"]
+        .as_str()
+        .or_else(|| agent["agent"].as_str())
+        .unwrap_or("-")
+}
+
+fn agent_display_name(agent: &serde_json::Value) -> &str {
+    agent["name"]
+        .as_str()
+        .or_else(|| agent["title"].as_str())
+        .or_else(|| agent["terminal_id"].as_str())
+        .unwrap_or("-")
+}
+
+/// Position of a status in the dashboard: states that need the user come first.
+fn status_rank(agent: &serde_json::Value) -> usize {
+    SUMMARY_ORDER
+        .iter()
+        .position(|status| status_matches(agent, std::slice::from_ref(status)))
+        .unwrap_or(SUMMARY_ORDER.len())
+}
+
+/// One dashboard frame: the summary line, then one row per agent, most urgent first.
+fn top_frame(agents: &[serde_json::Value]) -> String {
+    let mut rows: Vec<&serde_json::Value> = agents.iter().collect();
+    rows.sort_by(|a, b| {
+        status_rank(a)
+            .cmp(&status_rank(b))
+            .then_with(|| a["pane_id"].as_str().cmp(&b["pane_id"].as_str()))
+    });
+    let mut frame = format!("herdr agents · {}", summary_line(agents));
+    if rows.is_empty() {
+        return frame;
+    }
+    frame.push_str(&format!(
+        "\n\n{:<8}  {:<12}  {:<24}  PANE",
+        "STATE", "AGENT", "NAME"
+    ));
+    for agent in rows {
+        let focused = if agent["focused"].as_bool() == Some(true) {
+            " *"
+        } else {
+            ""
+        };
+        frame.push_str(&format!(
+            "\n{:<8}  {:<12}  {:<24}  {}{focused}",
+            agent["agent_status"].as_str().unwrap_or("unknown"),
+            fit(agent_kind(agent), 12),
+            fit(agent_display_name(agent), 24),
+            agent["pane_id"].as_str().unwrap_or("-"),
+        ));
+    }
+    frame
+}
+
+fn agent_top(params: bindings::Top) -> std::io::Result<i32> {
+    use std::io::Write as _;
+    loop {
+        let response = request_agent_list("cli:agent:top")?;
+        if response.get("error").is_some() {
+            return super::print_response(&response);
+        }
+        let frame = top_frame(listed_agents(&response));
+        if params.once {
+            println!("{frame}");
+            return Ok(0);
+        }
+        let mut stdout = std::io::stdout().lock();
+        // Clear the screen and move home, so each frame replaces the previous one.
+        write!(
+            stdout,
+            "\x1b[2J\x1b[H{frame}\n\nrefreshing every {}ms · ctrl-c to quit\n",
+            params.interval
+        )?;
+        stdout.flush()?;
+        drop(stdout);
+        std::thread::sleep(Duration::from_millis(params.interval));
+    }
+}
+
+/// An agent that returns to idle or done this soon after the prompt may never show working.
+const RACE_IDLE_GRACE: Duration = Duration::from_secs(5);
+const RACE_POLL_INTERVAL: Duration = Duration::from_millis(250);
+
+/// One contestant of `herdr agent race`.
+struct Racer {
+    target: String,
+    terminal_id: String,
+    agent: String,
+    seen_working: bool,
+    finish: Option<(Duration, &'static str)>,
+}
+
+/// Updates every unfinished racer from one `agent list` snapshot taken `elapsed` after the start.
+fn observe_race(racers: &mut [Racer], agents: &[serde_json::Value], elapsed: Duration) {
+    for racer in racers.iter_mut().filter(|racer| racer.finish.is_none()) {
+        let Some(agent) = agents
+            .iter()
+            .find(|agent| agent["terminal_id"].as_str() == Some(racer.terminal_id.as_str()))
+        else {
+            racer.finish = Some((elapsed, "gone"));
+            continue;
+        };
+        match agent["agent_status"].as_str().unwrap_or("unknown") {
+            "working" => racer.seen_working = true,
+            "blocked" => racer.finish = Some((elapsed, "blocked")),
+            // A racer may start out idle or done, so that only counts once it has worked.
+            "idle" | "done" if racer.seen_working || elapsed >= RACE_IDLE_GRACE => {
+                racer.finish = Some((elapsed, "done"));
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Finished racers ranked by time, then blocked, gone, and timed-out ones without a rank.
+fn race_results(racers: &[Racer]) -> Vec<serde_json::Value> {
+    let mut order: Vec<&Racer> = racers.iter().collect();
+    order.sort_by_key(|racer| match racer.finish {
+        Some((time, "done")) => (0, time),
+        Some((time, _)) => (1, time),
+        None => (2, Duration::ZERO),
+    });
+    let mut rank = 0;
+    order
+        .into_iter()
+        .map(|racer| {
+            let (outcome, seconds) = match racer.finish {
+                Some((time, outcome)) => (outcome, Some(time.as_secs_f64())),
+                None => ("timeout", None),
+            };
+            let place = (outcome == "done").then(|| {
+                rank += 1;
+                rank
+            });
+            serde_json::json!({
+                "rank": place,
+                "target": racer.target,
+                "agent": racer.agent,
+                "terminal_id": racer.terminal_id,
+                "outcome": outcome,
+                "seconds": seconds.map(|value| (value * 10.0).round() / 10.0),
+            })
+        })
+        .collect()
+}
+
+fn race_table(prompt: &str, results: &[serde_json::Value]) -> String {
+    let mut table = format!("race: {}\n", fit(prompt, 60));
+    for result in results {
+        let place = result["rank"]
+            .as_u64()
+            .map_or_else(|| "-".to_owned(), |rank| format!("{rank}."));
+        let time = result["seconds"]
+            .as_f64()
+            .map_or_else(|| "-".to_owned(), |seconds| format!("{seconds:.1}s"));
+        let note = match (result["rank"].as_u64(), result["outcome"].as_str()) {
+            (Some(1), _) => "  winner",
+            (_, Some("blocked")) => "  needs you",
+            _ => "",
+        };
+        table.push_str(&format!(
+            "\n{place:<3} {:<20} {:<12} {:<8} {time:>7}{note}",
+            fit(result["target"].as_str().unwrap_or("-"), 20),
+            fit(result["agent"].as_str().unwrap_or("-"), 12),
+            result["outcome"].as_str().unwrap_or("-"),
+        ));
+    }
+    table
+}
+
+fn race_error(message: String) -> std::io::Result<i32> {
+    eprintln!(
+        "{}",
+        cli_agent_error("cli:agent:race", "race_not_started", message)
+    );
+    Ok(1)
+}
+
+fn agent_race(params: bindings::Race) -> std::io::Result<i32> {
+    let mut racers: Vec<Racer> = Vec::new();
+    for target in &params.targets {
+        let response = resolve_agent_target(target, "cli:agent:race:resolve")?;
+        if response.get("error").is_some() {
+            eprintln!("{response}");
+            return Ok(1);
+        }
+        let agent = &response["result"]["agent"];
+        let terminal_id = agent["terminal_id"].as_str().unwrap_or_default().to_owned();
+        if racers.iter().any(|racer| racer.terminal_id == terminal_id) {
+            return race_error(format!("{target} is already in this race"));
+        }
+        let status = agent["agent_status"].as_str().unwrap_or("unknown");
+        if !matches!(status, "idle" | "done") {
+            return race_error(format!(
+                "{target} is {status}; every agent must be idle or done before the race"
+            ));
+        }
+        racers.push(Racer {
+            target: target.clone(),
+            terminal_id,
+            agent: agent_kind(agent).to_owned(),
+            seen_working: false,
+            finish: None,
+        });
+    }
+    let start = Instant::now();
+    for racer in &racers {
+        let response = super::send_request(&Request {
+            id: "cli:agent:race:prompt".into(),
+            method: Method::AgentPrompt(AgentPromptParams {
+                target: racer.target.clone(),
+                text: params.prompt.clone(),
+                wait: None,
+            }),
+        })?;
+        if response.get("error").is_some() {
+            eprintln!("{response}");
+            return Ok(1);
+        }
+    }
+    let deadline = params.timeout.map(Duration::from_millis);
+    while racers.iter().any(|racer| racer.finish.is_none()) {
+        std::thread::sleep(RACE_POLL_INTERVAL);
+        let response = request_agent_list("cli:agent:race")?;
+        if response.get("error").is_some() {
+            return super::print_response(&response);
+        }
+        observe_race(&mut racers, listed_agents(&response), start.elapsed());
+        if deadline.is_some_and(|deadline| start.elapsed() >= deadline) {
+            break;
+        }
+    }
+    let results = race_results(&racers);
+    if params.json {
+        println!(
+            "{}",
+            serde_json::json!({"prompt": params.prompt, "results": results})
+        );
+    } else {
+        println!("{}", race_table(&params.prompt, &results));
     }
     Ok(0)
 }
