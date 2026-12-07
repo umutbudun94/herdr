@@ -20,7 +20,7 @@ Bu klasör, herdr projesinin açık issue'ları üzerinde yapılan hata düzeltm
 | Sonuç | Sayı |
 |---|---|
 | ✅ Düzeltilen hata | **38** |
-| ✨ Yeni özellik (komut satırı) | **4** |
+| ✨ Yeni özellik (komut satırı) | **5** |
 | 🧪 Regresyon testi eklenen (master'da zaten çözülmüş) | 2 |
 | 📝 Dokümantasyon | 1 |
 | 🔍 İncelenip gerekçesiyle kapsam dışı bırakılan | 22 başlık |
@@ -82,7 +82,7 @@ Bu klasör, herdr projesinin açık issue'ları üzerinde yapılan hata düzeltm
 
 ## ✨ Yeni Özellikler
 
-Hataları düzeltirken `herdr agent` komutlarında eksik kalan işleri de fark ettim. Aşağıdaki dört komut tek commit'te (`feat: add agent status filter, summary, wait-all and manifest check`) eklendi; her biri birim testli, İngilizce/Japonca/Çince dokümanlı ve CI'da doğrulandı.
+Hataları düzeltirken `herdr agent` komutlarında eksik kalan işleri de fark ettim. İlk dört komut `feat: add agent status filter, summary, wait-all and manifest check`, beşincisi `feat: draft detection rules from a saved screen with agent suggest-rule` commit'iyle eklendi; her biri birim testli, İngilizce/Japonca/Çince dokümanlı ve CI'da doğrulandı.
 
 | # | Komut | Ne işe yarar | Test / Kanıt |
 |---|---|---|---|
@@ -90,6 +90,46 @@ Hataları düzeltirken `herdr agent` komutlarında eksik kalan işleri de fark e
 | 2 | `herdr agent summary [--json]` | Tek satır özet: `1 blocked · 2 working · 3 idle`. Kabuk istemine veya durum çubuğuna konabilir. | Sıralama, sayılar, JSON çıktısı ve boş liste test edildi. |
 | 3 | `herdr agent wait-all [--until STATUS] [--timeout MS]` | Birden çok ajanın hepsi işini bitirene kadar bekler; betiklerde paralel ajan çalıştırmak için. | "Hepsi hazır" koşulu ve seçenekler test edildi. |
 | 4 | `herdr agent check-manifest DOSYA [--json]` | Kendi yazdığın algılama kuralı dosyasını kurmadan doğrular; hangi ajana ait olduğunu ve nereye kopyalanacağını söyler. | Gerçek manifest geçiyor; bilinmeyen id uyarı veriyor; bozuk dosya reddediliyor. |
+| 5 | `herdr agent suggest-rule --file EKRAN --agent AJAN` | ⭐ Kaydedilmiş bir ekrandan algılama kuralı **taslağı üretir** ve taslağın o ekranda gerçekten eşleştiğini kendisi doğrular. | Doğru satırların seçilmesi, süre/sayaç satırlarının elenmesi, taslağın eşleşmesi ve manifest doğrulamasından geçmesi test edildi. |
+
+### ⭐ Öne çıkan: elle yapılan işi otomatikleştiren `suggest-rule`
+
+38 algılama hatasının hepsinde aynı dört adımı elle tekrarladım:
+
+```
+1. Hatalı ekranı oku
+2. O ekrana özgü, ayırt edici cümleyi bul   ("Do you trust the contents of this directory?")
+3. TOML kuralı yaz                         (state = "blocked", contains = [...])
+4. Önceliği, bugün eşleşen kuralın üstüne koy
+```
+
+`herdr agent suggest-rule` 2–4. adımları otomatik yapar:
+
+| Adım | Araç ne yapıyor? |
+|---|---|
+| Aday seçimi | Ekranın alttaki 12 dolu satırını alır; çerçeve çizgilerini, süre ve sayaç gibi her karede değişen satırları eler |
+| Puanlama (özellik seçimi) | Soru işareti ve istem kelimeleri (`allow`, `trust`, `press enter`, `esc`…) içeren satırlara daha yüksek puan verir; en ayırt edici 2 satırı seçer |
+| Öncelik | Ekranı bugünkü kurallarla sınıflandırır, eşleşen kuralın önceliğinin 5 fazlasını verir |
+| Doğrulama | Taslağı gerçek algılama motoruyla derler ve aynı ekranda eşleştiğini kontrol eder |
+
+Örnek çıktı (biçim; `detected today` ve `priority` değerleri ekrana göre değişir):
+
+```
+$ herdr agent suggest-rule --file ekran.txt --agent cursor
+agent: cursor
+detected today: <bugünkü durum ve eşleşen kural>
+suggested rule (matches this screen):
+
+[[rules]]
+id = "suggested_blocked"
+state = "blocked"
+priority = <eşleşen kuralın önceliği + 5, hiç eşleşme yoksa 300>
+region = "bottom_non_empty_lines(12)"
+visible_blocker = true
+contains = ["connect to the remote sandbox", "press enter to connect, esc to skip"]
+```
+
+Araç kesin kural değil **taslak** önerir; son kontrol yine insanda kalır.
 
 Tasarım kararları: sunucu ve API protokolü değişmedi, hepsi istemci tarafında `agent.list` yanıtı ve mevcut manifest doğrulaması üzerine kuruldu. Bu yüzden eski sunucularla da çalışırlar ve geriye uyumludurlar. `check-manifest` yerel dosya okuduğu için `--machine` ile uzak makinede çalıştırılamaz (bu da kodda engellendi).
 
@@ -139,6 +179,7 @@ Aşağıdaki liste CI tarafından `herdr-fixes` dalından otomatik üretilmişti
 | 38 | [`e7596ea`](https://github.com/umutbudun94/herdr/commit/e7596ea97307899ad1903d9a82afda327b231a85) | fix: find claude's prompt box under a truncated session name |
 | 39 | [`f2e371e`](https://github.com/umutbudun94/herdr/commit/f2e371e1f68609f7ea4ebecebf0c1c896ac733a2) | fix: block cursor's workspace trust modal |
 | 40 | [`9dbca33`](https://github.com/umutbudun94/herdr/commit/9dbca338dff4e5c8a39f621ebb03ebfca6912cf4) | feat: add agent status filter, summary, wait-all and manifest check |
+| 41 | [`9f4c085`](https://github.com/umutbudun94/herdr/commit/9f4c085fb2234925ad755885714878f4c49e3d4b) | feat: draft detection rules from a saved screen with agent suggest-rule |
 
 ## 🔍 İncelenip kapsam dışı bırakılanlar
 
