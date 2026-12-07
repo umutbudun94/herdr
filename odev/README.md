@@ -22,7 +22,7 @@ Bu klasör, herdr projesinin açık issue'ları üzerinde yapılan hata düzeltm
 | ✅ Düzeltilen hata | **31** |
 | 🧪 Regresyon testi eklenen (master'da zaten çözülmüş) | 2 |
 | 📝 Dokümantasyon | 1 |
-| 🔍 İncelenip gerekçesiyle kapsam dışı bırakılan | 18 başlık |
+| 🔍 İncelenip gerekçesiyle kapsam dışı bırakılan | 22 başlık |
 
 ## 🛠️ Çalışma yöntemi
 
@@ -113,27 +113,31 @@ Aşağıdaki liste CI tarafından `herdr-fixes` dalından otomatik üretilmişti
 
 ## 🔍 İncelenip kapsam dışı bırakılanlar
 
-Bu issue'lar incelendi; güvenli ve testle kanıtlanabilir bir düzeltme bu ortamda mümkün olmadığı için gerekçesiyle bırakıldı.
+Bu issue'lar kod düzeyinde incelendi (ilgili dosyalar gerekçede belirtilmiştir); güvenli ve testle kanıtlanabilir bir düzeltme bu ortamda mümkün olmadığı için gerekçesiyle bırakıldı.
 
 | Issue | Konu | Gerekçe |
 |---|---|---|
 | #6069 | New Worktree seçili dalı kullanmıyor | Kod bilerek yeni worktree'yi deponun ana dalından başlatıyor (linked_worktree_source hatası). Davranışı değiştirmek proje ekibinin tasarım kararı. |
 | #6271 | IBus ile Çince yazınca 'big5-0' çıkıyor | Gerçek X11 masaüstü ve IBus giriş yöntemi gerekiyor; burada yeniden üretilemiyor ve testle kanıtlanamıyor. |
 | #5933 | Eklenti komutları göreli betik yolunu bulamıyor | Kod komutları zaten eklenti klasöründe (current_dir) çalıştırıyor. 'os error 2' bir başlatma hatası (program veya klasör yok); raporlayanın ortamına bağlı. |
-| #5676 | Yapılandırma yeniden yüklenince ses kesiliyor | Ses kodunda sesi kalıcı kapatan bir durum bulunamadı; sebebi bulmak için hatanın yeniden üretilmesi gerekiyor. |
+| #5676 | Yapılandırma yeniden yüklenince ses kesiliyor | Kod analizi: istemci yeniden yüklemesi (client/config_reload.rs) sound_config'i tümüyle değiştiriyor; kabuk tarafı sound_enabled'ı yeniliyor (shell/config.rs); sunucu yalnızca 'enabled' ve ajan ayarına bakıyor (config/sound.rs: allows); oynatıcı geçersiz yolda gömülü sese düşüyor (sound.rs: play). Sesi kalıcı kapatan bir durum yok; hata yeniden üretilmeden kök neden kanıtlanamıyor. |
 | #6246 | Bluefin'de geri yüklenen Claude devam etmiyor | Komut kabuk açılır açılmaz yazılıyor, karşılama betiği yazılanı yutuyor. Çözüm, olay döngüsüne 'kabuk istemi hazır olunca gönder' mekanizması eklemeyi gerektiriyor; Bluefin olmadan test edilemiyor. |
 | #5724 | Yeni sekme menüsünden açılan ajan PATH'i eksik | Issue'da anlatılan 'sh -c ... exec $SHELL' başlatıcısı ve menü kodu güncel master'da yok; bu kod üzerinde düzeltilecek bir yer bulunamadı. |
 | #6183 | Claude ekip modunda başlık 'çalışıyor' takılı kalıyor | Kök neden Claude Code'un eski 'meşgul' başlığını bırakması. Herdr'da düzeltmek algılama motoruna kural içi bölge desteği eklemeyi gerektiriyor ve normal turlarda 'çalışıyor' algısını bozma riski var. |
 | #5688 | pi, Ctrl+G editöründen sonra durum bildirmiyor | Hook bildirimlerini bastıran yaşam döngüsü mantığında; yeniden üretmeden değiştirmek riskli. |
 | #5791 | terminal attach girişi kuyruk dolunca kayboluyor | Çözüm için geri basınç tasarımı (okuma döngüsünü bekletme veya istemciye yeni hata mesajı) gerekiyor; küçük ve güvenli bir düzeltme değil. |
-| #5787 | agent read 'recent' kaynağı tutarsız pencere döndürüyor | Alternatif ekran okuma mantığının tasarımıyla ilgili; davranışı değiştirmek bakımcı kararı gerektiriyor. |
+| #5787 | agent read 'recent' kaynağı tutarsız pencere döndürüyor | Issue bir hata raporundan çok bakımcıya soru ('recent çalışırken geçmişi içermeli mi?'). Alternatif ekran geçmişini okuma (server/alt_screen_read.rs) tasarımına bağlı; beklenen davranış tanımlanmadan değiştirmek doğru değil. |
 | #5842 | WezTerm'de 'rgb:' renk yanıtları istemde görünüyor | Renk yanıtı filtreleme zaten var; raporlayan tetikleyiciyi bulamamış, burada yeniden üretilemiyor. |
-| #6213, #6179, #5881, #5877, #5619 | Worktree boş panel, Wayland odak, Wayland CPU, ssh FIDO2 çizim, Textual fare | Gerçek masaüstü, Wayland, güvenlik anahtarı veya GUI terminal gerekiyor; burada yeniden üretilip testle kanıtlanamıyor. |
+| #5619 | Eklenti açılır penceresinde Textual fare tıklaması çalışmıyor | Kod analizi: istemci açılır pencerede basma/bırakmayı iletiyor (shell/mouse.rs, mouse_reporting jesti), sunucu olayları açılır pencere terminaline yazıyor (server/pane_input.rs); açılır pencere varken yüzey her seferinde tam gönderildiği için fare modu bayrağı bayatlamıyor. Kopukluk bulunamadı; Textual kurulamadığı (ağ kapalı) için yeniden üretilemedi. |
+| #6213 | Yeni worktree seçilince ajan paneli boş | Kod analizi: agent start mevcut panelde çalışıyor (app/agents.rs), arka plan çalışma alanı panelleri normal boyutta açılıyor (creation.rs: new_pane_size). Boyut/sekme kaynaklı bir neden bulunamadı; Pi'nin yeniden çizim davranışına bağlı olabilir, yöneticinin kullandığı komut dizisi olmadan yeniden üretilemiyor. |
+| #6179 | Wayland'da Ctrl+tıklanan link tarayıcıyı öne getirmiyor | Kod analizi: linki terminal içindeki istemci 'xdg-open' ile açıyor (platform/linux.rs: open_url). Wayland'da pencereyi öne almak bileşikleyiciden xdg-activation jetonu ister; terminal içinde çalışan bir süreç bu jetonu alamaz (terminalin kendi Ctrl+Shift+tık'ı alabilir). Platform kısıtı; herdr kodunda güvenli bir düzeltme yok. |
+| #5881 | herdr-app boşta %16-30 CPU kullanıyor | herdr-app (wgpu GUI) bu depoda değil (crates/ yalnızca ghostty-vt içeriyor); düzeltilecek kod burada bulunmuyor. |
+| #5877 | ssh FIDO2 istemlerinde çıktı üst üste biniyor | FIDO2 güvenlik anahtarı ve iki ssh sunucusu gerekiyor; PTY tek akış olduğu için sıralama hatası ancak gerçek oturumla yeniden üretilip incelenebilir. |
 | #6283 | Kök /llms.txt yanlış dokümana yönlendiriyor | Dosya herdr.dev web sitesinde; bu depoda llms.txt yok, buradan düzeltilemez. |
 | #6096 | Sarılmış URL'nin ilk satırı kesik açılıyor | Mevcut testler (ilk satırdan tıklama dahil) geçiyor; hata gerçek terminal + tıklama ile yeniden üretilmeli, burada GUI yok. |
 | #5900, #6319 | Kurulum PATH uyarısı, AltGr önek tuşu | Senin 'odev-gece-dogrulama' dalındaki başka bir oturum bunlar üzerinde çalışıyor; çakışmamak için dokunulmadı. |
 | macOS / Windows | Bu platformlara özel issue'lar (ör. #5599, #6087, #6046) | Linux test ortamında yeniden üretilemiyor ve testle kanıtlanamıyor. |
-| Ajan algılama | Claude, Codex, Pi, Cursor vb. ekran algılama sorunları | İlgili ajan programlarının kurulu ve çalışır olması gerekiyor. |
+| Diğer ajan algılama | Yukarıda düzeltilenler dışındaki Claude, Codex, Pi, Cursor vb. ekran algılama sorunları | Ekran örneği issue'da verilmeyenler, ilgili ajan programı kurulu olmadan doğrulanamıyor. |
 | maintainer-needed | Bakımcı kararı bekleyen issue'lar | Ürün yönü ve tasarım kararı gerektiriyor. |
 
 ## ▶️ Yamayı uygulamak
