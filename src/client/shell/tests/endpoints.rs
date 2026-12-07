@@ -578,6 +578,81 @@ fn sidebar_toggle_remains_clickable_with_overflowing_agents() {
 }
 
 #[test]
+fn workspace_focus_reveals_its_agent_without_overriding_manual_scroll() {
+    for multi_endpoint in [false, true] {
+        let (mut state, _) = state_with_scrollable_agents();
+        if !multi_endpoint {
+            state.set_endpoint_catalog(&[]);
+        }
+        let mut projection = state.snapshot.clone().unwrap();
+        projection.workspaces.push(ClientShellWorkspace {
+            workspace_id: "ws_2".into(),
+            active_tab_id: "tab_2".into(),
+            number: 2,
+            focused: false,
+            ..projection.workspaces[0].clone()
+        });
+        projection.tabs.push(ClientShellTab {
+            tab_id: "tab_2".into(),
+            workspace_id: "ws_2".into(),
+            focused: false,
+            ..projection.tabs[0].clone()
+        });
+        let target_pane = "pane_8";
+        projection.agents[7].workspace_id = "ws_2".into();
+        projection.agents[7].tab_id = "tab_2".into();
+        projection.panes[7].workspace_id = "ws_2".into();
+        projection.panes[7].tab_id = "tab_2".into();
+        state.set_snapshot(projection.clone());
+        state.agent_scroll = 0;
+        state.compose(100, 28).unwrap();
+
+        let target_visible = |state: &ClientShellState| {
+            state
+                .hits
+                .agents
+                .iter()
+                .any(|(_, pane)| pane == target_pane)
+                || state
+                    .hits
+                    .endpoint_agents
+                    .iter()
+                    .any(|(_, endpoint, pane)| endpoint.is_local() && pane == target_pane)
+        };
+        assert!(!target_visible(&state));
+
+        projection.revision += 1;
+        projection.focused_workspace_id = Some("ws_2".into());
+        projection.focused_tab_id = Some("tab_2".into());
+        projection.focused_pane_id = Some(target_pane.into());
+        projection.workspaces[0].focused = false;
+        projection.workspaces[1].focused = true;
+        projection.tabs[0].focused = false;
+        projection.tabs[1].focused = true;
+        projection.agents[0].focused = false;
+        projection.agents[7].focused = true;
+        projection.panes[0].focused = false;
+        projection.panes[7].focused = true;
+        state.set_snapshot(projection.clone());
+        let mut new_surface = surface();
+        new_surface.projection_revision = projection.revision;
+        state.set_pane_surface(new_surface);
+        state.compose(100, 28).unwrap();
+        assert!(target_visible(&state), "multi_endpoint={multi_endpoint}");
+
+        state.agent_scroll = 0;
+        projection.revision += 1;
+        let mut updated_surface = surface();
+        updated_surface.projection_revision = projection.revision;
+        state.set_snapshot(projection);
+        state.set_pane_surface(updated_surface);
+        state.compose(100, 28).unwrap();
+        assert_eq!(state.agent_scroll, 0);
+        assert!(!target_visible(&state));
+    }
+}
+
+#[test]
 fn agent_navigation_reveals_offscreen_targets() {
     use crate::input::KeybindAction;
 

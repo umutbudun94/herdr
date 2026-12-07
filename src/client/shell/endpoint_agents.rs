@@ -50,6 +50,7 @@ pub(super) fn render_expanded(
     active_endpoint_id: &ClientEndpointId,
     config: &ClientShellConfig,
     agent_scroll: &mut usize,
+    reveal_focused_agent: &mut bool,
     hits: &mut ShellHitMap,
 ) {
     if !super::agent_sidebar::render_agent_panel_header(
@@ -62,6 +63,9 @@ pub(super) fn render_expanded(
         return;
     }
     let rows = agent_rows(endpoints, active_endpoint_id, config);
+    let reveal_row = std::mem::take(reveal_focused_agent)
+        .then(|| rows.iter().position(|row| row.agent.focused))
+        .flatten();
     super::agent_sidebar::render_agent_list(
         buffer,
         area,
@@ -69,6 +73,7 @@ pub(super) fn render_expanded(
         agent_view_label.map(|_| " no matching agents"),
         config,
         agent_scroll,
+        reveal_row,
         hits,
         |row| row.agent.rows.len(),
         |buffer, rect, row, hits| {
