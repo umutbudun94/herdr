@@ -961,7 +961,10 @@ mod shared_ssh_tests {
                 .map(|elapsed| elapsed.as_nanos())
                 .unwrap_or(0)
         ));
-        std::fs::DirBuilder::new().mode(0o700).create(&base).unwrap();
+        std::fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&base)
+            .unwrap();
         let dead_dir = base.join("herdr-ssh-1001-0");
         let live_dir = base.join("herdr-ssh-1002-0");
         std::fs::create_dir(&dead_dir).unwrap();
