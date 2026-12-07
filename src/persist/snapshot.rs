@@ -320,6 +320,15 @@ fn capture_workspace(
     }
 }
 
+/// A resumed agent has to come back in the directory it ran in. A script can
+/// `cd` before it execs the agent, leaving the pane's shell somewhere else, so a
+/// running agent's own directory wins over the shell's (#5767).
+fn restore_cwd(shell_cwd: PathBuf, agent_cwd: Option<PathBuf>) -> PathBuf {
+    agent_cwd
+        .filter(|cwd| cwd.is_absolute())
+        .unwrap_or(shell_cwd)
+}
+
 fn capture_tab(
     tab: &crate::workspace::Tab,
     terminals: &std::collections::HashMap<
@@ -332,11 +341,21 @@ fn capture_tab(
     for id in tab.panes.keys() {
         let terminal_id = tab.terminal_id(*id);
         let terminal = terminal_id.and_then(|id| terminals.get(id));
-        let cwd = terminal_id
-            .and_then(|id| terminal_runtimes.get(id))
+        let runtime = terminal_id.and_then(|id| terminal_runtimes.get(id));
+        let shell_cwd = runtime
             .and_then(|runtime| runtime.cwd_for_persistence())
             .or_else(|| terminal.map(|terminal| terminal.cwd.clone()))
             .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| "/".into()));
+        let resumable_agent_running = terminal.is_some_and(|terminal| {
+            terminal.effective_known_agent().is_some()
+                && (terminal.hook_authority.is_some()
+                    || terminal.persisted_agent_session.is_some()
+                    || terminal.reported_resume().is_some())
+        });
+        let agent_cwd = resumable_agent_running
+            .then(|| runtime.and_then(|runtime| runtime.foreground_cwd()))
+            .flatten();
+        let cwd = restore_cwd(shell_cwd, agent_cwd);
         let label = terminal.and_then(|terminal| terminal.manual_label.clone());
         let (agent_name, managed_agent_kind) = terminal
             .filter(|terminal| !terminal.managed_agent_launch_pending())
@@ -1390,6 +1409,18 @@ mod tests {
         let json = r#"{"custom_name":"test","identity_cwd":"/tmp","tabs":[]}"#;
         let ws: WorkspaceSnapshot = serde_json::from_str(json).unwrap();
         assert_eq!(ws.active_tab, 0);
+    }
+
+    #[test]
+    fn restore_cwd_prefers_a_running_agents_directory() {
+        let shell = PathBuf::from("/tmp/herdr-a");
+        let agent = PathBuf::from("/tmp/herdr-b");
+        assert_eq!(restore_cwd(shell.clone(), Some(agent.clone())), agent);
+        assert_eq!(restore_cwd(shell.clone(), None), shell);
+        assert_eq!(
+            restore_cwd(shell.clone(), Some(PathBuf::from("relative"))),
+            shell
+        );
     }
 
     #[test]
