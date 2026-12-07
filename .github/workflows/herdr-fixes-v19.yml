@@ -1,0 +1,237 @@
+name: herdr-fixes-v19
+
+# Adds the agent CLI features (list --status, summary, wait-all, check-manifest)
+# on top of the published herdr-fixes branch, runs the upstream Linux
+# lint and test recipes, then publishes the branch, the full patch series and
+# the assignment spreadsheet.
+on:
+  push:
+    branches: [apply-fixes]
+    paths: [".github/workflows/herdr-fixes-v19.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  RUST_TOOLCHAIN_VERSION: 1.96.1
+  CARGO_PROFILE_DEV_DEBUG: "1"
+  CARGO_PROFILE_TEST_DEBUG: "1"
+  PATCH_SHA256: 5d6ff2baca0aa2e87be9b69a2fa30326dae65a5d4e1f52e69078dccf2abde006
+  EXPECTED_TREE: 4876e0761bf9447fba92a3f7ade4ae2c334ec12a
+  BASE_XLSX_SHA256: 36c3f2d94d9aad1da1a882701022de60e5d8a2b32d24d6d33cb75bc45349459c
+  BASE_README_SHA256: 0090b377916176b060dd2c06a1cd1dad814e6cedef90d2d04a1bf1eae87b1a00
+  README_SHA256: be48801922443241adbd26e07ee0bb5b3ad1d6e1590ae3a25b82b9d11a7001ae
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          fetch-depth: 0
+
+      - name: Apply the new commits onto herdr-fixes
+        id: apply
+        run: |
+          patch="$RUNNER_TEMP/40.patch"
+          base64 -d patches19/patch.b64 | gunzip > "$patch"
+          echo "$PATCH_SHA256  $patch" | sha256sum -c -
+          # The current report and spreadsheet on master are the base; only new rows are added.
+          git show origin/master:odev/herdr-odev-duzeltmeler.xlsx > "$RUNNER_TEMP/prev.xlsx"
+          echo "$BASE_XLSX_SHA256  $RUNNER_TEMP/prev.xlsx" | sha256sum -c -
+          git show origin/master:odev/README.md > "$RUNNER_TEMP/prev.md"
+          echo "$BASE_README_SHA256  $RUNNER_TEMP/prev.md" | sha256sum -c -
+          xlsx="$RUNNER_TEMP/herdr-odev-duzeltmeler.xlsx"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet openpyxl==3.1.5
+          cat > "$RUNNER_TEMP/xlsx_edit.py" <<'PY'
+          import sys, copy, openpyxl
+          src, dst = sys.argv[1], sys.argv[2]
+          FEATS = [
+           ("agent list --status STATUS",
+            "Ajanları duruma göre süzer; örn. --status blocked hangi ajanların seni beklediğini gösterir. Tekrarlanabilir.",
+            "agent.list yanıtı istemcide süzülür; sunucu ve API değişmez, eski sunucularla da çalışır.",
+            "src/cli/agent.rs, src/cli/agent/bindings.rs",
+            "Birim testi: --status ayrıştırma, geçersiz durum reddi, süzme sonucu; filtresiz liste değişmiyor."),
+           ("agent summary [--json]",
+            "Tek satırlık özet: '1 blocked · 2 working · 3 idle'. Kabuk istemi ve durum çubuğu için; --json betikler için.",
+            "Dikkat isteyen durumlar önce sıralanır, sıfır olanlar yazılmaz; JSON'da total ve her durumun sayısı var.",
+            "src/cli/agent.rs, src/cli/agent/bindings.rs",
+            "Birim testi: satır sırası ve sayılar, JSON çıktısı, ajan yokken 'no agents'."),
+           ("agent wait-all [--until STATUS]... [--timeout MS]",
+            "Bütün ajanlar boşta/bitti/bloke (ya da --until ile verilen) duruma gelene kadar bekler; çoklu ajan betikleri için.",
+            "agent list 250 ms aralıkla sorgulanır; süre dolarsa standart 'timeout' hatası döner, ajan yoksa hemen biter.",
+            "src/cli/agent.rs, src/cli/agent/bindings.rs",
+            "Birim testi: seçenek ayrıştırma, 'hepsi hazır' koşulu (çalışan ajan varken bekler, boş listede biter)."),
+           ("agent check-manifest PATH [--json]",
+            "Kendi yazdığın algılama kuralı (TOML) dosyasını kurmadan doğrular; hangi ajana ait olduğunu ve nereye kopyalanacağını söyler.",
+            "Yerel override'ın kullandığı parse_manifest doğrulamasını çalıştırır; bilinmeyen id ve yeni motor sürümü için uyarır, hatalıysa 1 ile çıkar.",
+            "src/detect/manifest.rs, src/cli/agent.rs, src/cli/target.rs",
+            "Birim testi: gömülü claude.toml geçerli; bilinmeyen id uyarı veriyor; bozuk TOML ve bilinmeyen alan reddediliyor."),
+          ]
+          COMMIT = "feat: add agent status filter, summary, wait-all and manifest check"
+          wb = openpyxl.load_workbook(src)
+          fix = wb["Düzeltmeler"]
+          ws = wb.create_sheet("Yeni Özellikler", 2)
+          head = ["Sıra", "Komut", "Ne işe yarar", "Nasıl çalışır", "Değişen Dosyalar", "Test / Kanıt", "Commit", "Durum"]
+          widths = [6, 34, 48, 48, 34, 44, 40, 14]
+          for col, (h, w) in enumerate(zip(head, widths), 1):
+              c = ws.cell(1, col, h)
+              c._style = copy.copy(fix.cell(1, 1)._style)
+              ws.column_dimensions[openpyxl.utils.get_column_letter(col)].width = w
+          for i, (cmd, what, how, files, test) in enumerate(FEATS, 2):
+              for col, v in enumerate([i - 1, "herdr " + cmd, what, how, files, test, COMMIT, "Eklendi"], 1):
+                  c = ws.cell(i, col, v)
+                  c._style = copy.copy(fix.cell(2, min(col + 3, 11))._style)
+          ws.cell(1, 1).alignment = copy.copy(fix.cell(1, 1).alignment)
+          ws.freeze_panes = "B2"
+          s = wb["Özet"]
+          s.insert_rows(16, 1)
+          s.cell(16, 1, "Yeni özellik")._style = copy.copy(s.cell(15, 1)._style)
+          s.cell(16, 2, "=COUNTA('Yeni Özellikler'!B2:B40)")._style = copy.copy(s.cell(15, 2)._style)
+          wb.save(dst)
+          PY
+          "$RUNNER_TEMP/venv/bin/python" -I "$RUNNER_TEMP/xlsx_edit.py" "$RUNNER_TEMP/prev.xlsx" "$xlsx"
+          report="$RUNNER_TEMP/ODEV_README.md"
+          cat > "$RUNNER_TEMP/report_edit.py" <<'PY'
+          import re, sys
+          r = sys.stdin.read()
+          # Turn the generated commit table back into its placeholder; CI regenerates it.
+          lines = r.split("\n")
+          start = lines.index("| # | Commit | Açıklama |")
+          end = start + 2
+          while end < len(lines) and re.match(r"^\| \d+ \| \[`[0-9a-f]{7}`\]", lines[end]):
+              end += 1
+          lines[start:end] = ["<!-- COMMITS -->"]
+          r = "\n".join(lines)
+          old = "| ✅ Düzeltilen hata | **38** |\n"
+          assert old in r
+          r = r.replace(old, old + "| ✨ Yeni özellik (komut satırı) | **4** |\n", 1)
+          FEATURES = """## ✨ Yeni Özellikler
+
+          Hataları düzeltirken `herdr agent` komutlarında eksik kalan işleri de fark ettim. Aşağıdaki dört komut tek commit'te (`feat: add agent status filter, summary, wait-all and manifest check`) eklendi; her biri birim testli, İngilizce/Japonca/Çince dokümanlı ve CI'da doğrulandı.
+
+          | # | Komut | Ne işe yarar | Test / Kanıt |
+          |---|---|---|---|
+          | 1 | `herdr agent list --status blocked` | Ajanları duruma göre süzer; hangi ajanların seni beklediğini tek komutla gösterir. Tekrarlanabilir (`--status blocked --status done`). | Ayrıştırma, geçersiz durum reddi ve süzme sonucu test edildi. |
+          | 2 | `herdr agent summary [--json]` | Tek satır özet: `1 blocked · 2 working · 3 idle`. Kabuk istemine veya durum çubuğuna konabilir. | Sıralama, sayılar, JSON çıktısı ve boş liste test edildi. |
+          | 3 | `herdr agent wait-all [--until STATUS] [--timeout MS]` | Birden çok ajanın hepsi işini bitirene kadar bekler; betiklerde paralel ajan çalıştırmak için. | "Hepsi hazır" koşulu ve seçenekler test edildi. |
+          | 4 | `herdr agent check-manifest DOSYA [--json]` | Kendi yazdığın algılama kuralı dosyasını kurmadan doğrular; hangi ajana ait olduğunu ve nereye kopyalanacağını söyler. | Gerçek manifest geçiyor; bilinmeyen id uyarı veriyor; bozuk dosya reddediliyor. |
+
+          Tasarım kararları: sunucu ve API protokolü değişmedi, hepsi istemci tarafında `agent.list` yanıtı ve mevcut manifest doğrulaması üzerine kuruldu. Bu yüzden eski sunucularla da çalışırlar ve geriye uyumludurlar. `check-manifest` yerel dosya okuduğu için `--machine` ile uzak makinede çalıştırılamaz (bu da kodda engellendi).
+
+          """
+          anchor = "## 🔗 Commit serisi"
+          assert anchor in r
+          r = r.replace(anchor, FEATURES + anchor, 1)
+          sys.stdout.write(r)
+          PY
+          python3 -I "$RUNNER_TEMP/report_edit.py" < "$RUNNER_TEMP/prev.md" > "$report"
+          echo "$README_SHA256  $report" | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b herdr-fixes origin/herdr-fixes
+          git am "$patch"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$EXPECTED_TREE"
+          git log --format='%h %an %s' origin/master..HEAD
+          git format-patch origin/master --stdout > "$RUNNER_TEMP/herdr-fixes.patch"
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # v1
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN_VERSION }}
+          components: rustfmt,clippy
+
+      - name: Install Rust tools
+        uses: taiki-e/install-action@83ac0ad63c0167e6f06796fab0fce28db1bf3db0 # v2.87.22
+        with:
+          tool: just,cargo-nextest
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.3.14
+
+      - name: Install Zig
+        uses: vercel-labs/setup-zig@83c1594f26b86da8a9a8ddd9b5ee5f3af0f96943 # v1.0.2
+        with:
+          version: 0.16.0
+
+      - name: Lint
+        run: just lint
+
+      - name: Tests (all, no fail-fast, retries mark flaky tests)
+        run: |
+          cargo nextest run --locked --no-fail-fast --retries 2 --status-level fail --final-status-level flaky --failure-output final --success-output never
+          just maintenance-test
+          just ui-hot-path-architecture-test
+          just integration-assets-test
+
+      - name: Docs contract tests
+        run: just docs-contract-test
+
+      - name: Docs translation parity
+        run: python3 scripts/docs_translation_parity.py --docs-root docs/next/website/src/content/docs
+
+      - name: Push herdr-fixes branch
+        if: success()
+        run: git push origin herdr-fixes
+
+      - name: Publish the final release
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload herdr-fixes-final \
+            "$RUNNER_TEMP/herdr-fixes.patch" \
+            "$RUNNER_TEMP/herdr-odev-duzeltmeler.xlsx" \
+            --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit herdr-fixes-final --repo "$GITHUB_REPOSITORY" \
+            --notes "Patch series for herdrdev/herdr: fixes #5970 (all bundled Python hooks), #6309, #6276, #5607, #5570, #5778, #5777, #6146, #6145, #6129, #6234, #6259, #6351, #5994, #6291, #6360, #6269, #6270, #5775, #5648, #5934, #5667, #5834, #5744, #5675, #5627, #5767, #5888, #6208, #5659, #5786, #6141, #6133, #6209, #5924, #6063, #6104, #5890; documents #5968; adds regression tests for #6344 and #6255; adds the CLI commands agent list --status, agent summary, agent wait-all and agent check-manifest. The spreadsheet lists every change with its cause, fix and test evidence. Apply with: git am herdr-fixes.patch"
+          gh release create herdr-fixes-v15 \
+            "$RUNNER_TEMP/herdr-fixes.patch" \
+            "$RUNNER_TEMP/herdr-odev-duzeltmeler.xlsx" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target herdr-fixes \
+            --title "herdr fixes v15 (adds 4 agent CLI features)" \
+            --notes "Patch series for herdrdev/herdr: fixes #5970 (all bundled Python hooks), #6309, #6276, #5607, #5570, #5778, #5777, #6146, #6145, #6129, #6234, #6259, #6351, #5994, #6291, #6360, #6269, #6270, #5775, #5648, #5934, #5667, #5834, #5744, #5675, #5627, #5767, #5888, #6208, #5659, #5786, #6141, #6133, #6209, #5924, #6063, #6104, #5890; documents #5968; adds regression tests for #6344 and #6255; adds the CLI commands agent list --status, agent summary, agent wait-all and agent check-manifest. The spreadsheet lists every change with its cause, fix and test evidence. Apply with: git am herdr-fixes.patch"
+
+      - name: Add the report and spreadsheet to master
+        if: success()
+        run: |
+          git checkout -B master origin/master
+          mkdir -p odev
+          cp "$RUNNER_TEMP/herdr-odev-duzeltmeler.xlsx" odev/herdr-odev-duzeltmeler.xlsx
+          python3 - <<'PY'
+          import os, subprocess
+          repo = os.environ["GITHUB_REPOSITORY"]
+          log = subprocess.check_output(
+              ["git", "log", "--reverse", "--format=%H%x09%s", "origin/master..herdr-fixes"],
+              text=True,
+          ).strip().splitlines()
+          rows = ["| # | Commit | Açıklama |", "|---|---|---|"]
+          for i, line in enumerate(log, 1):
+              sha, subject = line.split("\t", 1)
+              subject = subject.replace("|", "\\|")
+              rows.append(f"| {i} | [`{sha[:7]}`](https://github.com/{repo}/commit/{sha}) | {subject} |")
+          report = open(os.environ["RUNNER_TEMP"] + "/ODEV_README.md").read()
+          open("odev/README.md", "w").write(report.replace("<!-- COMMITS -->", "\n".join(rows)))
+          readme = open("README.md").read()
+          marker = "<!-- odev-banner -->"
+          if marker not in readme:
+              banner = (
+                  marker + "\n"
+                  "> **📌 Ödev çalışması — Umut Büdün:** Bu fork, herdrdev/herdr için yapılmış ve CI ile doğrulanmış hata düzeltmelerini içerir. "
+                  "Rapor: [**odev/README.md**](odev/README.md) · "
+                  "Excel: [odev/herdr-odev-duzeltmeler.xlsx](odev/herdr-odev-duzeltmeler.xlsx) · "
+                  f"Kod: [`herdr-fixes`](https://github.com/{repo}/tree/herdr-fixes) dalı · "
+                  f"Yama: [herdr-fixes-final](https://github.com/{repo}/releases/tag/herdr-fixes-final)\n\n"
+              )
+              open("README.md", "w").write(banner + readme)
+          PY
+          git add odev README.md
+          git commit -m "docs: add the new agent cli features to the report"
+          git push origin master
