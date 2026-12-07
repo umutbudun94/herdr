@@ -230,6 +230,7 @@ fn lookup_agent(name: &str) -> Option<Agent> {
         "maki" => Some(Agent::Maki),
         "muse" | "muse-code" | "muse-cli" => Some(Agent::Muse),
         _ if is_muse_versioned_binary(name) => Some(Agent::Muse),
+        _ if is_qoder_versioned_binary(name) => Some(Agent::Qodercli),
         _ => None,
     }
 }
@@ -245,6 +246,18 @@ fn is_muse_versioned_binary(name: &str) -> bool {
     path_basename(name)
         .strip_prefix("muse-bin-")
         .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
+}
+
+/// Qoder installs its CLI as `qodercli-<version>` / `qoderclicn-<version>`
+/// (e.g. `qoderclicn-1.1.85.exe`) behind an unversioned symlink, and Windows
+/// reports the target's image name, never the alias. Require a digit right
+/// after the dash so names such as `qodercli-helper` stay unmatched.
+fn is_qoder_versioned_binary(name: &str) -> bool {
+    let name = path_basename(name);
+    ["qodercli-", "qoderclicn-"].iter().any(|prefix| {
+        name.strip_prefix(prefix)
+            .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
+    })
 }
 
 /// Identify which agent is running from the process name.
@@ -2216,6 +2229,21 @@ For security, devin should not be run in directories with untrusted content.\n\
         // refs #6133: a signed-out Grok waits for a browser approval.
         let screen = "Sign in to Grok\n\nOpening your browser\u{2026}\nApprove in your browser to finish signing in.\n";
         assert_eq!(detect_state(Some(Agent::Grok), screen), AgentState::Blocked);
+    }
+
+    #[test]
+    fn qoder_versioned_binaries_are_identified() {
+        // refs #5924: Windows reports the symlink target's image name.
+        for name in [
+            "qoderclicn-1.1.85.exe",
+            "qodercli-0.1.40",
+            r"C:\Users\u\.qoder-cn\bin\qoderclicn\qoderclicn-1.1.85.exe",
+        ] {
+            assert_eq!(identify_agent(name), Some(Agent::Qodercli), "{name}");
+        }
+        for name in ["qodercli-helper", "qoderclicn-", "qoderclicnx-1.0"] {
+            assert_eq!(identify_agent(name), None, "{name}");
+        }
     }
 
     #[test]
