@@ -1,13 +1,13 @@
 id = "muse"
-version = "2026.08.26.1"
+version = "2026.12.07.1"
 min_engine_version = 2
-updated_at = "2026-08-26T00:00:00Z"
+updated_at = "2026-12-07T00:00:00Z"
 aliases = ["muse-code", "muse-cli"]
 
 # Evidence: live bottom-buffer captures from Muse Code 0.2.1 in Herdr, using a local
 # deterministic Responses provider so each UI state could be held and inspected.
 #
-# Idle has a `⟩` prompt and `model · effort · cwd` footer. Active turns show
+# Idle has a `⟩` prompt (`❯` in newer builds) and `model · effort · cwd` footer. Active turns show
 # `◆ Working (... · esc to interrupt)` or another activity label with the same interrupt hint.
 #
 # Structured questions show two co-occurring footer controls:
@@ -91,8 +91,8 @@ priority = 700
 region = "bottom_non_empty_lines(5)"
 visible_idle = true
 any = [
-  { line_regex = ['^\s*⟩\s*$'] },
-  { line_regex = ['^\s*⟩\s+\S'] },
+  { line_regex = ['^\s*[⟩❯]\s*$'] },
+  { line_regex = ['^\s*[⟩❯]\s+\S'] },
 ]
 not = [
   { contains = ["esc to interrupt"] },
