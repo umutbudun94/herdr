@@ -4478,7 +4478,7 @@ fn bundled_unix_hooks_fall_back_when_time_ns_is_missing() {
 #[test]
 fn claude_session_hook_reports_on_python_without_time_ns() {
     use std::io::{BufRead, BufReader, Write};
-    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
     use std::os::unix::net::UnixListener;
     use std::process::{Command, Stdio};
 
@@ -4494,9 +4494,11 @@ fn claude_session_hook_reports_on_python_without_time_ns() {
     };
 
     let _lock = integration_env_lock();
-    let base = unique_base();
+    // macOS TMPDIR can be too long for a Unix-domain socket address.
+    let base = Path::new("/tmp").join(unique_base().file_name().unwrap());
+    fs::DirBuilder::new().mode(0o700).create(&base).unwrap();
     let bin_dir = base.join("bin");
-    fs::create_dir_all(&bin_dir).unwrap();
+    fs::create_dir(&bin_dir).unwrap();
 
     // Python 3.6 has no time.time_ns(); emulate it by removing the attribute
     // before the hook's script runs.
