@@ -1,45 +1,113 @@
 # herdr — Açık Kaynak Katkı Çalışması
 
-**Hazırlayan:** Umut Büdün · Ankara Üniversitesi, Yapay Zeka ve Veri Mühendisliği  
-**Upstream proje:** [herdrdev/herdr](https://github.com/herdrdev/herdr) (Rust, terminal çalışma alanı yöneticisi)  
-**Tarih:** Aralık 2026
+### 38 hata düzeltmesi · 7 yeni özellik · 67 yeni otomatik test · tamamı CI ile doğrulandı
 
-Bu klasör, herdr projesinin açık issue'ları üzerinde yapılan hata düzeltme çalışmasının raporudur. Her düzeltme kök neden analizi, en küçük güvenli kod değişikliği ve onu kanıtlayan bir regresyon testiyle birlikte gelir. Tüm değişiklikler projenin kendi CI kontrollerinden (lint, testler, doküman kontrolleri) geçmiştir.
+| | |
+|---|---|
+| **Hazırlayan** | Umut Büdün — Ankara Üniversitesi, Yapay Zeka ve Veri Mühendisliği |
+| **Upstream proje** | [herdrdev/herdr](https://github.com/herdrdev/herdr) — yapay zekâ kodlama ajanlarını (Claude Code, Codex, Cursor…) tek terminalde yöneten Rust uygulaması |
+| **Fork** | [umutbudun94/herdr](https://github.com/umutbudun94/herdr) |
+| **Tarih** | Aralık 2026 |
 
-## 📦 Teslim edilenler
+> **Yönetici özeti.** herdr'ın açık issue'ları tarandı; Linux'ta yeniden üretilebilen ve testle kanıtlanabilen **38 hata** kök nedenleriyle düzeltildi. Düzeltmeler sırasında görülen eksiklerden **7 yeni komut ve seçenek** geliştirildi; bunların öne çıkanı, elle yapılan kural yazma işini otomatikleştiren `agent suggest-rule` ve yapay zekâ ajanlarını aynı görevde yarıştıran `agent race`'tir. Her düzeltme (biri hariç, bkz. #5786) bir regresyon testiyle kanıtlandı; tüm değişiklikler projenin kendi CI kontrollerinden (lint, tüm test takımı, doküman testleri) geçti. Sonuç, upstream'e `git am` ile uygulanabilen **42 commit'lik bir yama serisi**dir.
+
+## 📑 İçindekiler
+
+1. [Bir bakışta](#bolum-1)
+2. [Amaç ve kapsam](#bolum-2)
+3. [Yöntem](#bolum-3)
+4. [Hata düzeltmeleri](#bolum-4)
+5. [Yeni özellikler](#bolum-5)
+6. [Test ve doğrulama](#bolum-6)
+7. [Commit serisi](#bolum-7)
+8. [İncelenip kapsam dışı bırakılanlar](#bolum-8)
+9. [Sınırlar ve şeffaflık](#bolum-9)
+10. [Öğrenilenler](#bolum-10)
+11. [Yeniden üretme](#bolum-11)
+
+<a id="bolum-1"></a>
+
+## 1. 📊 Bir bakışta
+
+| Ölçüt | Değer |
+|---|---|
+| ✅ Düzeltilen hata (kod değişikliğiyle) | **38** |
+| ✨ Yeni komut satırı özelliği (komut/seçenek) | **7** |
+| 🧪 Eklenen otomatik test | **67** (63 Rust + 4 Bun/TypeScript) |
+| 🔁 Master'da çözülmüş hatalara regresyon testi | 2 |
+| 📝 Dokümantasyon düzeltmesi | 1 |
+| 📦 Commit / değişen dosya | 42 commit · 97 dosya · +3.944 / −211 satır |
+| 🌍 Doküman dilleri | İngilizce, Japonca, Çince (çeviri eşliği CI'da kontrol edildi) |
+| 🔍 İncelenip gerekçesiyle bırakılan | 20 issue + 3 grup |
+
+### Teslim edilenler
 
 | Ne | Nerede |
 |---|---|
-| Düzeltme tablosu (Excel) | [`odev/herdr-odev-duzeltmeler.xlsx`](herdr-odev-duzeltmeler.xlsx) |
-| Kod değişiklikleri (dal) | [`herdr-fixes`](https://github.com/umutbudun94/herdr/tree/herdr-fixes) — upstream `master` üzerine commit serisi |
-| Yama dosyası + Excel (sürüm) | [Release `herdr-fixes-final`](https://github.com/umutbudun94/herdr/releases/tag/herdr-fixes-final) |
-| CI çalıştırmaları | [Actions](https://github.com/umutbudun94/herdr/actions) |
+| 📄 Bu rapor | [`odev/README.md`](README.md) |
+| 📊 Excel tablosu (düzeltmeler, yeni özellikler, özet) | [`odev/herdr-odev-duzeltmeler.xlsx`](herdr-odev-duzeltmeler.xlsx) |
+| 🌿 Kod (temiz commit serisi) | [`herdr-fixes` dalı](https://github.com/umutbudun94/herdr/tree/herdr-fixes) |
+| 🩹 Yama dosyası + Excel | [Release `herdr-fixes-final`](https://github.com/umutbudun94/herdr/releases/tag/herdr-fixes-final) |
+| ⚙️ CI çalıştırmaları | [GitHub Actions](https://github.com/umutbudun94/herdr/actions) |
 
-## 📊 Özet
+<a id="bolum-2"></a>
 
-| Sonuç | Sayı |
-|---|---|
-| ✅ Düzeltilen hata | **38** |
-| ✨ Yeni özellik (komut satırı) | **5** |
-| 🧪 Regresyon testi eklenen (master'da zaten çözülmüş) | 2 |
-| 📝 Dokümantasyon | 1 |
-| 🔍 İncelenip gerekçesiyle kapsam dışı bırakılan | 22 başlık |
+## 2. 🎯 Amaç ve kapsam
 
-## 🛠️ Çalışma yöntemi
+Ödev, gerçek bir açık kaynak projeye **katkı yapmak**: hataları düzeltmek, yenilik getirmek ve sonucu bir yama (patch) olarak yayımlamaktı. Seçilen proje herdr; Rust ile yazılmış, yapay zekâ kodlama ajanlarını terminal panellerinde çalıştıran, her ajanın o an **çalışıyor / bekliyor (bloke) / boşta / bitti** durumunu ekranını okuyarak algılayan bir araç.
 
-1. **Seçim:** Linux'ta yeniden üretilebilen ve testle kanıtlanabilen açık issue'lar seçildi.
-2. **Kök neden:** Issue'daki belirti kodda izlendi; düzeltme belirtiyi değil nedeni hedefledi.
-3. **En küçük değişiklik:** Davranışı yalnızca hatalı durumda değiştiren, geriye uyumlu değişiklik yapıldı.
-4. **Regresyon testi:** Düzeltmelere hatayı yakalayan birim testleri eklendi (doğrudan terminale yazan tek bir değişiklik mevcut testlerle doğrulandı; tabloda belirtilmiştir).
-5. **Doğrulama:** Upstream'in CI tarifleri çalıştırıldı: `just lint`, `cargo nextest run`, `just maintenance-test`, `just ui-hot-path-architecture-test`, `just integration-assets-test`, `just docs-contract-test`, doküman çeviri eşliği.
-6. **Commit kuralı:** Her commit tek konuyu kapsar ve `refs #<issue>` ile issue'ya bağlanır.
+**Kapsam kuralları:**
 
-## ✅ Düzeltmeler
+- ✅ Linux'ta yeniden üretilebilen ve otomatik testle kanıtlanabilen issue'lar
+- ✅ En küçük, geriye uyumlu değişiklik; upstream'in kod stiline ve commit kurallarına uyum
+- ❌ macOS/Windows'a özel, donanım isteyen (FIDO2, IBus) veya bakımcı kararı gerektiren konular (gerekçeleri [8. bölümde](#bolum-8))
 
-| # | Issue | Konu | Yapılan değişiklik | Test |
+<a id="bolum-3"></a>
+
+## 3. 🛠️ Yöntem
+
+```mermaid
+flowchart LR
+    A["Açık issue"] --> BLinux'ta üretilebilir<br/>ve test edilebilir mi?
+    B -- Hayır --> X["Gerekçesiyle<br/>kapsam dışı"]
+    B -- Evet --> C["Kök neden analizi"]
+    C --> D["Önce hatayı yakalayan<br/>regresyon testi"]
+    D --> E["En küçük düzeltme"]
+    E --> F["CI: lint + tüm testler<br/>+ doküman kontrolleri"]
+    F -- Geçti --> G["Tek konulu commit<br/>refs issue"]
+    F -- Kaldı --> C
+```
+
+1. **Seçim:** Issue Linux'ta yeniden üretilebiliyor ve testle kanıtlanabiliyorsa seçildi.
+2. **Kök neden:** Belirti kodda izlendi; düzeltme belirtiyi değil nedeni hedefledi.
+3. **Önce test:** Hatayı yakalayan test yazıldı; mümkün olan her durumda testin **eski kodda başarısız, yeni kodda başarılı** olduğu doğrulandı.
+4. **En küçük değişiklik:** Davranış yalnızca hatalı durumda değişti; algılama kuralı değişen ajanların manifest sürümü yükseltildi ki kurulu kopyalar da güncellensin.
+5. **Doğrulama:** Upstream'in kendi CI tarifleri çalıştırıldı (bkz. [6. bölüm](#bolum-6)).
+6. **Commit kuralı:** Her commit tek bir konuyu kapsar, `refs #<issue>` ile issue'ya bağlanır ve açıklayıcı bir gövde içerir (aynı kodu değiştiren iki issue çifti birer commit'te birleştirildi; bkz. [7. bölüm](#bolum-7)).
+
+<a id="bolum-4"></a>
+
+## 4. ✅ Hata düzeltmeleri
+
+### Kategorilere göre dağılım
+
+| Kategori | Sayı | Issue'lar |
+|---|---|---|
+| 🤖 Ajan algılama (ekran kuralları ve ajan tanıma) | 12 | [#6360](https://github.com/herdrdev/herdr/issues/6360), [#5775](https://github.com/herdrdev/herdr/issues/5775), [#5648](https://github.com/herdrdev/herdr/issues/5648), [#5934](https://github.com/herdrdev/herdr/issues/5934), [#5667](https://github.com/herdrdev/herdr/issues/5667), [#5888](https://github.com/herdrdev/herdr/issues/5888), [#6141](https://github.com/herdrdev/herdr/issues/6141), [#6133](https://github.com/herdrdev/herdr/issues/6133), [#6063](https://github.com/herdrdev/herdr/issues/6063), [#6104](https://github.com/herdrdev/herdr/issues/6104), [#5890](https://github.com/herdrdev/herdr/issues/5890), [#5924](https://github.com/herdrdev/herdr/issues/5924) |
+| 💻 Komut satırı (CLI) davranışı | 9 | [#5778](https://github.com/herdrdev/herdr/issues/5778), [#5777](https://github.com/herdrdev/herdr/issues/5777), [#6129](https://github.com/herdrdev/herdr/issues/6129), [#6269](https://github.com/herdrdev/herdr/issues/6269), [#6270](https://github.com/herdrdev/herdr/issues/6270), [#5834](https://github.com/herdrdev/herdr/issues/5834), [#5744](https://github.com/herdrdev/herdr/issues/5744), [#5627](https://github.com/herdrdev/herdr/issues/5627), [#6276](https://github.com/herdrdev/herdr/issues/6276) |
+| 🔌 Ajan entegrasyonları (hook/eklenti) | 7 | [#5970](https://github.com/herdrdev/herdr/issues/5970), [#6146](https://github.com/herdrdev/herdr/issues/6146), [#6145](https://github.com/herdrdev/herdr/issues/6145), [#6209](https://github.com/herdrdev/herdr/issues/6209), [#6208](https://github.com/herdrdev/herdr/issues/6208), [#5607](https://github.com/herdrdev/herdr/issues/5607), [#5570](https://github.com/herdrdev/herdr/issues/5570) |
+| ⚙️ Sunucu, performans ve kaynak yönetimi | 6 | [#6234](https://github.com/herdrdev/herdr/issues/6234), [#6259](https://github.com/herdrdev/herdr/issues/6259), [#6351](https://github.com/herdrdev/herdr/issues/6351), [#5994](https://github.com/herdrdev/herdr/issues/5994), [#6291](https://github.com/herdrdev/herdr/issues/6291), [#5767](https://github.com/herdrdev/herdr/issues/5767) |
+| 🎨 Yapılandırma ve arayüz | 4 | [#6309](https://github.com/herdrdev/herdr/issues/6309), [#5675](https://github.com/herdrdev/herdr/issues/5675), [#5659](https://github.com/herdrdev/herdr/issues/5659), [#5786](https://github.com/herdrdev/herdr/issues/5786) |
+| **Toplam** | **38** | |
+
+### Tüm düzeltmeler
+
+Her satırda: issue bağlantısı, sorunun kısa tanımı, yapılan değişiklik ve kanıt. 39–41. satırlar kod düzeltmesi değil, doküman ve regresyon testi katkılarıdır.
+
+| # | Issue | Konu | Yapılan değişiklik | Test / kanıt |
 |---|---|---|---|---|
 | 1 | [#5970](https://github.com/herdrdev/herdr/issues/5970) | Python 3.6'da hook'ların çökmesi | time_ns yoksa time.time()*1e9 ile yedek hesaplama; Devin'de Optional ve stdout/stderr pipe; 13 entegrasyonun sürümü artırıldı. | Python 3.6 taklidiyle 13 hook eski kodda çöktü, yeni kodda rapor gönderdi; Rust testi korumasız time_ns çağrısını yakalıyor. |
-| 2 | [#6309](https://github.com/herdrdev/herdr/issues/6309) | Yorumlu [ui.sound] başlığı config.toml'u bozuyor | Yorumu (tırnak dışındaysa) ve boşlukları temizleyip başlık adını çıkaran ortak yardımcı fonksiyon. | 7 yeni test: eski kodda 6'sı başarısız, yenisinde 12/12 geçti. |
+| 2 | [#6309](https://github.com/herdrdev/herdr/issues/6309) | Yorumlu [ui.sound] başlığı config.toml'u bozuyor | Yorumu (tırnak dışındaysa) ve boşlukları temizleyip başlık adını çıkaran ortak yardımcı fonksiyon. | 7 yeni test: eski kodda 6'sı başarısız, yenisinde ilgili 12 testin tamamı geçti. |
 | 3 | [#6276](https://github.com/herdrdev/herdr/issues/6276) | process-info boş argümanları atıyor | Sadece son NUL sonlandırıcı atılıyor, boş argümanlar korunuyor; ayrıştırma test edilebilir fonksiyona taşındı. | 3 yeni test (biri canlı süreçle): eski kodda 2'si başarısız, yenisinde 3/3. |
 | 4 | [#5607](https://github.com/herdrdev/herdr/issues/5607) | Codex kurulumu tırnaklı ["features"] başlığını görmüyor | TOML anahtar adları bölümlere ayrılıp tırnaklı/tırnaksız biçimler eşit kabul ediliyor. | 3 yeni test; tüm çıktılar Python tomllib ile geçerli TOML. |
 | 5 | [#5570](https://github.com/herdrdev/herdr/issues/5570) | Tırnaksız eski Codex hook kaydı kalıyor | Yol kabuk açısından güvenliyse tırnaksız biçim de tanınan biçimlere eklendi. | Issue'daki hooks.json ile benzetim: eski kodda 2 kayıt, yenisinde 1 kayıt. |
@@ -49,13 +117,13 @@ Bu klasör, herdr projesinin açık issue'ları üzerinde yapılan hata düzeltm
 | 9 | [#6145](https://github.com/herdrdev/herdr/issues/6145) | OpenCode childSessions haritası büyüyor | Sadece session.* olayları ekleniyor; session.deleted ilgili kaydı siliyor. | 2 Bun testi: eski kodda başarısız, yenisinde geçti. |
 | 10 | [#6129](https://github.com/herdrdev/herdr/issues/6129) | agent rename --clear interactive_ready'i siliyor | Sadece görünen adı temizleyen yeni fonksiyon eklendi ve rename --clear'da kullanıldı. | Birim testi: ad temizlendikten sonra ajan hazır kalıyor. |
 | 11 | [#6234](https://github.com/herdrdev/herdr/issues/6234) | Son panel kapanınca workspace.closed olayı gelmiyor | Çıkıştan önce alanın görüntüsü alınıyor; çıkıştan sonra alan yoksa elle kapatmadaki sırayla pane.closed ve workspace.closed yayınlanıyor. | 2 birim testi: tek panelin çıkışı 3 olayı doğru sırayla üretiyor; alan yaşıyorsa ek olay yok. |
-| 12 | [#6259](https://github.com/herdrdev/herdr/issues/6259) | Yavaş ekran çizen programda geçmiş kesik okunuyor | Sessizlik en üst sayılmadan önce bu okumada görülen en yavaş çizimin 2 katı (360-880 ms) kadar bir kez daha bekleniyor. | 2 birim testi: 130 ms geç çizim tırmanmayı sürdürüyor; gerçekten en üstteyse bekleme sonrası okuma bitiyor. |
+| 12 | [#6259](https://github.com/herdrdev/herdr/issues/6259) | Yavaş ekran çizen programda geçmiş kesik okunuyor | Sessizlik en üst sayılmadan önce bu okumada görülen en yavaş çizimin 2 katı (en az 360, en çok 880 ms) kadar bir kez daha bekleniyor. | 2 birim testi: 130 ms geç çizim tırmanmayı sürdürüyor; gerçekten en üstteyse bekleme sonrası okuma bitiyor. |
 | 13 | [#6351](https://github.com/herdrdev/herdr/issues/6351) | Panel kapanırken diğer istekler bekliyor | Kapatılan panellerin sinyal bekleme işi ayrı bir iş parçacığına alındı; sunucu kapanırken bu iş parçacıkları beklenir, hiçbir süreç sunucudan uzun yaşamaz. | Birim testi: HUP ve TERM'i yok sayan süreçte kapatma 200 ms'den kısa sürede dönüyor, süreç yine SIGKILL ile sonlanıyor. |
 | 14 | [#5994](https://github.com/herdrdev/herdr/issues/5994) | İstemcisiz sunucu saniyede ~16 kez uyanıyor | Unix'te döngü soket okunabilir olunca uyanıyor; yedek uyanma 250 ms yerine 1 sn. Soket kaydedilemezse eski yönteme dönülüyor. | Birim testi: boş soket 500 ms boyunca döngüyü uyandırmıyor, bağlantı gelince 250 ms'den kısa sürede uyandırıyor. |
 | 15 | [#6291](https://github.com/herdrdev/herdr/issues/6291) | Uzak CLI /tmp'de herdr-ssh-* klasör ve soket bırakıyor | Her yeni uzak çağrı, aynı kullanıcıya ait ve süreci artık çalışmayan herdr-ssh-*/herdr-api-ssh-* kayıtlarını siliyor; canlı süreçlerin, başka kullanıcıların kayıtları ve sembolik bağlar korunuyor. | 2 birim testi: isim ayrıştırma (benzer isimler eşleşmiyor) ve süpürme (yalnızca ölü sürecin klasörü ve soketi siliniyor). |
 | 16 | [#6360](https://github.com/herdrdev/herdr/issues/6360) | Devin güven sorusunda 'bloke' görünmüyor | Sondaki boşluk kaldırıldı; kurulu kopyaların da güncellenmesi için manifest sürümü yükseltildi (2026.12.07.1). | Birim testi: issue'daki gerçek ekran metni Devin için 'Blocked' olarak algılanıyor. |
 | 17 | [#6269](https://github.com/herdrdev/herdr/issues/6269) | machine rename etiketteki boşlukları saklıyor | Yeniden adlandırmada etiketin başındaki ve sonundaki boşluklar kırpılıyor. | Birim testi: '  Release \t' etiketi 'Release' olarak kaydediliyor. |
-| 18 | [#6270](https://github.com/herdrdev/herdr/issues/6270) | machine rename aynı etiketi iki makineye veriyor | Başka makinenin kullandığı etiket reddediliyor; makinenin kendi etiketini koruması serbest, eski kayıtlar yüklenmeye devam ediyor. | Aynı birim testi: başka makinenin etiketi 'already exists' hatası veriyor, eski etiket değişmiyor. |
+| 18 | [#6270](https://github.com/herdrdev/herdr/issues/6270) | machine rename aynı etiketi iki makineye veriyor | Başka makinenin kullandığı etiket reddediliyor; makinenin kendi etiketini koruması serbest, eski kayıtlar yüklenmeye devam ediyor. | 17. satırdaki birim testi: başka makinenin etiketi 'already exists' hatası veriyor, eski etiket değişmiyor. |
 | 19 | [#5775](https://github.com/herdrdev/herdr/issues/5775) | Codex model seçici 'boşta' görünüyor | 'Press enter to confirm or esc to go back' de engelleyici olarak eklendi; manifest sürümü yükseltildi (2026.12.07.1). | Birim testi: issue'daki seçici ekranı Codex için 'Blocked' algılanıyor. |
 | 20 | [#5648](https://github.com/herdrdev/herdr/issues/5648) | Devin'in yeni alt bilgi satırları tanınmıyor | thinking/running tools ('esc twice to interrupt' dahil) ve kuyruk satırı 'çalışıyor', soru seçici 'bloke' olarak eklendi; sürüm 2026.12.07.2. | Birim testi: 5 alt bilgi satırının her biri doğru duruma eşleniyor. |
 | 21 | [#5934](https://github.com/herdrdev/herdr/issues/5934) | Muse paneli istemde beklerken hiç 'boşta' olmuyor | Boşta kuralı iki işareti de ([⟩❯]) kabul ediyor; manifest sürümü 2026.12.07.1. | Birim testi: iki istem işaretinde de Muse paneli 'Idle' algılanıyor. |
@@ -73,28 +141,32 @@ Bu klasör, herdr projesinin açık issue'ları üzerinde yapılan hata düzeltm
 | 33 | [#6133](https://github.com/herdrdev/herdr/issues/6133) | Kimi güven ekranı ve Grok giriş ekranı 'boşta' görünüyor | Kimi'nin eski ve yeni güven diyaloğu ile Grok'un tarayıcı onayı ekranı için 'blocked' kuralları; metinler Kimi Code kaynak kodundan doğrulandı. | 2 birim testi: üç Kimi ekranı ve Grok giriş ekranı 'Blocked' algılanıyor. |
 | 34 | [#6209](https://github.com/herdrdev/herdr/issues/6209) | omp sıkıştırma sırasında 'boşta' görünüyor | Entegrasyon sıkıştırma olaylarını izliyor; iptal, olayın abort sinyaliyle yakalanıyor. | Bun testi: başlangıçta 'working', bitişte ve iptalde 'idle'. |
 | 35 | [#5924](https://github.com/herdrdev/herdr/issues/5924) | Qoder CN CLI (Windows) hiç ajan olarak algılanmıyor | Sürümlü ikili adları (qoderclicn-1.1.85.exe, qodercli-<sürüm>) Qoder olarak tanınıyor; Muse'daki muse-bin-<sürüm> yaklaşımıyla aynı. | Birim testi: sürümlü adlar ve Windows yolu tanınıyor; qodercli-helper gibi adlar tanınmıyor. |
-| 36 | [#6063](https://github.com/herdrdev/herdr/issues/6063) | Claude --name oturumunda izin diyaloğu 'done' görünüyor | Yeni prompt_box_numbered_dialog kuralı (öncelik 955) giriş kutusu bölgesindeki '❯ 1. Yes' / '2. Yes|No' listesini bloke sayıyor. | Birim testi: issue'daki WebFetch diyaloğu adlandırılmış oturumda 'Blocked'. |
+| 36 | [#6063](https://github.com/herdrdev/herdr/issues/6063) | Claude --name oturumunda izin diyaloğu 'done' görünüyor | Yeni prompt_box_numbered_dialog kuralı (öncelik 955) giriş kutusu bölgesindeki '❯ 1. Yes' / '2. Yes\|No' listesini bloke sayıyor. | Birim testi: issue'daki WebFetch diyaloğu adlandırılmış oturumda 'Blocked'. |
 | 37 | [#6104](https://github.com/herdrdev/herdr/issues/6104) | Dar panelde kısaltılmış oturum adı Claude giriş kutusunu gizliyor | '…' ile kesilmiş başlıkla başlayıp tirelerle biten satır da yatay çizgi sayılıyor; giriş kutusu bölgesi yeniden bulunuyor. | Birim testi: kesilmiş başlık satırı çizgi sayılıyor, giriş kutusu gövdesi '❯' döndürüyor; 'Thinking…' çizgi sayılmıyor. |
 | 38 | [#5890](https://github.com/herdrdev/herdr/issues/5890) | Cursor güven modali 'boşta' görünüyor, ilk prompt kayboluyor | Yeni workspace_trust_prompt kuralı 'Do you trust the contents of this directory?' modalını bloke sayıyor. | Birim testi: issue'daki modal 'Blocked' algılanıyor. |
 | 39 | [#5968](https://github.com/herdrdev/herdr/issues/5968) | Terminal zili (bell) davranışı dokümante değil | Koddan doğrulanan davranış İngilizce, Japonca ve Çince dokümana eklendi. | Doküman testleri ve çeviri başlık eşleşmesi kontrolü geçti. |
 | 40 | [#6344](https://github.com/herdrdev/herdr/issues/6344) | agent prompt -- işaretini hedef sanıyor | Beklenen davranışı sabitleyen regresyon testleri eklendi. | Testler güncel kodda geçti: hata master'da zaten çözülmüş. |
 | 41 | [#6255](https://github.com/herdrdev/herdr/issues/6255) | Seçenek argümandan önce yazılınca hata | Beklenen davranışı sabitleyen regresyon testleri eklendi (pane ve plugin komutları). | Testler güncel kodda geçti: hata master'da zaten çözülmüş. |
 
-## ✨ Yeni Özellikler
+<a id="bolum-5"></a>
 
-Hataları düzeltirken `herdr agent` komutlarında eksik kalan işleri de fark ettim. İlk dört komut `feat: add agent status filter, summary, wait-all and manifest check`, beşincisi `feat: draft detection rules from a saved screen with agent suggest-rule` commit'iyle eklendi; her biri birim testli, İngilizce/Japonca/Çince dokümanlı ve CI'da doğrulandı.
+## 5. ✨ Yeni özellikler
 
-| # | Komut | Ne işe yarar | Test / Kanıt |
-|---|---|---|---|
-| 1 | `herdr agent list --status blocked` | Ajanları duruma göre süzer; hangi ajanların seni beklediğini tek komutla gösterir. Tekrarlanabilir (`--status blocked --status done`). | Ayrıştırma, geçersiz durum reddi ve süzme sonucu test edildi. |
-| 2 | `herdr agent summary [--json]` | Tek satır özet: `1 blocked · 2 working · 3 idle`. Kabuk istemine veya durum çubuğuna konabilir. | Sıralama, sayılar, JSON çıktısı ve boş liste test edildi. |
-| 3 | `herdr agent wait-all [--until STATUS] [--timeout MS]` | Birden çok ajanın hepsi işini bitirene kadar bekler; betiklerde paralel ajan çalıştırmak için. | "Hepsi hazır" koşulu ve seçenekler test edildi. |
-| 4 | `herdr agent check-manifest DOSYA [--json]` | Kendi yazdığın algılama kuralı dosyasını kurmadan doğrular; hangi ajana ait olduğunu ve nereye kopyalanacağını söyler. | Gerçek manifest geçiyor; bilinmeyen id uyarı veriyor; bozuk dosya reddediliyor. |
-| 5 | `herdr agent suggest-rule --file EKRAN --agent AJAN` | ⭐ Kaydedilmiş bir ekrandan algılama kuralı **taslağı üretir** ve taslağın o ekranda gerçekten eşleştiğini kendisi doğrular. | Doğru satırların seçilmesi, süre/sayaç satırlarının elenmesi, taslağın eşleşmesi ve manifest doğrulamasından geçmesi test edildi. |
+Hataları düzeltirken `herdr agent` komutlarında tekrar eden ihtiyaçlar fark edildi ve **6 yeni komut ile 1 yeni seçenek** (`agent list --status`) eklendi. Hepsi **istemci tarafında**, mevcut API üzerine kuruldu: sunucu protokolü değişmedi, bu yüzden eski sunucularla da çalışırlar. Her biri birim testli, üç dilde dokümanlı ve CI'da doğrulandı.
 
-### ⭐ Öne çıkan: elle yapılan işi otomatikleştiren `suggest-rule`
+| # | Komut | Ne işe yarar | Zorluk | Test / kanıt |
+|---|---|---|---|---|
+| 1 | `herdr agent list --status blocked` | Ajanları duruma göre süzer; seni bekleyenleri tek komutla gösterir | 🟢 | Ayrıştırma, geçersiz durum reddi, süzme sonucu |
+| 2 | `herdr agent summary [--json]` | Tek satır özet: `1 blocked · 2 working · 3 idle`; kabuk istemine konabilir | 🟢 | Sıralama, sayılar, JSON, boş liste |
+| 3 | `herdr agent top [--once]` | 📊 `htop` benzeri **canlı ajan panosu**; bekleyen ajanlar en üstte | 🟢 | Sıralama, uzun ad kısaltma, odak işareti, seçenekler |
+| 4 | `herdr agent wait-all [--until …]` | Birden çok ajanın hepsi bitene kadar bekler (betikler için) | 🟡 | "Hepsi hazır" koşulu, seçenekler |
+| 5 | `herdr agent check-manifest DOSYA` | Kendi yazdığın algılama kuralı dosyasını kurmadan doğrular | 🟡 | Gerçek manifest geçer; bilinmeyen id uyarı; bozuk dosya red |
+| 6 | `herdr agent race A B … --prompt METİN` | 🏁 **Ajan yarışı**: aynı görevi birden çok yapay zekâya verip bitiş sürelerine göre sıralar | 🟡 | Sıralama, bloke/zaman aşımı/kapanan ajan, hızlı bitiren ajan |
+| 7 | `herdr agent suggest-rule --file EKRAN --agent AJAN` | ⭐ Kayıtlı ekrandan **algılama kuralı taslağı üretir** ve kendisi doğrular | 🔴 | Doğru satır seçimi, sayaç eleme, taslağın eşleşmesi |
 
-38 algılama hatasının hepsinde aynı dört adımı elle tekrarladım:
+### ⭐ Öne çıkan 1: elle yapılan işi otomatikleştiren `suggest-rule`
+
+38 düzeltmenin 11'i ekran algılama kuralıydı ve hepsinde aynı dört adım elle tekrarlandı:
 
 ```
 1. Hatalı ekranı oku
@@ -103,16 +175,14 @@ Hataları düzeltirken `herdr agent` komutlarında eksik kalan işleri de fark e
 4. Önceliği, bugün eşleşen kuralın üstüne koy
 ```
 
-`herdr agent suggest-rule` 2–4. adımları otomatik yapar:
+`herdr agent suggest-rule` 2–4. adımları otomatikleştirir:
 
-| Adım | Araç ne yapıyor? |
+| Adım | Ne yapıyor? |
 |---|---|
-| Aday seçimi | Ekranın alttaki 12 dolu satırını alır; çerçeve çizgilerini, süre ve sayaç gibi her karede değişen satırları eler |
-| Puanlama (özellik seçimi) | Soru işareti ve istem kelimeleri (`allow`, `trust`, `press enter`, `esc`…) içeren satırlara daha yüksek puan verir; en ayırt edici 2 satırı seçer |
-| Öncelik | Ekranı bugünkü kurallarla sınıflandırır, eşleşen kuralın önceliğinin 5 fazlasını verir |
+| Aday seçimi | Ekranın alttaki 12 dolu satırını alır; çerçeveleri ve süre/sayaç gibi her karede değişen satırları eler |
+| Puanlama (özellik seçimi) | Soru işareti ve istem kelimeleri (`allow`, `trust`, `press enter`, `esc`…) içeren satırlara yüksek puan verir; en ayırt edici 2 satırı seçer |
+| Öncelik | Ekranı mevcut kurallarla sınıflandırır; eşleşen kuralın önceliğinin 5 fazlasını verir |
 | Doğrulama | Taslağı gerçek algılama motoruyla derler ve aynı ekranda eşleştiğini kontrol eder |
-
-Örnek çıktı (biçim; `detected today` ve `priority` değerleri ekrana göre değişir):
 
 ```
 $ herdr agent suggest-rule --file ekran.txt --agent cursor
@@ -123,19 +193,81 @@ suggested rule (matches this screen):
 [[rules]]
 id = "suggested_blocked"
 state = "blocked"
-priority = <eşleşen kuralın önceliği + 5, hiç eşleşme yoksa 300>
+priority = <eşleşen kuralın önceliği + 5, eşleşme yoksa 300>
 region = "bottom_non_empty_lines(12)"
 visible_blocker = true
 contains = ["connect to the remote sandbox", "press enter to connect, esc to skip"]
 ```
 
-Araç kesin kural değil **taslak** önerir; son kontrol yine insanda kalır.
+Araç kesin kural değil **taslak** önerir; son karar insanda kalır.
 
-Tasarım kararları: sunucu ve API protokolü değişmedi, hepsi istemci tarafında `agent.list` yanıtı ve mevcut manifest doğrulaması üzerine kuruldu. Bu yüzden eski sunucularla da çalışırlar ve geriye uyumludurlar. `check-manifest` yerel dosya okuduğu için `--machine` ile uzak makinede çalıştırılamaz (bu da kodda engellendi).
+### 🏁 Öne çıkan 2: yapay zekâ ajanlarını yarıştıran `agent race`
 
-## 🔗 Commit serisi
+Aynı görevi birden çok ajana (örneğin Claude Code ve Codex) aynı anda verir ve hangisinin daha önce bitirdiğini ölçer.
 
-Aşağıdaki liste CI tarafından `herdr-fixes` dalından otomatik üretilmiştir.
+```
+$ herdr agent race claude-pane codex-pane --prompt "add tests for the parser"
+race: add tests for the parser
+
+1.  claude-pane          claude       done       42.3s  winner
+2.  codex-pane           codex        done       58.1s
+```
+
+*(Süreler örnektir; çıktı biçimi birim testleriyle sabitlenmiştir.)*
+
+| Durum | Nasıl ele alınıyor? |
+|---|---|
+| Yarış öncesi | Her ajan boşta ya da bitmiş olmalı; çalışan/bekleyen ajan varsa yarış başlamaz (adil başlangıç) |
+| Bitiş | Ajan "çalışıyor"dan sonra boşta/bitti durumuna dönünce; çok hızlı bitip "çalışıyor" hiç görünmezse 5 sn sonra |
+| İzin isteyen ajan | Sıralamaya girmez, `blocked · needs you` olarak listelenir |
+| Kapanan ajan / süre aşımı | `gone` / `timeout` olarak, sırasız listelenir |
+| Betik kullanımı | `--json` ile her ajan için `rank`, `outcome`, `seconds` |
+
+### 📊 `agent top` — canlı ajan panosu
+
+```
+herdr agents · 1 blocked · 1 working · 1 idle
+
+STATE     AGENT         NAME                      PANE
+blocked   cursor        migration                 p3
+working   claude        api refactor              p2 *
+idle      codex         docs                      p1
+```
+
+Bekleyen ajanlar her zaman en üstte; `*` odaktaki paneli gösterir. Varsayılan olarak her saniye yenilenir, `--once` tek kare basar.
+
+<a id="bolum-6"></a>
+
+## 6. 🧪 Test ve doğrulama
+
+Her teslim, `apply-fixes` dalındaki bir GitHub Actions iş akışında **temiz bir Ubuntu makinesinde** şu adımlardan geçti; adımlardan biri başarısız olsaydı hiçbir şey yayımlanmazdı:
+
+| Adım | Komut | Ne kontrol ediyor? |
+|---|---|---|
+| Yama bütünlüğü | `sha256sum -c` + `git am` + ağaç karşılaştırması | Yayımlanan kod, test edilen kodla birebir aynı |
+| Biçim ve lint | `just lint` (`cargo fmt --check`, `cargo clippy -D warnings`) | Stil ve uyarısız derleme |
+| Tüm testler | `cargo nextest run` | Projenin tüm Rust test takımı + eklenen 63 test |
+| Bakım testleri | `just maintenance-test`, `just ui-hot-path-architecture-test` | Mimari kurallar |
+| Entegrasyon | `just integration-assets-test` (Bun) | Ajan eklentileri; eklenen 4 TypeScript testi |
+| Doküman | `just docs-contract-test` + çeviri eşliği | Doküman sözleşmesi, 3 dilde başlık uyumu |
+
+**Test ilkesi:** Mümkün olan düzeltmelerde testin önce eski kodda başarısız olduğu görüldü (tablodaki "eski kodda başarısız, yenisinde geçti" notları), sonra düzeltme yapıldı. Bu, testin gerçekten hatayı yakaladığını kanıtlar.
+
+<a id="bolum-7"></a>
+
+## 7. 🔗 Commit serisi
+
+**Katkılar ile commit'lerin eşleşmesi (toplam 42):**
+
+| Katkı | Commit | Not |
+|---|---|---|
+| 38 hata düzeltmesi | 37 `fix:` | #5970 iki commit'e bölündü (önce Claude hook'u, sonra tüm hook'lar); #6146/#6145 ve #6269/#6270 aynı kodu değiştirdiği için birer commit'te birleştirildi |
+| 2 regresyon testi (#6344, #6255) | 1 `test:` | İki issue aynı komut satırı ayrıştırıcısını sınıyor |
+| 1 doküman düzeltmesi (#5968) | 1 `docs:` | |
+| 7 yeni komut/seçenek | 3 `feat:` | list --status/summary/wait-all/check-manifest · suggest-rule · top/race |
+| **Toplam** | **42** | 37 + 1 + 1 + 3 |
+
+Aşağıdaki liste CI tarafından `herdr-fixes` dalından otomatik üretilmiştir; her satır GitHub'daki commit'e bağlantıdır.
 
 | # | Commit | Açıklama |
 |---|---|---|
@@ -180,14 +312,17 @@ Aşağıdaki liste CI tarafından `herdr-fixes` dalından otomatik üretilmişti
 | 39 | [`f2e371e`](https://github.com/umutbudun94/herdr/commit/f2e371e1f68609f7ea4ebecebf0c1c896ac733a2) | fix: block cursor's workspace trust modal |
 | 40 | [`9dbca33`](https://github.com/umutbudun94/herdr/commit/9dbca338dff4e5c8a39f621ebb03ebfca6912cf4) | feat: add agent status filter, summary, wait-all and manifest check |
 | 41 | [`9f4c085`](https://github.com/umutbudun94/herdr/commit/9f4c085fb2234925ad755885714878f4c49e3d4b) | feat: draft detection rules from a saved screen with agent suggest-rule |
+| 42 | [`d5cb44f`](https://github.com/umutbudun94/herdr/commit/d5cb44f4b929933cae1cab0ba92915387c4a3ad1) | feat: add agent top dashboard and agent race |
 
-## 🔍 İncelenip kapsam dışı bırakılanlar
+<a id="bolum-8"></a>
 
-Bu issue'lar kod düzeyinde incelendi (ilgili dosyalar gerekçede belirtilmiştir); güvenli ve testle kanıtlanabilir bir düzeltme bu ortamda mümkün olmadığı için gerekçesiyle bırakıldı.
+## 8. 🔍 İncelenip kapsam dışı bırakılanlar
+
+Tekil issue'lar kod düzeyinde incelendi (ilgili dosyalar gerekçede belirtilmiştir); güvenli ve testle kanıtlanabilir bir düzeltme bu ortamda mümkün olmadığı için gerekçesiyle bırakıldı. Son üç satır, aynı nedenle grup halinde elenen issue'ları özetler.
 
 | Issue | Konu | Gerekçe |
 |---|---|---|
-| #6069 | New Worktree seçili dalı kullanmıyor | Kod bilerek yeni worktree'yi deponun ana dalından başlatıyor (linked_worktree_source hatası). Davranışı değiştirmek proje ekibinin tasarım kararı. |
+| #6069 | New Worktree seçili dalı kullanmıyor | Kod bilerek yeni worktree'yi deponun ana dalından başlatıyor (linked_worktree_source fonksiyonu). Davranışı değiştirmek proje ekibinin tasarım kararı. |
 | #6271 | IBus ile Çince yazınca 'big5-0' çıkıyor | Gerçek X11 masaüstü ve IBus giriş yöntemi gerekiyor; burada yeniden üretilemiyor ve testle kanıtlanamıyor. |
 | #5933 | Eklenti komutları göreli betik yolunu bulamıyor | Kod komutları zaten eklenti klasöründe (current_dir) çalıştırıyor. 'os error 2' bir başlatma hatası (program veya klasör yok); raporlayanın ortamına bağlı. |
 | #5676 | Yapılandırma yeniden yüklenince ses kesiliyor | Kod analizi: istemci yeniden yüklemesi (client/config_reload.rs) sound_config'i tümüyle değiştiriyor; kabuk tarafı sound_enabled'ı yeniliyor (shell/config.rs); sunucu yalnızca 'enabled' ve ajan ayarına bakıyor (config/sound.rs: allows); oynatıcı geçersiz yolda gömülü sese düşüyor (sound.rs: play). Sesi kalıcı kapatan bir durum yok; hata yeniden üretilmeden kök neden kanıtlanamıyor. |
@@ -205,24 +340,55 @@ Bu issue'lar kod düzeyinde incelendi (ilgili dosyalar gerekçede belirtilmişti
 | #5877 | ssh FIDO2 istemlerinde çıktı üst üste biniyor | FIDO2 güvenlik anahtarı ve iki ssh sunucusu gerekiyor; PTY tek akış olduğu için sıralama hatası ancak gerçek oturumla yeniden üretilip incelenebilir. |
 | #6283 | Kök /llms.txt yanlış dokümana yönlendiriyor | Dosya herdr.dev web sitesinde; bu depoda llms.txt yok, buradan düzeltilemez. |
 | #6096 | Sarılmış URL'nin ilk satırı kesik açılıyor | Mevcut testler (ilk satırdan tıklama dahil) geçiyor; hata gerçek terminal + tıklama ile yeniden üretilmeli, burada GUI yok. |
-| #5900, #6319 | Kurulum PATH uyarısı, AltGr önek tuşu | Senin 'odev-gece-dogrulama' dalındaki başka bir oturum bunlar üzerinde çalışıyor; çakışmamak için dokunulmadı. |
+| #5900, #6319 | Kurulum PATH uyarısı, AltGr önek tuşu | Bu issue'lar bu çalışmanın dışında ayrıca ele alındığı için çakışmamak adına dokunulmadı. |
 | macOS / Windows | Bu platformlara özel issue'lar (ör. #5599, #6087, #6046) | Linux test ortamında yeniden üretilemiyor ve testle kanıtlanamıyor. |
 | Diğer ajan algılama | Yukarıda düzeltilenler dışındaki Claude, Codex, Pi, Cursor vb. ekran algılama sorunları | Ekran örneği issue'da verilmeyenler, ilgili ajan programı kurulu olmadan doğrulanamıyor. |
 | maintainer-needed | Bakımcı kararı bekleyen issue'lar | Ürün yönü ve tasarım kararı gerektiriyor. |
 
-## ▶️ Yamayı uygulamak
+<a id="bolum-9"></a>
+
+## 9. ⚠️ Sınırlar ve şeffaflık
+
+- **Upstream'e birleştirme:** Değişiklikler fork'ta ve yama dosyası olarak yayımlandı; upstream bakımcılarının kabulü bu çalışmanın kapsamı dışındadır.
+- **Platform:** Tüm testler Linux'ta yapıldı; macOS/Windows'a özel davranışlar doğrulanmadı.
+- **Ekran örnekleri:** Algılama düzeltmeleri issue'lardaki gerçek ekran metinleriyle test edildi; ilgili ajan programları kurulu değildi.
+- **Yeni özellikler:** `agent race` ve `agent top` çalışan bir herdr sunucusu ister; canlı ajanlarla değil, saf fonksiyonlar üzerinden birim testleriyle doğrulandı; `suggest-rule` kesin kural değil taslak üretir.
+- **Yapay zekâ desteği:** Analiz ve kod yazımında yapay zekâ asistanı (Claude) kullanıldı; bu her commit'te `Co-Authored-By` satırıyla açıkça belirtildi. Issue seçimi, kapsam dışı kararları ve her değişikliğin incelenip kabulü tarafımdan yapıldı; doğruluk projenin kendi CI'ı ile kontrol edildi.
+
+<a id="bolum-10"></a>
+
+## 10. 📚 Öğrenilenler
+
+- **Önce test, sonra düzeltme:** Hatayı yakalayan testi önce yazmak, düzeltmenin gerçekten işe yaradığını kanıtlamanın en güvenilir yolu.
+- **Kök neden ≠ belirti:** Örneğin #6259'da sorun "kesik okuma" görünüyordu; kök neden sessizliğin yanlışlıkla "ekranın en üstü" sayılmasıydı.
+- **Kural tabanlı algılamanın sınırı:** 11 ekran algılama hatası aynı kalıbı tekrarladı; bu gözlem `suggest-rule` aracına dönüştü. Elle tekrarlanan işi otomatikleştirmek en değerli katkılardan biri oldu.
+- **Geriye uyumluluk:** Yeni özellikleri istemci tarafında tutmak, sunucu protokolünü değiştirmeden değer katmayı sağladı.
+- **Açık kaynak disiplini:** Tek konulu commit'ler, issue bağlantıları, üç dilde doküman ve projenin kendi CI'ı; katkının kabul edilebilir olması için kod kadar önemli.
+
+<a id="bolum-11"></a>
+
+## 11. ▶️ Yeniden üretme
+
+```bash
+git clone https://github.com/umutbudun94/herdr && cd herdr                                        # fork'u indir
+git checkout herdr-fixes                                         # 42 commit'lik seriyi içeren dal
+cargo nextest run                                                # tüm testleri çalıştır (eklenen 67 test dahil)
+cargo run -- agent check-manifest src/detect/manifests/claude.toml   # sunucu gerektirmeyen yeni özelliği dene
+```
+
+Yamayı temiz bir upstream kopyasına uygulamak için (yama, `herdr-fixes` dalının tabanı olan upstream commit'ine göre üretilmiştir):
 
 ```bash
 git clone https://github.com/herdrdev/herdr && cd herdr
+git checkout fc0f99a5c54e                                       # serinin tabanı olan upstream commit'i
 curl -LO https://github.com/umutbudun94/herdr/releases/download/herdr-fixes-final/herdr-fixes.patch
-git am herdr-fixes.patch
-cargo nextest run
+git -c user.name="Ad" -c user.email="e@posta" am herdr-fixes.patch
 ```
 
-## 🌿 Dal yapısı
+### 🌿 Dal yapısı
 
 | Dal | Amaç |
 |---|---|
 | `master` | Upstream `master` + bu rapor ve Excel (`odev/`) |
-| `herdr-fixes` | Tüm düzeltmeler, upstream `master` üzerine temiz commit serisi |
-| `apply-fixes` | Teslim/CI dalı: yamaların CI'da uygulanıp test edildiği iş akışları |
+| `herdr-fixes` | Tüm değişiklikler: upstream `master` üzerine temiz, 42 commit'lik seri |
+| `apply-fixes` | Teslim/CI dalı: yamaların uygulanıp test edildiği iş akışları |
