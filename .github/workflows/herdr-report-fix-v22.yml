@@ -1,0 +1,43 @@
+name: herdr-report-fix-v22
+
+# Fixes the method flowchart and three wording issues in odev/README.md on master.
+on:
+  push:
+    branches: [apply-fixes]
+    paths: [".github/workflows/herdr-report-fix-v22.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          ref: master
+      - name: Fix the report
+        run: |
+          cat > "$RUNNER_TEMP/fix.py" <<'PY'
+          import sys
+          p = "odev/README.md"
+          r = open(p, encoding="utf-8").read()
+          FIXES = [
+              ("A[\"Açık issue\"] --> BLinux'ta üretilebilir<br/>ve test edilebilir mi?",
+               "A[\"Açık issue\"] --> B{\"Linux'ta üretilebilir<br/>ve test edilebilir mi?\"}"),
+              ("# tüm testleri çalıştır (eklenen 67 test dahil)",
+               "# Rust testleri (eklenen 63 test dahil); 4 Bun testi için: just integration-assets-test"),
+              ("Her commit tek bir konuyu kapsar,", "Her düzeltme commit'i tek bir konuyu kapsar,"),
+              ("Bu issue'lar bu çalışmanın dışında ayrıca ele alındığı için çakışmamak adına dokunulmadı.",
+               "Bu issue'lar için ayrı bir çalışma yürütüldüğünden, çakışmamak adına bu seriye dahil edilmedi."),
+          ]
+          for old, new in FIXES:
+              assert r.count(old) == 1, old
+              r = r.replace(old, new)
+          open(p, "w", encoding="utf-8").write(r)
+          PY
+          python3 -I "$RUNNER_TEMP/fix.py"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "docs: fix the report flowchart and wording"
+          git push origin master
