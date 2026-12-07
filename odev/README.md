@@ -19,7 +19,7 @@ Bu klasör, herdr projesinin açık issue'ları üzerinde yapılan hata düzeltm
 
 | Sonuç | Sayı |
 |---|---|
-| ✅ Düzeltilen hata | **31** |
+| ✅ Düzeltilen hata | **32** |
 | 🧪 Regresyon testi eklenen (master'da zaten çözülmüş) | 2 |
 | 📝 Dokümantasyon | 1 |
 | 🔍 İncelenip gerekçesiyle kapsam dışı bırakılan | 22 başlık |
@@ -68,9 +68,10 @@ Bu klasör, herdr projesinin açık issue'ları üzerinde yapılan hata düzeltm
 | 29 | [#6208](https://github.com/herdrdev/herdr/issues/6208) | Devin'de değişen oturum kaydedilmiyor | Devin'in son oturum raporu eskisinin yerine geçiyor (antigravity ile aynı kural). | Birim testi: session-a'dan sonra gelen session-b kaydediliyor. |
 | 30 | [#5659](https://github.com/herdrdev/herdr/issues/5659) | Çalışma alanı değişince ajan listesi kaydırılmıyor | Çalışma alanı değişince liste, o alanın (önce aktif sekmesindeki) ajanını gösterecek kadar kaydırılıyor. | Birim testi: aktif sekmedeki ajan tercih ediliyor, yoksa ilk ajan, alan yoksa hiçbiri. |
 | 31 | [#5786](https://github.com/herdrdev/herdr/issues/5786) | Önek tuşuna basınca ekranda kaçış dizisi görünüyor | Diziler yalnızca kurulumda kitty protokolünü doğrulayan terminallere gönderiliyor. | Mevcut klavye protokolü testleri CI'da geçiyor (fonksiyon doğrudan stdout'a yazdığı için ayrı birim testi yok). |
-| 32 | [#5968](https://github.com/herdrdev/herdr/issues/5968) | Terminal zili (bell) davranışı dokümante değil | Koddan doğrulanan davranış İngilizce, Japonca ve Çince dokümana eklendi. | Doküman testleri ve çeviri başlık eşleşmesi kontrolü geçti. |
-| 33 | [#6344](https://github.com/herdrdev/herdr/issues/6344) | agent prompt -- işaretini hedef sanıyor | Beklenen davranışı sabitleyen regresyon testleri eklendi. | Testler güncel kodda geçti: hata master'da zaten çözülmüş. |
-| 34 | [#6255](https://github.com/herdrdev/herdr/issues/6255) | Seçenek argümandan önce yazılınca hata | Beklenen davranışı sabitleyen regresyon testleri eklendi (pane ve plugin komutları). | Testler güncel kodda geçti: hata master'da zaten çözülmüş. |
+| 32 | [#6141](https://github.com/herdrdev/herdr/issues/6141) | agy dosya izin diyalogları 'boşta' görünüyor | Yeni file_permission_prompt kuralı 'Navigate · f full diff' ipucu satırını 'esc to cancel' ile birlikte görünce paneli bloke sayıyor. | Birim testi: issue'daki üç diyalog da 'Blocked' algılanıyor. |
+| 33 | [#5968](https://github.com/herdrdev/herdr/issues/5968) | Terminal zili (bell) davranışı dokümante değil | Koddan doğrulanan davranış İngilizce, Japonca ve Çince dokümana eklendi. | Doküman testleri ve çeviri başlık eşleşmesi kontrolü geçti. |
+| 34 | [#6344](https://github.com/herdrdev/herdr/issues/6344) | agent prompt -- işaretini hedef sanıyor | Beklenen davranışı sabitleyen regresyon testleri eklendi. | Testler güncel kodda geçti: hata master'da zaten çözülmüş. |
+| 35 | [#6255](https://github.com/herdrdev/herdr/issues/6255) | Seçenek argümandan önce yazılınca hata | Beklenen davranışı sabitleyen regresyon testleri eklendi (pane ve plugin komutları). | Testler güncel kodda geçti: hata master'da zaten çözülmüş. |
 
 ## 🔗 Commit serisi
 
@@ -110,6 +111,7 @@ Aşağıdaki liste CI tarafından `herdr-fixes` dalından otomatik üretilmişti
 | 30 | [`e31a0eb`](https://github.com/umutbudun94/herdr/commit/e31a0eb94d26aa8c74c6909fbbd27c6217d0d60f) | fix: let a devin session switched in-process replace the stored one |
 | 31 | [`d047305`](https://github.com/umutbudun94/herdr/commit/d047305426a9bb61a3a98c9c0e9cb5d2503fabf0) | fix: reveal the focused workspace's agents after a workspace switch |
 | 32 | [`b3b53c5`](https://github.com/umutbudun94/herdr/commit/b3b53c513e9396a8d185e8f68b6641a8010d5fe0) | fix: send kitty keyboard stack changes only to hosts that support them |
+| 33 | [`1c63ee0`](https://github.com/umutbudun94/herdr/commit/1c63ee0bede7acdac89606af7823e020e673012a) | fix: block agy file create and edit permission dialogs |
 
 ## 🔍 İncelenip kapsam dışı bırakılanlar
 
