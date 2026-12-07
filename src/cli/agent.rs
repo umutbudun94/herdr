@@ -54,6 +54,7 @@ pub(super) fn run_agent_command(args: &[String]) -> std::io::Result<i32> {
         Operation::Summary(params) => agent_summary(params),
         Operation::WaitAll(params) => agent_wait_all(params),
         Operation::CheckManifest(params) => agent_check_manifest(params),
+        Operation::SuggestRule(params) => agent_suggest_rule(params),
         Operation::Get(params) => agent_get(params),
         Operation::Focus(params) => agent_focus(params),
         Operation::Read(params) => agent_read(params),
@@ -483,6 +484,67 @@ fn agent_wait_all(params: bindings::WaitAll) -> std::io::Result<i32> {
         }
         std::thread::sleep(WAIT_ALL_POLL_INTERVAL);
     }
+}
+
+fn rule_suggestion_json(suggestion: &crate::detect::manifest::RuleSuggestion) -> serde_json::Value {
+    serde_json::json!({
+        "agent": suggestion.agent,
+        "current_state": crate::detect::manifest::agent_state_label(suggestion.current_state),
+        "current_rule": suggestion.current_rule.as_ref().map(|rule| &rule.id),
+        "phrases": suggestion.phrases,
+        "priority": suggestion.priority,
+        "verified": suggestion.verified,
+        "rule": suggestion.toml,
+    })
+}
+
+fn rule_suggestion_text(suggestion: &crate::detect::manifest::RuleSuggestion) -> String {
+    let current = match &suggestion.current_rule {
+        Some(rule) => format!(
+            "{} (rule {}, priority {})",
+            crate::detect::manifest::agent_state_label(suggestion.current_state),
+            rule.id,
+            rule.priority
+        ),
+        None => format!(
+            "{} (no rule matched)",
+            crate::detect::manifest::agent_state_label(suggestion.current_state)
+        ),
+    };
+    let check = if suggestion.verified {
+        "matches this screen"
+    } else {
+        "does NOT match this screen; edit it before use"
+    };
+    format!(
+        "agent: {}\ndetected today: {current}\nsuggested rule ({check}):\n\n{}\nnext: add it to a copy of the {} manifest, run herdr agent check-manifest, then herdr server reload-agent-manifests",
+        suggestion.agent, suggestion.toml, suggestion.agent
+    )
+}
+
+fn agent_suggest_rule(params: bindings::SuggestRule) -> std::io::Result<i32> {
+    let id = params
+        .id
+        .clone()
+        .unwrap_or_else(|| format!("suggested_{}", params.state));
+    let result = std::fs::read_to_string(&params.file)
+        .map_err(|err| format!("cannot read {}: {err}", params.file))
+        .and_then(|screen| {
+            crate::detect::manifest::suggest_rule(&params.agent, &screen, params.state, &id)
+        });
+    match (result, params.json) {
+        (Ok(suggestion), true) => println!("{}", rule_suggestion_json(&suggestion)),
+        (Ok(suggestion), false) => println!("{}", rule_suggestion_text(&suggestion)),
+        (Err(error), true) => {
+            eprintln!("{}", serde_json::json!({"ok": false, "error": error}));
+            return Ok(1);
+        }
+        (Err(error), false) => {
+            eprintln!("error: {error}");
+            return Ok(1);
+        }
+    }
+    Ok(0)
 }
 
 fn manifest_check_json(check: &crate::detect::manifest::ManifestCheck) -> serde_json::Value {

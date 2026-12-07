@@ -20,6 +20,11 @@ const STATUSES: &[Choice<AgentStatus>] = &[
     Choice::new("done", AgentStatus::Done),
     Choice::new("unknown", AgentStatus::Unknown),
 ];
+const SUGGEST_STATES: &[Choice<&'static str>] = &[
+    Choice::new("blocked", "blocked"),
+    Choice::new("idle", "idle"),
+    Choice::new("working", "working"),
+];
 const EXPLAIN_FORMATS: &[Choice<bool>] = &[Choice::new("text", false), Choice::new("json", true)];
 
 pub(crate) fn target() -> Input<String> {
@@ -282,7 +287,31 @@ cli_projection! {
     }
 }
 
+/// `agent suggest-rule` input screen, agent, wanted state and rule id.
+pub(crate) struct SuggestRule {
+    pub(crate) file: String,
+    pub(crate) agent: String,
+    pub(crate) state: &'static str,
+    pub(crate) id: Option<String>,
+    pub(crate) json: bool,
+}
+
+cli_projection! {
+    SuggestRuleProjection for SuggestRule {
+        file => Field::new(String::new()).input(Input::value("file", "PATH", |slot, value| { *slot = value.to_owned(); Ok(()) }).required().path()
+            .help("Saved screen, for example from herdr agent read <TARGET> --source detection")),
+        agent => Field::new(String::new()).input(Input::value("agent", "LABEL", |slot, value| { *slot = value.to_owned(); Ok(()) }).required()
+            .help("Agent the screen belongs to, such as claude or cursor")),
+        state => Field::new("blocked").input(Input::value("state", "STATE", |slot, value| { *slot = parse_choice(SUGGEST_STATES, "rule state", value)?; Ok(()) })
+            .configure(|arg| choices(arg, SUGGEST_STATES))
+            .help("State the screen should be detected as (default blocked)")),
+        id => Field::new(None).input(optional_text("id", "RULE_ID")),
+        json => Field::new(false).input(Input::flag("json", |slot, _| { *slot = true; Ok(()) })),
+    }
+}
+
 pub(crate) enum Operation {
+    SuggestRule(SuggestRule),
     List(List),
     Summary(Summary),
     WaitAll(WaitAll),
@@ -311,6 +340,9 @@ pub(crate) fn command() -> Command {
         .subcommand(leaf("summary", SummaryProjection::arguments(), "Count agents by state on one line"))
         .subcommand(leaf("wait-all", WaitAllProjection::arguments(), "Wait until every agent reaches one of the requested states")
             .after_help("Without --until, matches idle, done, or blocked. Polls agent list until every agent matches. Without --timeout, waits indefinitely."))
+        .subcommand(leaf("suggest-rule", SuggestRuleProjection::arguments(), "Draft a detection rule from a saved screen")
+            .override_usage("herdr agent suggest-rule --file PATH --agent LABEL [--state STATE] [--id RULE_ID] [--json]")
+            .after_help("Picks the most distinctive lines at the bottom of the screen, sets a priority above the rule that matches the screen today, and checks the draft against the screen. Review the draft, add it to a local override, then run herdr agent check-manifest."))
         .subcommand(leaf("check-manifest", CheckManifestProjection::arguments(), "Validate a custom agent detection manifest without installing it")
             .after_help("Runs the same checks Herdr applies to local overrides and prints where the file would be installed. Exits 1 when the manifest is invalid."))
         .subcommand(leaf("get", TargetProjection::arguments(), "Show an agent"))
@@ -346,6 +378,7 @@ pub(crate) fn from_matches(matches: &ArgMatches) -> Result<Operation, ParseError
         "list" => Operation::List(ListProjection::from_matches(matches)?),
         "summary" => Operation::Summary(SummaryProjection::from_matches(matches)?),
         "wait-all" => Operation::WaitAll(WaitAllProjection::from_matches(matches)?),
+        "suggest-rule" => Operation::SuggestRule(SuggestRuleProjection::from_matches(matches)?),
         "check-manifest" => {
             Operation::CheckManifest(CheckManifestProjection::from_matches(matches)?)
         }

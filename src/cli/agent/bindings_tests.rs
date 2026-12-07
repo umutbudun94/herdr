@@ -357,3 +357,105 @@ fn agent_check_manifest_reports_valid_and_rejects_broken_manifests() {
     assert!(crate::detect::manifest::check_manifest("id = \"claude\"\nbogus = 1\n").is_err());
     assert!(crate::detect::manifest::check_manifest("id = ").is_err());
 }
+
+#[test]
+fn agent_suggest_rule_parses_with_blocked_default() {
+    let Operation::SuggestRule(params) =
+        parse(&["suggest-rule", "--file", "screen.txt", "--agent", "cursor"]).unwrap()
+    else {
+        panic!("expected suggest-rule");
+    };
+    assert_eq!(params.file, "screen.txt");
+    assert_eq!(params.agent, "cursor");
+    assert_eq!(params.state, "blocked");
+    assert_eq!(params.id, None);
+    let Operation::SuggestRule(params) = parse(&[
+        "suggest-rule",
+        "--file",
+        "s.txt",
+        "--agent",
+        "claude",
+        "--state",
+        "idle",
+        "--id",
+        "x",
+        "--json",
+    ])
+    .unwrap() else {
+        panic!("expected suggest-rule");
+    };
+    assert_eq!(
+        (params.state, params.id.as_deref(), params.json),
+        ("idle", Some("x"), true)
+    );
+    assert!(parse(&[
+        "suggest-rule",
+        "--file",
+        "s.txt",
+        "--agent",
+        "claude",
+        "--state",
+        "done"
+    ])
+    .is_err());
+    assert!(parse(&["suggest-rule", "--agent", "claude"]).is_err());
+}
+
+#[test]
+fn agent_suggest_rule_drafts_a_rule_that_matches_the_screen() {
+    let screen = "Build finished in 12s\n\
+                  ╭──────────────────────────────────────╮\n\
+                  │ Connect to the remote sandbox?       │\n\
+                  │ Press Enter to connect, Esc to skip  │\n\
+                  ╰──────────────────────────────────────╯\n\
+                  esc to interrupt · 14s · 2.1k tokens\n";
+    let suggestion =
+        crate::detect::manifest::suggest_rule("cursor", screen, "blocked", "remote_sandbox_prompt")
+            .unwrap();
+    assert_eq!(suggestion.agent, "cursor");
+    assert_eq!(
+        suggestion.phrases,
+        [
+            "connect to the remote sandbox",
+            "press enter to connect, esc to skip"
+        ]
+    );
+    assert!(suggestion.verified, "{}", suggestion.toml);
+    assert!(
+        suggestion.toml.contains("state = \"blocked\""),
+        "{}",
+        suggestion.toml
+    );
+    assert!(
+        suggestion.toml.contains("visible_blocker = true"),
+        "{}",
+        suggestion.toml
+    );
+    if let Some(rule) = &suggestion.current_rule {
+        assert!(suggestion.priority >= rule.priority, "{}", suggestion.toml);
+    }
+
+    // The draft is a complete, valid rule: appended to the bundled manifest it detects the screen.
+    let bundled = include_str!("../../detect/manifests/cursor.toml");
+    let combined = format!("{bundled}\n{}", suggestion.toml);
+    assert!(crate::detect::manifest::check_manifest(&combined).is_ok());
+
+    let text = super::rule_suggestion_text(&suggestion);
+    assert!(text.contains("matches this screen"), "{text}");
+    let json = super::rule_suggestion_json(&suggestion);
+    assert_eq!(json["verified"], true);
+    assert_eq!(json["rule"], suggestion.toml);
+}
+
+#[test]
+fn agent_suggest_rule_rejects_screens_without_distinctive_text() {
+    let noise = "────────────\n12:34:56\n> \n";
+    assert!(crate::detect::manifest::suggest_rule("cursor", noise, "blocked", "r").is_err());
+    assert!(crate::detect::manifest::suggest_rule(
+        "not-an-agent",
+        "Allow this action?",
+        "blocked",
+        "r"
+    )
+    .is_err());
+}
