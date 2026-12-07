@@ -184,7 +184,8 @@ impl App {
         let Some(runtime) = self.lookup_runtime_sender(resolved.ws_idx, resolved.pane_id) else {
             return Err(agent_not_found(id, &params.target));
         };
-        if !super::super::agents::runtime_hosts_agent(runtime, expected_agent) {
+        let hook_reported = terminal.hook_reported_known_agent();
+        if !super::super::agents::runtime_hosts_agent(runtime, expected_agent, hook_reported) {
             return Err(encode_error(
                 id,
                 "agent_not_ready",
@@ -397,18 +398,17 @@ impl App {
         else {
             return agent_not_found(id, &params.target);
         };
-        let Some(expected_agent) = self
-            .state
-            .terminals
-            .get(terminal_id)
-            .and_then(|terminal| terminal.effective_known_agent())
-        else {
+        let Some(terminal) = self.state.terminals.get(terminal_id) else {
             return agent_not_ready(id, &params.target);
         };
+        let Some(expected_agent) = terminal.effective_known_agent() else {
+            return agent_not_ready(id, &params.target);
+        };
+        let hook_reported = terminal.hook_reported_known_agent();
         let Some(runtime) = self.lookup_runtime_sender(resolved.ws_idx, resolved.pane_id) else {
             return agent_not_found(id, &params.target);
         };
-        if !super::super::agents::runtime_hosts_agent(runtime, expected_agent) {
+        if !super::super::agents::runtime_hosts_agent(runtime, expected_agent, hook_reported) {
             return agent_not_ready(id, &params.target);
         }
         let encoded = match super::super::api_helpers::encode_api_keys(runtime, &params.keys) {

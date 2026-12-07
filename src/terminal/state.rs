@@ -2225,6 +2225,13 @@ impl TerminalState {
             })
     }
 
+    /// The known agent the pane's hook last reported, if a hook report is live.
+    pub fn hook_reported_known_agent(&self) -> Option<Agent> {
+        self.hook_authority
+            .as_ref()
+            .and_then(|authority| crate::detect::parse_agent_label(&authority.agent_label))
+    }
+
     pub fn effective_known_agent(&self) -> Option<Agent> {
         self.effective_agent_label()
             .and_then(crate::detect::parse_agent_label)

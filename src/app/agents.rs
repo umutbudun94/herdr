@@ -428,26 +428,111 @@ fn available_shell_name(runtime: &crate::terminal::TerminalRuntime) -> Option<St
     crate::platform::available_pane_shell(runtime.child_pid()?)
 }
 
+/// `hook_reported` is the agent the pane's hook last reported, if any. It lets
+/// an agent installed under a name herdr does not recognise (a renamed or
+/// wrapped binary) still count as hosted, as long as some job other than the
+/// pane's own shell holds the foreground (#5834).
 pub(super) fn runtime_hosts_agent(
     runtime: &crate::terminal::TerminalRuntime,
     expected: crate::detect::Agent,
+    hook_reported: Option<crate::detect::Agent>,
 ) -> bool {
     #[cfg(test)]
     if runtime.child_pid().is_none() {
         return true;
     }
-    live_runtime_agent(runtime) == Some(expected)
-}
-
-fn live_runtime_agent(runtime: &crate::terminal::TerminalRuntime) -> Option<crate::detect::Agent> {
-    let job = crate::detect::foreground_job(runtime.child_pid()?)?;
-    crate::detect::identify_agent_in_job(&job)
+    let Some(shell_pid) = runtime.child_pid() else {
+        return false;
+    };
+    let Some(job) = crate::detect::foreground_job(shell_pid) else {
+        return false;
+    };
+    let live = crate::detect::identify_agent_in_job(&job)
         .map(|(agent, _)| agent)
         .or_else(|| {
             job.processes
                 .iter()
                 .find_map(|process| crate::platform::process_agent_hint(process.pid))
-        })
+        });
+    job_hosts_agent(
+        live,
+        job.process_group_id,
+        shell_pid,
+        expected,
+        hook_reported,
+    )
+}
+
+fn job_hosts_agent(
+    live: Option<crate::detect::Agent>,
+    foreground_group: u32,
+    shell_pid: u32,
+    expected: crate::detect::Agent,
+    hook_reported: Option<crate::detect::Agent>,
+) -> bool {
+    match live {
+        Some(agent) => agent == expected,
+        None => hook_reported == Some(expected) && foreground_group != shell_pid,
+    }
+}
+
+#[cfg(test)]
+mod job_hosts_agent_tests {
+    use super::job_hosts_agent;
+    use crate::detect::Agent;
+
+    #[test]
+    fn a_renamed_agent_the_hook_reported_counts_as_hosted() {
+        // An unrecognised binary in its own foreground job, reported by the hook.
+        assert!(job_hosts_agent(
+            None,
+            200,
+            100,
+            Agent::Muse,
+            Some(Agent::Muse)
+        ));
+    }
+
+    #[test]
+    fn the_shell_back_in_the_foreground_does_not_count_as_the_agent() {
+        assert!(!job_hosts_agent(
+            None,
+            100,
+            100,
+            Agent::Muse,
+            Some(Agent::Muse)
+        ));
+    }
+
+    #[test]
+    fn an_unrecognised_job_without_a_matching_report_is_not_the_agent() {
+        assert!(!job_hosts_agent(None, 200, 100, Agent::Muse, None));
+        assert!(!job_hosts_agent(
+            None,
+            200,
+            100,
+            Agent::Muse,
+            Some(Agent::Claude)
+        ));
+    }
+
+    #[test]
+    fn a_recognised_agent_must_still_be_the_expected_one() {
+        assert!(job_hosts_agent(
+            Some(Agent::Muse),
+            200,
+            100,
+            Agent::Muse,
+            None
+        ));
+        assert!(!job_hosts_agent(
+            Some(Agent::Codex),
+            200,
+            100,
+            Agent::Muse,
+            Some(Agent::Muse)
+        ));
+    }
 }
 
 pub(super) enum AgentStartError {
