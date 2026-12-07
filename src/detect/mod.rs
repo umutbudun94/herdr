@@ -2263,6 +2263,16 @@ Do you want to allow Claude to fetch this content?\n \u{276f} 1. Yes\n   \
     }
 
     #[test]
+    fn cursor_workspace_trust_modal_is_blocked() {
+        // refs #5890: Enter on this modal swallowed the first prompt.
+        let screen = "Cursor Agent\n\n Do you trust the contents of this directory?\n\n \u{25b6} [a] Trust this workspace\n   [q] Quit\n";
+        assert_eq!(
+            detect_state(Some(Agent::Cursor), screen),
+            AgentState::Blocked
+        );
+    }
+
+    #[test]
     fn no_agent_returns_unknown() {
         assert_eq!(detect_state(None, "anything"), AgentState::Unknown);
     }
