@@ -926,6 +926,169 @@ pub(crate) fn check_manifest(content: &str) -> Result<ManifestCheck, String> {
     })
 }
 
+/// Region a suggested rule watches: the dialog text sits at the bottom of the screen.
+const SUGGEST_RULE_REGION: &str = "bottom_non_empty_lines(12)";
+/// How many distinctive lines a suggested rule requires together.
+const SUGGEST_RULE_PHRASES: usize = 2;
+/// Words that usually mark a prompt, dialog, or status line rather than agent output.
+const SUGGEST_RULE_KEYWORDS: &[&str] = &[
+    "allow",
+    "approve",
+    "trust",
+    "continue",
+    "proceed",
+    "permission",
+    "confirm",
+    "yes",
+    "no",
+    "deny",
+    "reject",
+    "press enter",
+    "esc",
+    "cancel",
+    "sign in",
+    "log in",
+    "login",
+    "waiting",
+    "working",
+    "thinking",
+    "interrupt",
+    "select",
+    "choose",
+];
+
+/// A detection rule drafted from one screen by `herdr agent suggest-rule`.
+pub(crate) struct RuleSuggestion {
+    pub(crate) agent: &'static str,
+    pub(crate) phrases: Vec<String>,
+    pub(crate) priority: i32,
+    pub(crate) toml: String,
+    pub(crate) current_state: AgentState,
+    pub(crate) current_rule: Option<MatchedRule>,
+    pub(crate) verified: bool,
+}
+
+/// Lowercased line without box-drawing borders, prompt markers, or edge punctuation.
+fn suggestion_phrase(line: &str) -> Option<String> {
+    let words: Vec<&str> = line
+        .trim_matches(|c: char| !c.is_alphanumeric())
+        .split_whitespace()
+        .collect();
+    let phrase = words.join(" ").to_lowercase();
+    let letters = phrase.chars().filter(|c| c.is_alphabetic()).count();
+    // Timers and counters ("12s", "1.2k tokens") change every frame, so they never match twice.
+    let digits = phrase.chars().filter(char::is_ascii_digit).count();
+    let length = phrase.chars().count();
+    (words.len() >= 2 && letters >= 4 && digits < 2 && (6..=80).contains(&length)).then_some(phrase)
+}
+
+fn suggestion_score(line: &str, phrase: &str) -> usize {
+    // Pad with spaces so keywords only match whole words ("no" must not match "now").
+    let words: Vec<&str> = phrase
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect();
+    let padded = format!(" {} ", words.join(" "));
+    let keywords = SUGGEST_RULE_KEYWORDS
+        .iter()
+        .filter(|keyword| padded.contains(&format!(" {keyword} ")))
+        .count();
+    let question = usize::from(line.contains('?'));
+    keywords * 3 + question * 3 + words.len().min(8)
+}
+
+/// Picks the most distinctive lines of a screen region, kept in screen order.
+fn suggestion_phrases(region_text: &str) -> Vec<String> {
+    let mut candidates: Vec<(usize, usize, String)> = Vec::new();
+    for (index, line) in region_text.lines().enumerate() {
+        if let Some(phrase) = suggestion_phrase(line) {
+            if candidates.iter().all(|(_, _, seen)| *seen != phrase) {
+                candidates.push((suggestion_score(line, &phrase), index, phrase));
+            }
+        }
+    }
+    candidates.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    candidates.truncate(SUGGEST_RULE_PHRASES);
+    candidates.sort_by_key(|(_, index, _)| *index);
+    candidates
+        .into_iter()
+        .map(|(_, _, phrase)| phrase)
+        .collect()
+}
+
+fn toml_string(value: &str) -> String {
+    toml::Value::String(value.to_owned()).to_string()
+}
+
+/// Drafts a rule that classifies `screen` as `state`, and checks the draft against it.
+pub(crate) fn suggest_rule(
+    label: &str,
+    screen: &str,
+    state: &str,
+    rule_id: &str,
+) -> Result<RuleSuggestion, String> {
+    let agent = parse_agent_label(label).ok_or_else(|| format!("unknown agent {label}"))?;
+    let input = DetectionInput {
+        screen,
+        osc_title: "",
+        osc_progress: "",
+    };
+    let region_text = region(input, SUGGEST_RULE_REGION);
+    let phrases = suggestion_phrases(region_text);
+    if phrases.is_empty() {
+        return Err(format!(
+            "no distinctive text found in {SUGGEST_RULE_REGION}; save the screen while the dialog is visible"
+        ));
+    }
+    let current = explain(agent, screen);
+    let wanted = match state {
+        "idle" => AgentState::Idle,
+        "working" => AgentState::Working,
+        "blocked" => AgentState::Blocked,
+        other => {
+            return Err(format!(
+                "state must be idle, working, or blocked, not {other}"
+            ))
+        }
+    };
+    // Outrank whatever matches this screen today; keep its priority when it already agrees.
+    let priority = match &current.matched_rule {
+        Some(rule) if rule.state == wanted => rule.priority,
+        Some(rule) => rule.priority + 5,
+        None => 300,
+    };
+    let visible = match wanted {
+        AgentState::Blocked => "visible_blocker",
+        AgentState::Working => "visible_working",
+        _ => "visible_idle",
+    };
+    let contains = phrases
+        .iter()
+        .map(|phrase| toml_string(phrase))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let toml = format!(
+        "[[rules]]\nid = {}\nstate = {}\npriority = {priority}\nregion = {}\n{visible} = true\ncontains = [{contains}]\n",
+        toml_string(rule_id),
+        toml_string(state),
+        toml_string(SUGGEST_RULE_REGION),
+    );
+    let draft = parse_manifest(&format!("id = {}\n\n{toml}", toml_string(label)))?;
+    let compiled = compile_manifest(&draft)?;
+    let verified = compiled
+        .first()
+        .is_some_and(|rule| compiled_rule_matches(rule, region_text));
+    Ok(RuleSuggestion {
+        agent: agent_label(agent),
+        phrases,
+        priority,
+        toml,
+        current_state: current.state,
+        current_rule: current.matched_rule,
+        verified,
+    })
+}
+
 pub(crate) fn parse_remote_manifest_for_agent(
     agent: Agent,
     content: &str,
