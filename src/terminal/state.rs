@@ -1568,6 +1568,9 @@ impl TerminalState {
                     Some("startup" | "clear" | "resume" | "compact" | "branch")
                 )
                 | ("herdr:antigravity_cli", "agy", None)
+                // The devin hook sends no start source but reports the active
+                // session on every event, so its latest report wins (#6208).
+                | ("herdr:devin", "devin", None)
         )
     }
 
@@ -3156,6 +3159,40 @@ mod tests {
             );
             assert_eq!(terminal.state, AgentState::Working);
         }
+    }
+
+    #[test]
+    fn devin_session_switched_inside_the_process_replaces_the_stored_one() {
+        let mut terminal = test_terminal();
+        terminal.set_detected_state(Some(Agent::Devin), AgentState::Idle);
+        let first = crate::agent_resume::AgentSessionRef::id("session-a").unwrap();
+        assert!(terminal
+            .set_agent_session_ref_for_session_start(
+                "herdr:devin".into(),
+                "devin".into(),
+                Some(first.clone()),
+                Some(1),
+                None,
+            )
+            .is_some());
+
+        let second = crate::agent_resume::AgentSessionRef::id("session-b").unwrap();
+        let replaced = terminal.set_agent_session_ref_for_session_start(
+            "herdr:devin".into(),
+            "devin".into(),
+            Some(second.clone()),
+            Some(2),
+            None,
+        );
+
+        assert!(replaced.is_some_and(|mutation| mutation.session_ref_changed));
+        assert_eq!(
+            terminal
+                .persisted_agent_session
+                .as_ref()
+                .map(|session| &session.session_ref),
+            Some(&second)
+        );
     }
 
     #[test]
