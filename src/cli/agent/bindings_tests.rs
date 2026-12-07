@@ -459,3 +459,188 @@ fn agent_suggest_rule_rejects_screens_without_distinctive_text() {
     )
     .is_err());
 }
+
+fn pane(status: &str, kind: &str, name: &str, pane_id: &str) -> serde_json::Value {
+    serde_json::json!({
+        "terminal_id": format!("term-{pane_id}"),
+        "display_agent": kind,
+        "name": name,
+        "agent_status": status,
+        "pane_id": pane_id,
+        "focused": pane_id == "p2",
+    })
+}
+
+#[test]
+fn agent_top_lists_agents_that_need_you_first() {
+    let Operation::Top(top) = parse(&["top"]).unwrap() else {
+        panic!("expected top");
+    };
+    assert!(!top.once);
+    assert_eq!(top.interval, 1000);
+    let Operation::Top(top) = parse(&["top", "--once", "--interval", "250"]).unwrap() else {
+        panic!("expected top");
+    };
+    assert!(top.once);
+    assert_eq!(top.interval, 250);
+    assert!(parse(&["top", "--interval", "10"]).is_err());
+
+    let agents = [
+        pane("idle", "codex", "docs", "p1"),
+        pane("working", "claude", "api refactor", "p2"),
+        pane(
+            "blocked",
+            "cursor",
+            "a very long agent name that does not fit",
+            "p3",
+        ),
+    ];
+    let frame = super::top_frame(&agents);
+    let lines: Vec<&str> = frame.lines().collect();
+    assert_eq!(lines[0], "herdr agents · 1 blocked · 1 working · 1 idle");
+    assert!(lines[2].starts_with("STATE"), "{frame}");
+    assert!(lines[3].starts_with("blocked   cursor"), "{frame}");
+    assert!(lines[3].contains("a very long agent name …"), "{frame}");
+    assert!(lines[4].starts_with("working   claude"), "{frame}");
+    assert!(lines[4].ends_with("p2 *"), "{frame}");
+    assert!(lines[5].starts_with("idle      codex"), "{frame}");
+    assert_eq!(super::top_frame(&[]), "herdr agents · no agents");
+}
+
+fn racer(target: &str) -> super::Racer {
+    super::Racer {
+        target: target.to_owned(),
+        terminal_id: format!("term-{target}"),
+        agent: "claude".to_owned(),
+        seen_working: false,
+        finish: None,
+    }
+}
+
+fn snapshot(statuses: &[(&str, &str)]) -> Vec<serde_json::Value> {
+    statuses
+        .iter()
+        .map(|(target, status)| serde_json::json!({"terminal_id": format!("term-{target}"), "agent_status": status}))
+        .collect()
+}
+
+#[test]
+fn agent_race_parses_targets_and_prompt() {
+    let Operation::Race(race) = parse(&[
+        "race",
+        "a",
+        "b",
+        "c",
+        "--prompt",
+        "write tests",
+        "--timeout",
+        "60000",
+    ])
+    .unwrap() else {
+        panic!("expected race");
+    };
+    assert_eq!(race.targets, ["a", "b", "c"]);
+    assert_eq!(race.prompt, "write tests");
+    assert_eq!(race.timeout, Some(60000));
+    assert!(parse(&["race", "only-one", "--prompt", "x"]).is_err());
+    assert!(parse(&["race", "a", "b"]).is_err());
+}
+
+#[test]
+fn agent_race_ranks_finishers_and_reports_blocked_agents() {
+    use std::time::Duration;
+
+    let mut racers = [racer("slow"), racer("fast"), racer("stuck"), racer("late")];
+    // Right after the prompt every agent still reports its old idle or done state.
+    super::observe_race(
+        &mut racers,
+        &snapshot(&[
+            ("slow", "done"),
+            ("fast", "idle"),
+            ("stuck", "idle"),
+            ("late", "idle"),
+        ]),
+        Duration::from_millis(250),
+    );
+    assert!(racers.iter().all(|racer| racer.finish.is_none()));
+    super::observe_race(
+        &mut racers,
+        &snapshot(&[
+            ("slow", "working"),
+            ("fast", "working"),
+            ("stuck", "working"),
+            ("late", "working"),
+        ]),
+        Duration::from_secs(1),
+    );
+    super::observe_race(
+        &mut racers,
+        &snapshot(&[
+            ("slow", "working"),
+            ("fast", "done"),
+            ("stuck", "blocked"),
+            ("late", "working"),
+        ]),
+        Duration::from_secs(3),
+    );
+    super::observe_race(
+        &mut racers,
+        &snapshot(&[
+            ("slow", "idle"),
+            ("fast", "done"),
+            ("stuck", "blocked"),
+            ("late", "working"),
+        ]),
+        Duration::from_secs(8),
+    );
+
+    let results = super::race_results(&racers);
+    let summary: Vec<_> = results
+        .iter()
+        .map(|result| {
+            (
+                result["target"].as_str().unwrap(),
+                result["outcome"].as_str().unwrap(),
+                result["rank"].as_u64(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        summary,
+        [
+            ("fast", "done", Some(1)),
+            ("slow", "done", Some(2)),
+            ("stuck", "blocked", None),
+            ("late", "timeout", None),
+        ]
+    );
+    assert_eq!(results[0]["seconds"], 3.0);
+
+    let table = super::race_table("write tests", &results);
+    assert!(table.starts_with("race: write tests"), "{table}");
+    assert!(table.contains("winner"), "{table}");
+    assert!(table.contains("needs you"), "{table}");
+}
+
+#[test]
+fn agent_race_counts_quick_finishers_after_the_grace_period() {
+    use std::time::Duration;
+
+    let mut racers = [racer("quick")];
+    super::observe_race(
+        &mut racers,
+        &snapshot(&[("quick", "done")]),
+        Duration::from_secs(2),
+    );
+    assert!(racers[0].finish.is_none());
+    super::observe_race(
+        &mut racers,
+        &snapshot(&[("quick", "done")]),
+        Duration::from_secs(6),
+    );
+    assert_eq!(racers[0].finish, Some((Duration::from_secs(6), "done")));
+
+    let mut gone = [racer("closed")];
+    super::observe_race(&mut gone, &snapshot(&[]), Duration::from_secs(1));
+    assert_eq!(gone[0].finish, Some((Duration::from_secs(1), "gone")));
+}
