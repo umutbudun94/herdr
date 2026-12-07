@@ -105,6 +105,8 @@ fn test_headless_server_with_event_hub(event_hub: api::EventHub) -> HeadlessServ
         api_server: None,
         #[cfg(unix)]
         client_listener: listener,
+        #[cfg(unix)]
+        client_listener_drained: false,
         client_socket_path: socket_path,
         client_socket_identity,
         clients: HashMap::new(),
@@ -8427,4 +8429,44 @@ fn no_handle_internal_event_bypass_in_module() {
              handle_internal_event_with_forwarding (bypass risk):\n  {}",
         bypass_lines.join("\n  ")
     );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn idle_listener_wakes_on_a_connection_instead_of_polling() {
+    let dir = std::env::temp_dir().join(format!(
+        "hlr-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|elapsed| elapsed.as_nanos())
+            .unwrap_or(0)
+    ));
+    fs::create_dir_all(&dir).expect("create listener dir");
+    let socket_path = dir.join("client.sock");
+    let listener = bind_local_listener(&socket_path).expect("bind test listener");
+    listener
+        .set_nonblocking(ListenerNonblockingMode::Accept)
+        .expect("set listener nonblocking");
+
+    // With nothing queued, the wait outlasts the old 250 ms accept poll.
+    let idle = tokio::time::timeout(
+        CLIENT_ACCEPT_POLL_INTERVAL * 2,
+        client_listener_readable(&listener, true),
+    )
+    .await;
+    assert!(idle.is_err(), "an idle listener must not wake the loop");
+
+    let _client = crate::ipc::connect_local_stream(&socket_path).expect("connect to listener");
+    let started = std::time::Instant::now();
+    tokio::time::timeout(
+        Duration::from_secs(2),
+        client_listener_readable(&listener, true),
+    )
+    .await
+    .expect("a queued connection wakes the loop");
+    assert!(started.elapsed() < CLIENT_ACCEPT_POLL_INTERVAL);
+
+    drop(listener);
+    let _ = fs::remove_dir_all(&dir);
 }

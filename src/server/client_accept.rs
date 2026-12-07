@@ -9,15 +9,18 @@ use crate::ipc::LocalListener;
 use crate::server::client_transport::{self, ServerEvent};
 
 /// Accepts pending thin-client connections and starts their handshake readers.
+///
+/// Returns whether the backlog was drained, so the caller may wait for the
+/// listener to become readable again instead of polling it.
 pub(crate) fn accept_pending_client_connections(
     listener: &LocalListener,
     next_client_id: &mut u64,
     should_quit: &Arc<AtomicBool>,
     server_event_tx: &mpsc::Sender<ServerEvent>,
-) -> io::Result<()> {
+) -> io::Result<bool> {
     loop {
         if should_quit.load(Ordering::Acquire) {
-            break;
+            return Ok(false);
         }
         match listener.accept() {
             Ok(stream) => {
@@ -45,32 +48,28 @@ pub(crate) fn accept_pending_client_connections(
                     warn!(client_id, err = %err, "failed to spawn client connection thread; dropping connection");
                 }
             }
-            Err(ref err) if err.kind() == io::ErrorKind::WouldBlock => break,
+            Err(ref err) if err.kind() == io::ErrorKind::WouldBlock => return Ok(true),
             Err(err) => {
                 error!(err = %err, "client listener accept failed");
-                break;
+                return Ok(false);
             }
         }
     }
-
-    Ok(())
 }
 
 /// Drains pending thin-client connections without starting handshakes.
 ///
 /// During live handoff the old server must not let clients sit in the Unix
 /// listener backlog waiting for a welcome frame that will never be sent.
-pub(crate) fn reject_pending_client_connections(listener: &LocalListener) -> io::Result<()> {
+pub(crate) fn reject_pending_client_connections(listener: &LocalListener) -> io::Result<bool> {
     loop {
         match listener.accept() {
             Ok(_stream) => {}
-            Err(ref err) if err.kind() == io::ErrorKind::WouldBlock => break,
+            Err(ref err) if err.kind() == io::ErrorKind::WouldBlock => return Ok(true),
             Err(err) => {
                 error!(err = %err, "client listener reject failed");
-                break;
+                return Ok(false);
             }
         }
     }
-
-    Ok(())
 }
