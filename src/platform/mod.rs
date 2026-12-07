@@ -695,6 +695,10 @@ pub(crate) fn is_pane_shell_process_name(name: &str) -> bool {
     matches!(
         normalized.as_str(),
         "sh" | "bash"
+            | "brush"
+            | "ash"
+            | "yash"
+            | "oksh"
             | "dash"
             | "zsh"
             | "fish"
@@ -910,7 +914,19 @@ mod tests {
 
     #[test]
     fn pane_shell_process_names_reject_exec_replacement_programs() {
-        for shell in ["bash", "-zsh", "/bin/fish", "pwsh", "powershell.exe"] {
+        for shell in [
+            "bash",
+            "-zsh",
+            "/bin/fish",
+            "pwsh",
+            "powershell.exe",
+            // bash-compatible and other POSIX shells (#5744)
+            "brush",
+            "/usr/bin/brush",
+            "ash",
+            "yash",
+            "oksh",
+        ] {
             assert!(is_pane_shell_process_name(shell), "{shell}");
         }
         for program in ["vim", "nvim", "cargo", "test-runner", "opencode"] {
