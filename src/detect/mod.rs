@@ -2061,6 +2061,23 @@ mod tests {
     // ---- Screen detection routing ----
 
     #[test]
+    fn devin_workspace_trust_prompt_is_blocked() {
+        // The choice ends its line, so a needle with a trailing space never
+        // matched once the screen text was taken line by line.
+        let screen = "\u{2731} Do you trust the authors of this directory?\n\
+For security, devin should not be run in directories with untrusted content.\n\
+\n\
+~/some/project\n\
+\n\
+\u{276d} 1 Yes, trust\n\
+  2 No, exit\n";
+        assert_eq!(
+            detect_state(Some(Agent::Devin), screen),
+            AgentState::Blocked
+        );
+    }
+
+    #[test]
     fn no_agent_returns_unknown() {
         assert_eq!(detect_state(None, "anything"), AgentState::Unknown);
     }

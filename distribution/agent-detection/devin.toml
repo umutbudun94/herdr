@@ -1,7 +1,7 @@
 id = "devin"
-version = "2026.06.15.1"
+version = "2026.12.07.1"
 min_engine_version = 1
-updated_at = "2026-06-15T00:00:00Z"
+updated_at = "2026-12-07T00:00:00Z"
 aliases = ["devin-cli", "devin cli"]
 
 [[rules]]
@@ -13,7 +13,7 @@ visible_blocker = true
 contains = [
   "do you trust the authors of this directory?",
   "with untrusted content.",
-  "yes, trust ",
+  "yes, trust",
 ]
 
 [[rules]]
