@@ -2436,6 +2436,17 @@ impl TerminalState {
                 return true;
             }
             if now >= deadline {
+                // The agent is already running (for example its first turn,
+                // started by a prompt on the command line, outlasted the
+                // timeout). Keep its name and wait for idle without a deadline,
+                // as for a blocked start (#5627).
+                if known_agent == Some(managed.kind) {
+                    self.managed_agent = Some(ManagedAgent {
+                        kind: managed.kind,
+                        phase: ManagedAgentPhase::Blocked,
+                    });
+                    return true;
+                }
                 self.clear_agent_name();
                 return true;
             }
@@ -2920,6 +2931,30 @@ mod tests {
         terminal.observe_codex_prompt_ready(true);
         assert!(terminal.reconcile_managed_agent_at(now, false));
         assert!(terminal.managed_agent_interactive_ready());
+    }
+
+    #[test]
+    fn managed_agent_working_past_the_start_timeout_keeps_its_name() {
+        let now = Instant::now();
+        let mut terminal = test_terminal();
+        terminal.begin_managed_agent(
+            "worker".into(),
+            Agent::Pi,
+            now,
+            Duration::from_millis(10),
+            Duration::from_millis(20),
+        );
+        terminal.set_detected_state(Some(Agent::Pi), AgentState::Working);
+
+        assert!(terminal.reconcile_managed_agent_at(now + Duration::from_millis(20), false));
+        assert_eq!(terminal.agent_name.as_deref(), Some("worker"));
+        assert_eq!(terminal.managed_agent_kind(), Some(Agent::Pi));
+        assert_eq!(terminal.next_managed_agent_deadline(), None);
+
+        terminal.set_detected_state(Some(Agent::Pi), AgentState::Idle);
+        assert!(terminal.reconcile_managed_agent_at(now + Duration::from_secs(5), false));
+        assert!(terminal.managed_agent_interactive_ready());
+        assert_eq!(terminal.agent_name.as_deref(), Some("worker"));
     }
 
     #[test]
