@@ -45,6 +45,9 @@ pub(super) struct ClientState {
     pub(super) direct_keyboard_protocol: crate::terminal_modes::DirectHostKeyboardState,
     pub(super) pane_keyboard_report_all: bool,
     pub(super) keyboard_report_all_active: bool,
+    /// Whether the host confirmed the kitty keyboard protocol at setup. Hosts
+    /// that did not (such as older VTE) print its push and pop sequences (#5786).
+    pub(super) host_kitty_keyboard: bool,
     pub(super) reported_size: (u16, u16),
     pub(super) reported_cell_size: (u32, u32),
     pub(super) sound_config: crate::config::SoundConfig,
@@ -114,6 +117,7 @@ impl ClientState {
             direct_keyboard_protocol: Default::default(),
             pane_keyboard_report_all: false,
             keyboard_report_all_active: false,
+            host_kitty_keyboard: false,
             reported_size: (100, 30),
             reported_cell_size: (0, 0),
             sound_config: Default::default(),
