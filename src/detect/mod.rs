@@ -2061,6 +2061,19 @@ mod tests {
     // ---- Screen detection routing ----
 
     #[test]
+    fn muse_prompt_reads_idle_with_either_prompt_glyph() {
+        // Newer Muse builds draw their input prompt as ❯ instead of ⟩.
+        for prompt in ["\u{27e9}", "\u{276f}"] {
+            let screen = format!("Done. The tests pass.\n\n{prompt} \n");
+            assert_eq!(
+                detect_state(Some(Agent::Muse), &screen),
+                AgentState::Idle,
+                "prompt {prompt}"
+            );
+        }
+    }
+
+    #[test]
     fn codex_model_picker_that_goes_back_is_blocked() {
         // Codex ends some pickers with "esc to go back" instead of "esc to cancel".
         let screen = "Approaching rate limits\n\
