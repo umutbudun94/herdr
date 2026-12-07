@@ -1,0 +1,530 @@
+name: herdr-fixes-v21
+
+# Adds herdr agent top and agent race, and rebuilds the assignment report
+# on top of the published herdr-fixes branch, runs the upstream Linux
+# lint and test recipes, then publishes the branch, the full patch series and
+# the assignment spreadsheet.
+on:
+  push:
+    branches: [apply-fixes]
+    paths: [".github/workflows/herdr-fixes-v21.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  RUST_TOOLCHAIN_VERSION: 1.96.1
+  CARGO_PROFILE_DEV_DEBUG: "1"
+  CARGO_PROFILE_TEST_DEBUG: "1"
+  PATCH_SHA256: 959081b2943dba0f6793914636de23c43cef4764fd39578e9a6e1e3a64a3cf34
+  EXPECTED_TREE: d4aeaf1ee3b1d476ae7958794aa0ac08af6dbe51
+  BASE_XLSX_SHA256: b6ba1f1369826922ad98d8fdc4e06d76426bc4a077f82fe644e130cc799d8010
+  BASE_README_SHA256: e3513364116912d9ff640b7d4dd7e99b3e164de52005138727ec5ed35abfe597
+  README_SHA256: 17c4ed31ff8ecfa53151b63e3a679ec02f2747e4717fffc4d397c92dff8eb32d
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          fetch-depth: 0
+
+      - name: Apply the new commits onto herdr-fixes
+        id: apply
+        run: |
+          patch="$RUNNER_TEMP/42.patch"
+          base64 -d patches21/patch.b64 | gunzip > "$patch"
+          echo "$PATCH_SHA256  $patch" | sha256sum -c -
+          # The current report and spreadsheet on master are the base; only new rows are added.
+          git show origin/master:odev/herdr-odev-duzeltmeler.xlsx > "$RUNNER_TEMP/prev.xlsx"
+          echo "$BASE_XLSX_SHA256  $RUNNER_TEMP/prev.xlsx" | sha256sum -c -
+          git show origin/master:odev/README.md > "$RUNNER_TEMP/prev.md"
+          echo "$BASE_README_SHA256  $RUNNER_TEMP/prev.md" | sha256sum -c -
+          xlsx="$RUNNER_TEMP/herdr-odev-duzeltmeler.xlsx"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet openpyxl==3.1.5
+          cat > "$RUNNER_TEMP/xlsx_edit.py" <<'PY'
+          import sys, copy, openpyxl
+          src, dst = sys.argv[1], sys.argv[2]
+          ROWS = [
+           [6, "herdr agent top [--once] [--interval MS]",
+            "htop benzeri canlı ajan panosu: özet satırı ve her ajan için durum, ajan, ad, panel; seni bekleyen ajanlar en üstte.",
+            "agent.list her saniye (veya --interval) sorgulanır, ekran temizlenip yeniden çizilir; --once tek kare basar. Sunucu değişmez.",
+            "src/cli/agent.rs, src/cli/agent/bindings.rs",
+            "Birim testi: durum sırası, uzun ad kısaltma, odak işareti, boş liste; --interval alt sınırı (100 ms) reddi.",
+            "feat: add agent top dashboard and agent race", "Eklendi"],
+           [7, "herdr agent race TARGET TARGET... --prompt TEXT [--timeout MS] [--json]",
+            "Ajan yarışı: aynı görevi birden çok yapay zekâ ajanına verir ve bitiş sürelerine göre sıralar.",
+            "Ajanlar boşta/bitmiş olmalı (adil başlangıç); prompt hepsine gönderilir, agent.list 250 ms aralıkla izlenir. Çalıştıktan sonra boşta/bitti = bitiş; bloke, kapanan ve süre aşan ajanlar sırasız listelenir.",
+            "src/cli/agent.rs, src/cli/agent/bindings.rs",
+            "Birim testi: hedef/prompt ayrıştırma, sıralama, bloke/zaman aşımı/kapanan ajan, 5 sn hızlı bitiş kuralı, tablo çıktısı.",
+            "feat: add agent top dashboard and agent race", "Eklendi"],
+          ]
+          CATS = [
+           ("Ajan algılama (ekran kuralları ve ajan tanıma)", 12, "#6360, #5775, #5648, #5934, #5667, #5888, #6141, #6133, #6063, #6104, #5890, #5924"),
+           ("Komut satırı (CLI) davranışı", 9, "#5778, #5777, #6129, #6269, #6270, #5834, #5744, #5627, #6276"),
+           ("Ajan entegrasyonları (hook/eklenti)", 7, "#5970, #6146, #6145, #6209, #6208, #5607, #5570"),
+           ("Sunucu, performans ve kaynak yönetimi", 6, "#6234, #6259, #6351, #5994, #6291, #5767"),
+           ("Yapılandırma ve arayüz", 4, "#6309, #5675, #5659, #5786"),
+          ]
+          wb = openpyxl.load_workbook(src)
+          ws = wb["Yeni Özellikler"]
+          for row in ROWS:
+              r = ws.max_row + 1
+              for col, v in enumerate(row, 1):
+                  c = ws.cell(r, col, v)
+                  c._style = copy.copy(ws.cell(r - 1, col)._style)
+          fix = wb["Düzeltmeler"]
+          cs = wb.create_sheet("Kategoriler", 3)
+          for col, (h, w) in enumerate(zip(["Kategori", "Düzeltme sayısı", "Issue'lar"], [46, 16, 90]), 1):
+              c = cs.cell(1, col, h)
+              c._style = copy.copy(fix.cell(1, 1)._style)
+              cs.column_dimensions[openpyxl.utils.get_column_letter(col)].width = w
+          for i, (name, n, issues) in enumerate(CATS, 2):
+              for col, v in enumerate([name, n, issues], 1):
+                  c = cs.cell(i, col, v)
+                  c._style = copy.copy(fix.cell(2, 4)._style)
+          t = len(CATS) + 2
+          cs.cell(t, 1, "Toplam")._style = copy.copy(fix.cell(1, 1)._style)
+          cs.cell(t, 2, f"=SUM(B2:B{t-1})")._style = copy.copy(fix.cell(1, 1)._style)
+          cs.cell(t + 2, 1, "Kaynak: odev/README.md, 4. bölüm (kategoriler issue içeriğine göre elle atanmıştır).")
+          cs.freeze_panes = "A2"
+          wb.save(dst)
+          PY
+          "$RUNNER_TEMP/venv/bin/python" -I "$RUNNER_TEMP/xlsx_edit.py" "$RUNNER_TEMP/prev.xlsx" "$xlsx"
+          report="$RUNNER_TEMP/ODEV_README.md"
+          cat > "$RUNNER_TEMP/report_edit.py" <<'PY'
+          import re, sys
+          base = sys.stdin.read()
+          lines = base.split("\n")
+          # The 41 fix rows and the out-of-scope section are kept verbatim from the current report.
+          fix_rows = [l for l in lines if re.match(r"^\| \d+ \| \[#\d+\]", l)]
+          assert len(fix_rows) == 41, len(fix_rows)
+          ROW_FIXES = [
+              ("'2. Yes|No'", "'2. Yes\\|No'"),
+              ("2 katı (360-880 ms)", "2 katı (en az 360, en çok 880 ms)"),
+              ("| Aynı birim testi: başka", "| 17. satırdaki birim testi: başka"),
+              ("eski kodda 6'sı başarısız, yenisinde 12/12 geçti", "eski kodda 6'sı başarısız, yenisinde ilgili 12 testin tamamı geçti"),
+          ]
+          for old, new in ROW_FIXES:
+              hits = [i for i, row in enumerate(fix_rows) if old in row]
+              assert len(hits) == 1, old
+              fix_rows[hits[0]] = fix_rows[hits[0]].replace(old, new)
+          assert all(row.replace("\\|", "").count("|") == 6 for row in fix_rows)
+          scope = base[base.index("## 🔍 İncelenip kapsam dışı bırakılanlar"):base.index("## ▶️ Yamayı uygulamak")]
+          scope = scope.replace("## 🔍 İncelenip kapsam dışı bırakılanlar", '<a id="bolum-8"></a>\n\n## 8. 🔍 İncelenip kapsam dışı bırakılanlar', 1).rstrip() + "\n"
+          for old, new in [
+              ("Senin 'odev-gece-dogrulama' dalındaki başka bir oturum bunlar üzerinde çalışıyor; çakışmamak için dokunulmadı.",
+               "Bu issue'lar bu çalışmanın dışında ayrıca ele alındığı için çakışmamak adına dokunulmadı."),
+              ("(linked_worktree_source hatası)", "(linked_worktree_source fonksiyonu)"),
+              ("Bu issue'lar kod düzeyinde incelendi (ilgili dosyalar gerekçede belirtilmiştir); güvenli ve testle kanıtlanabilir bir düzeltme bu ortamda mümkün olmadığı için gerekçesiyle bırakıldı.",
+               "Tekil issue'lar kod düzeyinde incelendi (ilgili dosyalar gerekçede belirtilmiştir); güvenli ve testle kanıtlanabilir bir düzeltme bu ortamda mümkün olmadığı için gerekçesiyle bırakıldı. Son üç satır, aynı nedenle grup halinde elenen issue'ları özetler."),
+          ]:
+              assert scope.count(old) == 1, old
+              scope = scope.replace(old, new)
+          CATEGORIES = [
+              ("🤖 Ajan algılama (ekran kuralları ve ajan tanıma)", [6360, 5775, 5648, 5934, 5667, 5888, 6141, 6133, 6063, 6104, 5890, 5924]),
+              ("💻 Komut satırı (CLI) davranışı", [5778, 5777, 6129, 6269, 6270, 5834, 5744, 5627, 6276]),
+              ("🔌 Ajan entegrasyonları (hook/eklenti)", [5970, 6146, 6145, 6209, 6208, 5607, 5570]),
+              ("⚙️ Sunucu, performans ve kaynak yönetimi", [6234, 6259, 6351, 5994, 6291, 5767]),
+              ("🎨 Yapılandırma ve arayüz", [6309, 5675, 5659, 5786]),
+          ]
+          fixed = [int(re.match(r"^\| \d+ \| \[#(\d+)\]", l).group(1)) for l in fix_rows[:38]]
+          assert sorted(n for _, ns in CATEGORIES for n in ns) == sorted(fixed)
+          cat_rows = "\n".join(
+              f"| {name} | {len(ns)} | " + ", ".join(f"[#{n}](https://github.com/herdrdev/herdr/issues/{n})" for n in ns) + " |"
+              for name, ns in CATEGORIES)
+          R = "https://github.com/umutbudun94/herdr"
+          doc = f"""# herdr — Açık Kaynak Katkı Çalışması
+
+          ### 38 hata düzeltmesi · 7 yeni özellik · 67 yeni otomatik test · tamamı CI ile doğrulandı
+
+          | | |
+          |---|---|
+          | **Hazırlayan** | Umut Büdün — Ankara Üniversitesi, Yapay Zeka ve Veri Mühendisliği |
+          | **Upstream proje** | [herdrdev/herdr](https://github.com/herdrdev/herdr) — yapay zekâ kodlama ajanlarını (Claude Code, Codex, Cursor…) tek terminalde yöneten Rust uygulaması |
+          | **Fork** | [umutbudun94/herdr]({R}) |
+          | **Tarih** | Aralık 2026 |
+
+          > **Yönetici özeti.** herdr'ın açık issue'ları tarandı; Linux'ta yeniden üretilebilen ve testle kanıtlanabilen **38 hata** kök nedenleriyle düzeltildi. Düzeltmeler sırasında görülen eksiklerden **7 yeni komut ve seçenek** geliştirildi; bunların öne çıkanı, elle yapılan kural yazma işini otomatikleştiren `agent suggest-rule` ve yapay zekâ ajanlarını aynı görevde yarıştıran `agent race`'tir. Her düzeltme (biri hariç, bkz. #5786) bir regresyon testiyle kanıtlandı; tüm değişiklikler projenin kendi CI kontrollerinden (lint, tüm test takımı, doküman testleri) geçti. Sonuç, upstream'e `git am` ile uygulanabilen **42 commit'lik bir yama serisi**dir.
+
+          ## 📑 İçindekiler
+
+          1. [Bir bakışta](#bolum-1)
+          2. [Amaç ve kapsam](#bolum-2)
+          3. [Yöntem](#bolum-3)
+          4. [Hata düzeltmeleri](#bolum-4)
+          5. [Yeni özellikler](#bolum-5)
+          6. [Test ve doğrulama](#bolum-6)
+          7. [Commit serisi](#bolum-7)
+          8. [İncelenip kapsam dışı bırakılanlar](#bolum-8)
+          9. [Sınırlar ve şeffaflık](#bolum-9)
+          10. [Öğrenilenler](#bolum-10)
+          11. [Yeniden üretme](#bolum-11)
+
+          <a id="bolum-1"></a>
+
+          ## 1. 📊 Bir bakışta
+
+          | Ölçüt | Değer |
+          |---|---|
+          | ✅ Düzeltilen hata (kod değişikliğiyle) | **38** |
+          | ✨ Yeni komut satırı özelliği (komut/seçenek) | **7** |
+          | 🧪 Eklenen otomatik test | **67** (63 Rust + 4 Bun/TypeScript) |
+          | 🔁 Master'da çözülmüş hatalara regresyon testi | 2 |
+          | 📝 Dokümantasyon düzeltmesi | 1 |
+          | 📦 Commit / değişen dosya | 42 commit · 97 dosya · +3.944 / −211 satır |
+          | 🌍 Doküman dilleri | İngilizce, Japonca, Çince (çeviri eşliği CI'da kontrol edildi) |
+          | 🔍 İncelenip gerekçesiyle bırakılan | 20 issue + 3 grup |
+
+          ### Teslim edilenler
+
+          | Ne | Nerede |
+          |---|---|
+          | 📄 Bu rapor | [`odev/README.md`](README.md) |
+          | 📊 Excel tablosu (düzeltmeler, yeni özellikler, özet) | [`odev/herdr-odev-duzeltmeler.xlsx`](herdr-odev-duzeltmeler.xlsx) |
+          | 🌿 Kod (temiz commit serisi) | [`herdr-fixes` dalı]({R}/tree/herdr-fixes) |
+          | 🩹 Yama dosyası + Excel | [Release `herdr-fixes-final`]({R}/releases/tag/herdr-fixes-final) |
+          | ⚙️ CI çalıştırmaları | [GitHub Actions]({R}/actions) |
+
+          <a id="bolum-2"></a>
+
+          ## 2. 🎯 Amaç ve kapsam
+
+          Ödev, gerçek bir açık kaynak projeye **katkı yapmak**: hataları düzeltmek, yenilik getirmek ve sonucu bir yama (patch) olarak yayımlamaktı. Seçilen proje herdr; Rust ile yazılmış, yapay zekâ kodlama ajanlarını terminal panellerinde çalıştıran, her ajanın o an **çalışıyor / bekliyor (bloke) / boşta / bitti** durumunu ekranını okuyarak algılayan bir araç.
+
+          **Kapsam kuralları:**
+
+          - ✅ Linux'ta yeniden üretilebilen ve otomatik testle kanıtlanabilen issue'lar
+          - ✅ En küçük, geriye uyumlu değişiklik; upstream'in kod stiline ve commit kurallarına uyum
+          - ❌ macOS/Windows'a özel, donanım isteyen (FIDO2, IBus) veya bakımcı kararı gerektiren konular (gerekçeleri [8. bölümde](#bolum-8))
+
+          <a id="bolum-3"></a>
+
+          ## 3. 🛠️ Yöntem
+
+          ```mermaid
+          flowchart LR
+              A["Açık issue"] --> B{"Linux'ta üretilebilir<br/>ve test edilebilir mi?"}
+              B -- Hayır --> X["Gerekçesiyle<br/>kapsam dışı"]
+              B -- Evet --> C["Kök neden analizi"]
+              C --> D["Önce hatayı yakalayan<br/>regresyon testi"]
+              D --> E["En küçük düzeltme"]
+              E --> F["CI: lint + tüm testler<br/>+ doküman kontrolleri"]
+              F -- Geçti --> G["Tek konulu commit<br/>refs issue"]
+              F -- Kaldı --> C
+          ```
+
+          1. **Seçim:** Issue Linux'ta yeniden üretilebiliyor ve testle kanıtlanabiliyorsa seçildi.
+          2. **Kök neden:** Belirti kodda izlendi; düzeltme belirtiyi değil nedeni hedefledi.
+          3. **Önce test:** Hatayı yakalayan test yazıldı; mümkün olan her durumda testin **eski kodda başarısız, yeni kodda başarılı** olduğu doğrulandı.
+          4. **En küçük değişiklik:** Davranış yalnızca hatalı durumda değişti; algılama kuralı değişen ajanların manifest sürümü yükseltildi ki kurulu kopyalar da güncellensin.
+          5. **Doğrulama:** Upstream'in kendi CI tarifleri çalıştırıldı (bkz. [6. bölüm](#bolum-6)).
+          6. **Commit kuralı:** Her commit tek bir konuyu kapsar, `refs #<issue>` ile issue'ya bağlanır ve açıklayıcı bir gövde içerir (aynı kodu değiştiren iki issue çifti birer commit'te birleştirildi; bkz. [7. bölüm](#bolum-7)).
+
+          <a id="bolum-4"></a>
+
+          ## 4. ✅ Hata düzeltmeleri
+
+          ### Kategorilere göre dağılım
+
+          | Kategori | Sayı | Issue'lar |
+          |---|---|---|
+          {cat_rows}
+          | **Toplam** | **38** | |
+
+          ### Tüm düzeltmeler
+
+          Her satırda: issue bağlantısı, sorunun kısa tanımı, yapılan değişiklik ve kanıt. 39–41. satırlar kod düzeltmesi değil, doküman ve regresyon testi katkılarıdır.
+
+          | # | Issue | Konu | Yapılan değişiklik | Test / kanıt |
+          |---|---|---|---|---|
+          """ + "\n".join(fix_rows) + f"""
+
+          <a id="bolum-5"></a>
+
+          ## 5. ✨ Yeni özellikler
+
+          Hataları düzeltirken `herdr agent` komutlarında tekrar eden ihtiyaçlar fark edildi ve **6 yeni komut ile 1 yeni seçenek** (`agent list --status`) eklendi. Hepsi **istemci tarafında**, mevcut API üzerine kuruldu: sunucu protokolü değişmedi, bu yüzden eski sunucularla da çalışırlar. Her biri birim testli, üç dilde dokümanlı ve CI'da doğrulandı.
+
+          | # | Komut | Ne işe yarar | Zorluk | Test / kanıt |
+          |---|---|---|---|---|
+          | 1 | `herdr agent list --status blocked` | Ajanları duruma göre süzer; seni bekleyenleri tek komutla gösterir | 🟢 | Ayrıştırma, geçersiz durum reddi, süzme sonucu |
+          | 2 | `herdr agent summary [--json]` | Tek satır özet: `1 blocked · 2 working · 3 idle`; kabuk istemine konabilir | 🟢 | Sıralama, sayılar, JSON, boş liste |
+          | 3 | `herdr agent top [--once]` | 📊 `htop` benzeri **canlı ajan panosu**; bekleyen ajanlar en üstte | 🟢 | Sıralama, uzun ad kısaltma, odak işareti, seçenekler |
+          | 4 | `herdr agent wait-all [--until …]` | Birden çok ajanın hepsi bitene kadar bekler (betikler için) | 🟡 | "Hepsi hazır" koşulu, seçenekler |
+          | 5 | `herdr agent check-manifest DOSYA` | Kendi yazdığın algılama kuralı dosyasını kurmadan doğrular | 🟡 | Gerçek manifest geçer; bilinmeyen id uyarı; bozuk dosya red |
+          | 6 | `herdr agent race A B … --prompt METİN` | 🏁 **Ajan yarışı**: aynı görevi birden çok yapay zekâya verip bitiş sürelerine göre sıralar | 🟡 | Sıralama, bloke/zaman aşımı/kapanan ajan, hızlı bitiren ajan |
+          | 7 | `herdr agent suggest-rule --file EKRAN --agent AJAN` | ⭐ Kayıtlı ekrandan **algılama kuralı taslağı üretir** ve kendisi doğrular | 🔴 | Doğru satır seçimi, sayaç eleme, taslağın eşleşmesi |
+
+          ### ⭐ Öne çıkan 1: elle yapılan işi otomatikleştiren `suggest-rule`
+
+          38 düzeltmenin 11'i ekran algılama kuralıydı ve hepsinde aynı dört adım elle tekrarlandı:
+
+          ```
+          1. Hatalı ekranı oku
+          2. O ekrana özgü, ayırt edici cümleyi bul   ("Do you trust the contents of this directory?")
+          3. TOML kuralı yaz                         (state = "blocked", contains = [...])
+          4. Önceliği, bugün eşleşen kuralın üstüne koy
+          ```
+
+          `herdr agent suggest-rule` 2–4. adımları otomatikleştirir:
+
+          | Adım | Ne yapıyor? |
+          |---|---|
+          | Aday seçimi | Ekranın alttaki 12 dolu satırını alır; çerçeveleri ve süre/sayaç gibi her karede değişen satırları eler |
+          | Puanlama (özellik seçimi) | Soru işareti ve istem kelimeleri (`allow`, `trust`, `press enter`, `esc`…) içeren satırlara yüksek puan verir; en ayırt edici 2 satırı seçer |
+          | Öncelik | Ekranı mevcut kurallarla sınıflandırır; eşleşen kuralın önceliğinin 5 fazlasını verir |
+          | Doğrulama | Taslağı gerçek algılama motoruyla derler ve aynı ekranda eşleştiğini kontrol eder |
+
+          ```
+          $ herdr agent suggest-rule --file ekran.txt --agent cursor
+          agent: cursor
+          detected today: <bugünkü durum ve eşleşen kural>
+          suggested rule (matches this screen):
+
+          [[rules]]
+          id = "suggested_blocked"
+          state = "blocked"
+          priority = <eşleşen kuralın önceliği + 5, eşleşme yoksa 300>
+          region = "bottom_non_empty_lines(12)"
+          visible_blocker = true
+          contains = ["connect to the remote sandbox", "press enter to connect, esc to skip"]
+          ```
+
+          Araç kesin kural değil **taslak** önerir; son karar insanda kalır.
+
+          ### 🏁 Öne çıkan 2: yapay zekâ ajanlarını yarıştıran `agent race`
+
+          Aynı görevi birden çok ajana (örneğin Claude Code ve Codex) aynı anda verir ve hangisinin daha önce bitirdiğini ölçer.
+
+          ```
+          $ herdr agent race claude-pane codex-pane --prompt "add tests for the parser"
+          race: add tests for the parser
+
+          1.  claude-pane          claude       done       42.3s  winner
+          2.  codex-pane           codex        done       58.1s
+          ```
+
+          *(Süreler örnektir; çıktı biçimi birim testleriyle sabitlenmiştir.)*
+
+          | Durum | Nasıl ele alınıyor? |
+          |---|---|
+          | Yarış öncesi | Her ajan boşta ya da bitmiş olmalı; çalışan/bekleyen ajan varsa yarış başlamaz (adil başlangıç) |
+          | Bitiş | Ajan "çalışıyor"dan sonra boşta/bitti durumuna dönünce; çok hızlı bitip "çalışıyor" hiç görünmezse 5 sn sonra |
+          | İzin isteyen ajan | Sıralamaya girmez, `blocked · needs you` olarak listelenir |
+          | Kapanan ajan / süre aşımı | `gone` / `timeout` olarak, sırasız listelenir |
+          | Betik kullanımı | `--json` ile her ajan için `rank`, `outcome`, `seconds` |
+
+          ### 📊 `agent top` — canlı ajan panosu
+
+          ```
+          herdr agents · 1 blocked · 1 working · 1 idle
+
+          STATE     AGENT         NAME                      PANE
+          blocked   cursor        migration                 p3
+          working   claude        api refactor              p2 *
+          idle      codex         docs                      p1
+          ```
+
+          Bekleyen ajanlar her zaman en üstte; `*` odaktaki paneli gösterir. Varsayılan olarak her saniye yenilenir, `--once` tek kare basar.
+
+          <a id="bolum-6"></a>
+
+          ## 6. 🧪 Test ve doğrulama
+
+          Her teslim, `apply-fixes` dalındaki bir GitHub Actions iş akışında **temiz bir Ubuntu makinesinde** şu adımlardan geçti; adımlardan biri başarısız olsaydı hiçbir şey yayımlanmazdı:
+
+          | Adım | Komut | Ne kontrol ediyor? |
+          |---|---|---|
+          | Yama bütünlüğü | `sha256sum -c` + `git am` + ağaç karşılaştırması | Yayımlanan kod, test edilen kodla birebir aynı |
+          | Biçim ve lint | `just lint` (`cargo fmt --check`, `cargo clippy -D warnings`) | Stil ve uyarısız derleme |
+          | Tüm testler | `cargo nextest run` | Projenin tüm Rust test takımı + eklenen 63 test |
+          | Bakım testleri | `just maintenance-test`, `just ui-hot-path-architecture-test` | Mimari kurallar |
+          | Entegrasyon | `just integration-assets-test` (Bun) | Ajan eklentileri; eklenen 4 TypeScript testi |
+          | Doküman | `just docs-contract-test` + çeviri eşliği | Doküman sözleşmesi, 3 dilde başlık uyumu |
+
+          **Test ilkesi:** Mümkün olan düzeltmelerde testin önce eski kodda başarısız olduğu görüldü (tablodaki "eski kodda başarısız, yenisinde geçti" notları), sonra düzeltme yapıldı. Bu, testin gerçekten hatayı yakaladığını kanıtlar.
+
+          <a id="bolum-7"></a>
+
+          ## 7. 🔗 Commit serisi
+
+          **Katkılar ile commit'lerin eşleşmesi (toplam 42):**
+
+          | Katkı | Commit | Not |
+          |---|---|---|
+          | 38 hata düzeltmesi | 37 `fix:` | #5970 iki commit'e bölündü (önce Claude hook'u, sonra tüm hook'lar); #6146/#6145 ve #6269/#6270 aynı kodu değiştirdiği için birer commit'te birleştirildi |
+          | 2 regresyon testi (#6344, #6255) | 1 `test:` | İki issue aynı komut satırı ayrıştırıcısını sınıyor |
+          | 1 doküman düzeltmesi (#5968) | 1 `docs:` | |
+          | 7 yeni komut/seçenek | 3 `feat:` | list --status/summary/wait-all/check-manifest · suggest-rule · top/race |
+          | **Toplam** | **42** | 37 + 1 + 1 + 3 |
+
+          Aşağıdaki liste CI tarafından `herdr-fixes` dalından otomatik üretilmiştir; her satır GitHub'daki commit'e bağlantıdır.
+
+          <!-- COMMITS -->
+
+          {scope}
+          <a id="bolum-9"></a>
+
+          ## 9. ⚠️ Sınırlar ve şeffaflık
+
+          - **Upstream'e birleştirme:** Değişiklikler fork'ta ve yama dosyası olarak yayımlandı; upstream bakımcılarının kabulü bu çalışmanın kapsamı dışındadır.
+          - **Platform:** Tüm testler Linux'ta yapıldı; macOS/Windows'a özel davranışlar doğrulanmadı.
+          - **Ekran örnekleri:** Algılama düzeltmeleri issue'lardaki gerçek ekran metinleriyle test edildi; ilgili ajan programları kurulu değildi.
+          - **Yeni özellikler:** `agent race` ve `agent top` çalışan bir herdr sunucusu ister; canlı ajanlarla değil, saf fonksiyonlar üzerinden birim testleriyle doğrulandı; `suggest-rule` kesin kural değil taslak üretir.
+          - **Yapay zekâ desteği:** Analiz ve kod yazımında yapay zekâ asistanı (Claude) kullanıldı; bu her commit'te `Co-Authored-By` satırıyla açıkça belirtildi. Issue seçimi, kapsam dışı kararları ve her değişikliğin incelenip kabulü tarafımdan yapıldı; doğruluk projenin kendi CI'ı ile kontrol edildi.
+
+          <a id="bolum-10"></a>
+
+          ## 10. 📚 Öğrenilenler
+
+          - **Önce test, sonra düzeltme:** Hatayı yakalayan testi önce yazmak, düzeltmenin gerçekten işe yaradığını kanıtlamanın en güvenilir yolu.
+          - **Kök neden ≠ belirti:** Örneğin #6259'da sorun "kesik okuma" görünüyordu; kök neden sessizliğin yanlışlıkla "ekranın en üstü" sayılmasıydı.
+          - **Kural tabanlı algılamanın sınırı:** 11 ekran algılama hatası aynı kalıbı tekrarladı; bu gözlem `suggest-rule` aracına dönüştü. Elle tekrarlanan işi otomatikleştirmek en değerli katkılardan biri oldu.
+          - **Geriye uyumluluk:** Yeni özellikleri istemci tarafında tutmak, sunucu protokolünü değiştirmeden değer katmayı sağladı.
+          - **Açık kaynak disiplini:** Tek konulu commit'ler, issue bağlantıları, üç dilde doküman ve projenin kendi CI'ı; katkının kabul edilebilir olması için kod kadar önemli.
+
+          <a id="bolum-11"></a>
+
+          ## 11. ▶️ Yeniden üretme
+
+          ```bash
+          git clone {R} && cd herdr                                        # fork'u indir
+          git checkout herdr-fixes                                         # 42 commit'lik seriyi içeren dal
+          cargo nextest run                                                # tüm testleri çalıştır (eklenen 67 test dahil)
+          cargo run -- agent check-manifest src/detect/manifests/claude.toml   # sunucu gerektirmeyen yeni özelliği dene
+          ```
+
+          Yamayı temiz bir upstream kopyasına uygulamak için (yama, `herdr-fixes` dalının tabanı olan upstream commit'ine göre üretilmiştir):
+
+          ```bash
+          git clone https://github.com/herdrdev/herdr && cd herdr
+          git checkout fc0f99a5c54e                                       # serinin tabanı olan upstream commit'i
+          curl -LO {R}/releases/download/herdr-fixes-final/herdr-fixes.patch
+          git -c user.name="Ad" -c user.email="e@posta" am herdr-fixes.patch
+          ```
+
+          ### 🌿 Dal yapısı
+
+          | Dal | Amaç |
+          |---|---|
+          | `master` | Upstream `master` + bu rapor ve Excel (`odev/`) |
+          | `herdr-fixes` | Tüm değişiklikler: upstream `master` üzerine temiz, 42 commit'lik seri |
+          | `apply-fixes` | Teslim/CI dalı: yamaların uygulanıp test edildiği iş akışları |
+          """
+          sys.stdout.write(doc)
+          PY
+          python3 -I "$RUNNER_TEMP/report_edit.py" < "$RUNNER_TEMP/prev.md" > "$report"
+          echo "$README_SHA256  $report" | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b herdr-fixes origin/herdr-fixes
+          git am "$patch"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$EXPECTED_TREE"
+          git log --format='%h %an %s' origin/master..HEAD
+          git format-patch origin/master --stdout > "$RUNNER_TEMP/herdr-fixes.patch"
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # v1
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN_VERSION }}
+          components: rustfmt,clippy
+
+      - name: Install Rust tools
+        uses: taiki-e/install-action@83ac0ad63c0167e6f06796fab0fce28db1bf3db0 # v2.87.22
+        with:
+          tool: just,cargo-nextest
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.3.14
+
+      - name: Install Zig
+        uses: vercel-labs/setup-zig@83c1594f26b86da8a9a8ddd9b5ee5f3af0f96943 # v1.0.2
+        with:
+          version: 0.16.0
+
+      - name: Lint
+        run: just lint
+
+      - name: Tests (all, no fail-fast, retries mark flaky tests)
+        run: |
+          cargo nextest run --locked --no-fail-fast --retries 2 --status-level fail --final-status-level flaky --failure-output final --success-output never
+          just maintenance-test
+          just ui-hot-path-architecture-test
+          just integration-assets-test
+
+      - name: Docs contract tests
+        run: just docs-contract-test
+
+      - name: Docs translation parity
+        run: python3 scripts/docs_translation_parity.py --docs-root docs/next/website/src/content/docs
+
+      - name: Push herdr-fixes branch
+        if: success()
+        run: git push origin herdr-fixes
+
+      - name: Publish the final release
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload herdr-fixes-final \
+            "$RUNNER_TEMP/herdr-fixes.patch" \
+            "$RUNNER_TEMP/herdr-odev-duzeltmeler.xlsx" \
+            --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit herdr-fixes-final --repo "$GITHUB_REPOSITORY" \
+            --notes "Patch series for herdrdev/herdr: fixes #5970 (all bundled Python hooks), #6309, #6276, #5607, #5570, #5778, #5777, #6146, #6145, #6129, #6234, #6259, #6351, #5994, #6291, #6360, #6269, #6270, #5775, #5648, #5934, #5667, #5834, #5744, #5675, #5627, #5767, #5888, #6208, #5659, #5786, #6141, #6133, #6209, #5924, #6063, #6104, #5890; documents #5968; adds regression tests for #6344 and #6255; adds the CLI commands agent list --status, agent summary, agent top, agent wait-all, agent check-manifest, agent race and agent suggest-rule. The spreadsheet lists every change with its cause, fix and test evidence. Apply with: git am herdr-fixes.patch"
+          gh release create herdr-fixes-v17 \
+            "$RUNNER_TEMP/herdr-fixes.patch" \
+            "$RUNNER_TEMP/herdr-odev-duzeltmeler.xlsx" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target herdr-fixes \
+            --title "herdr fixes v17 (adds agent top and agent race)" \
+            --notes "Patch series for herdrdev/herdr: fixes #5970 (all bundled Python hooks), #6309, #6276, #5607, #5570, #5778, #5777, #6146, #6145, #6129, #6234, #6259, #6351, #5994, #6291, #6360, #6269, #6270, #5775, #5648, #5934, #5667, #5834, #5744, #5675, #5627, #5767, #5888, #6208, #5659, #5786, #6141, #6133, #6209, #5924, #6063, #6104, #5890; documents #5968; adds regression tests for #6344 and #6255; adds the CLI commands agent list --status, agent summary, agent top, agent wait-all, agent check-manifest, agent race and agent suggest-rule. The spreadsheet lists every change with its cause, fix and test evidence. Apply with: git am herdr-fixes.patch"
+
+      - name: Add the report and spreadsheet to master
+        if: success()
+        run: |
+          git checkout -B master origin/master
+          mkdir -p odev
+          cp "$RUNNER_TEMP/herdr-odev-duzeltmeler.xlsx" odev/herdr-odev-duzeltmeler.xlsx
+          python3 - <<'PY'
+          import os, subprocess
+          repo = os.environ["GITHUB_REPOSITORY"]
+          log = subprocess.check_output(
+              ["git", "log", "--reverse", "--format=%H%x09%s", "origin/master..herdr-fixes"],
+              text=True,
+          ).strip().splitlines()
+          rows = ["| # | Commit | Açıklama |", "|---|---|---|"]
+          for i, line in enumerate(log, 1):
+              sha, subject = line.split("\t", 1)
+              subject = subject.replace("|", "\\|")
+              rows.append(f"| {i} | [`{sha[:7]}`](https://github.com/{repo}/commit/{sha}) | {subject} |")
+          report = open(os.environ["RUNNER_TEMP"] + "/ODEV_README.md").read()
+          open("odev/README.md", "w").write(report.replace("<!-- COMMITS -->", "\n".join(rows)))
+          readme = open("README.md").read()
+          marker = "<!-- odev-banner -->"
+          if marker in readme:
+              start = readme.index(marker)
+              readme = readme[:start] + readme[readme.index("\n\n", start) + 2:]
+          banner = (
+              marker + "\n"
+              "> **📌 Ödev çalışması — Umut Büdün:** Bu fork, herdrdev/herdr için CI ile doğrulanmış **38 hata düzeltmesi** ve **7 yeni özellik** "
+              "(ör. yapay zekâ ajanlarını yarıştıran `agent race`, algılama kuralı üreten `agent suggest-rule`) içerir. "
+              "📄 Rapor: [**odev/README.md**](odev/README.md) · "
+              "📊 Excel: [odev/herdr-odev-duzeltmeler.xlsx](odev/herdr-odev-duzeltmeler.xlsx) · "
+              f"🌿 Kod: [`herdr-fixes`](https://github.com/{repo}/tree/herdr-fixes) dalı · "
+              f"🩹 Yama: [herdr-fixes-final](https://github.com/{repo}/releases/tag/herdr-fixes-final)\n\n"
+          )
+          open("README.md", "w").write(banner + readme)
+          PY
+          git add odev README.md
+          git commit -m "docs: rebuild the assignment report with agent top and agent race"
+          git push origin master
