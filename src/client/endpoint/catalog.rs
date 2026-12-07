@@ -180,8 +180,19 @@ impl EndpointCatalog {
         let Some(index) = self.ssh.iter().position(|profile| &profile.id == id) else {
             return Ok(false);
         };
+        // Labels are matched exactly by `--machine <label>`, so keep them free
+        // of invisible surrounding whitespace and unique among saved machines.
+        let label = label.into().trim().to_owned();
+        if self
+            .ssh
+            .iter()
+            .enumerate()
+            .any(|(other, profile)| other != index && profile.label == label)
+        {
+            return Err(format!("a machine named '{label}' already exists"));
+        }
         let mut renamed = self.ssh[index].clone();
-        renamed.label = label.into();
+        renamed.label = label;
         renamed.validate()?;
         self.ssh[index] = renamed;
         Ok(true)
@@ -414,6 +425,23 @@ mod tests {
         assert_eq!(loaded, catalog);
         assert_eq!(loaded.ssh[0].id, id);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn rename_trims_the_label_and_rejects_one_another_machine_uses() {
+        let mut catalog = EndpointCatalog::default();
+        let build = catalog.add_ssh("Build", "build", "default").unwrap();
+        let docs = catalog.add_ssh("Docs", "docs", "default").unwrap();
+
+        assert_eq!(catalog.rename_ssh(&docs, "  Release \t"), Ok(true));
+        assert_eq!(catalog.ssh[1].label, "Release");
+
+        let error = catalog.rename_ssh(&docs, " Build ").unwrap_err();
+        assert!(error.contains("already exists"), "{error}");
+        assert_eq!(catalog.ssh[1].label, "Release");
+
+        // Keeping a machine's own label is not a conflict.
+        assert_eq!(catalog.rename_ssh(&build, "Build"), Ok(true));
     }
 
     #[test]
