@@ -1,7 +1,7 @@
 id = "claude"
-version = "2026.10.11.1"
+version = "2026.12.07.1"
 min_engine_version = 2
-updated_at = "2026-10-11T00:00:00Z"
+updated_at = "2026-12-07T00:00:00Z"
 aliases = ["claude-code"]
 
 [[rules]]
@@ -193,7 +193,9 @@ all = [
 [[rules]]
 id = "generic_permission_prompt"
 state = "blocked"
-priority = 840
+# Above live_prompt_box: an open dialog sits below the last row of ─, so a stray
+# ─ row in the transcript can make the text above it look like the input box (#5667).
+priority = 960
 region = "after_last_horizontal_rule"
 visible_blocker = true
 contains = ["do you want to proceed?", "esc to cancel"]
