@@ -2178,6 +2178,25 @@ For security, devin should not be run in directories with untrusted content.\n\
     }
 
     #[test]
+    fn agy_permission_dialogs_are_blocked() {
+        // refs #6141: agy 1.5.14 command, file-create and file-edit dialogs.
+        let footer = "esc to cancel                                Gemini 4 Neon \u{b7} medium\n";
+        let dialogs = [
+            "Requesting permission for:\n   date -u\n\nRun this command?\n\n> 1. Yes, run command\n  4. No, cancel\n\n  \u{2191}/\u{2193} Navigate \u{b7} tab Amend \u{b7} ctrl+g edit/expand command\n",
+            "Allow creation of this file?\n\n> 1. Yes, allow creation\n  2. No, deny creation\n\n  \u{2191}/\u{2193} Navigate \u{b7} f full diff\n",
+            "Accept this file edit?\n\n> 1. Yes, accept this change\n  2. No, reject this change\n\n  \u{2191}/\u{2193} Navigate \u{b7} f full diff\n",
+        ];
+        for dialog in dialogs {
+            let screen = format!("{dialog}{footer}");
+            assert_eq!(
+                detect_state(Some(Agent::Antigravity), &screen),
+                AgentState::Blocked,
+                "{screen}"
+            );
+        }
+    }
+
+    #[test]
     fn no_agent_returns_unknown() {
         assert_eq!(detect_state(None, "anything"), AgentState::Unknown);
     }

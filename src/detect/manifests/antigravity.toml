@@ -1,7 +1,7 @@
 id = "agy"
-version = "2026.10.05.1"
+version = "2026.12.07.3"
 min_engine_version = 1
-updated_at = "2026-10-05T00:00:00Z"
+updated_at = "2026-12-07T00:00:00Z"
 aliases = ["antigravity", "antigravity-cli"]
 
 # Evidence: Antigravity CLI 1.2.17 live pane reads, plus reporter captures
@@ -33,6 +33,16 @@ priority = 300
 region = "bottom_non_empty_lines(2)"
 visible_blocker = true
 contains = ["navigate", "tab amend"]
+
+[[rules]]
+id = "file_permission_prompt"
+state = "blocked"
+priority = 295
+region = "bottom_non_empty_lines(2)"
+visible_blocker = true
+# agy 1.5.x file create/edit dialogs: "↑/↓ Navigate · f full diff" has no
+# "tab Amend", so permission_prompt never fired for them (#6141).
+contains = ["navigate", "full diff", "esc to cancel"]
 
 [[rules]]
 id = "question_prompt"
