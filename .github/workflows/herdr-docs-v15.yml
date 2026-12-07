@@ -1,0 +1,74 @@
+name: herdr-docs-v15
+
+# Docs-only update: refreshes the assignment report (odev/README.md) and the
+# spreadsheet on master with the code-level analysis of the remaining issues.
+# No code changes, so no build or tests are needed.
+on:
+  push:
+    branches: [apply-fixes]
+    paths: [".github/workflows/herdr-docs-v15.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  XLSX_SHA256: 16364f598ce0bc08a54d1a24bb0048202ac51c1c72d6de91585013a2b2500b9a
+  README_SHA256: de9dc0292d076d3eea4e70fccd604f21761f940522377095710cffc044e7175d
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          fetch-depth: 0
+
+      - name: Update the report and spreadsheet on master
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          xlsx="$RUNNER_TEMP/herdr-odev-duzeltmeler.xlsx"
+          base64 -d patches15/xlsx.b64 > "$xlsx"
+          echo "$XLSX_SHA256  $xlsx" | sha256sum -c -
+          report="$RUNNER_TEMP/ODEV_README.md"
+          base64 -d patches15/readme.b64 | gunzip > "$report"
+          echo "$README_SHA256  $report" | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B master origin/master
+          mkdir -p odev
+          cp "$xlsx" odev/herdr-odev-duzeltmeler.xlsx
+          python3 - <<'PY'
+          import os, subprocess
+          repo = os.environ["GITHUB_REPOSITORY"]
+          log = subprocess.check_output(
+              ["git", "log", "--reverse", "--format=%H%x09%s", "origin/master..origin/herdr-fixes"],
+              text=True,
+          ).strip().splitlines()
+          rows = ["| # | Commit | Açıklama |", "|---|---|---|"]
+          for i, line in enumerate(log, 1):
+              sha, subject = line.split("\t", 1)
+              subject = subject.replace("|", "\\|")
+              rows.append(f"| {i} | [`{sha[:7]}`](https://github.com/{repo}/commit/{sha}) | {subject} |")
+          report = open(os.environ["RUNNER_TEMP"] + "/ODEV_README.md").read()
+          open("odev/README.md", "w").write(report.replace("<!-- COMMITS -->", "\n".join(rows)))
+          readme = open("README.md").read()
+          marker = "<!-- odev-banner -->"
+          if marker not in readme:
+              banner = (
+                  marker + "\n"
+                  "> **📌 Ödev çalışması — Umut Büdün:** Bu fork, herdrdev/herdr için yapılmış ve CI ile doğrulanmış hata düzeltmelerini içerir. "
+                  "Rapor: [**odev/README.md**](odev/README.md) · "
+                  "Excel: [odev/herdr-odev-duzeltmeler.xlsx](odev/herdr-odev-duzeltmeler.xlsx) · "
+                  f"Kod: [`herdr-fixes`](https://github.com/{repo}/tree/herdr-fixes) dalı · "
+                  f"Yama: [herdr-fixes-final](https://github.com/{repo}/releases/tag/herdr-fixes-final)\n\n"
+              )
+              open("README.md", "w").write(banner + readme)
+          PY
+          git add odev README.md
+          git commit -m "docs: add code-level analysis of the remaining issues to the report"
+          git push origin master
+          gh release upload herdr-fixes-final "$xlsx" --repo "$GITHUB_REPOSITORY" --clobber
