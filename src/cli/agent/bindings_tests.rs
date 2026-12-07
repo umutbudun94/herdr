@@ -229,3 +229,131 @@ fn agent_prompt_skips_leading_end_of_options_marker() {
         serde_json::json!({"target":"opaque", "text":"hi"})
     );
 }
+
+fn agent(status: &str) -> serde_json::Value {
+    serde_json::json!({"terminal_id": "t", "agent_status": status})
+}
+
+fn list_response(statuses: &[&str]) -> serde_json::Value {
+    let agents: Vec<_> = statuses.iter().map(|status| agent(status)).collect();
+    serde_json::json!({"id": "cli:agent:list", "result": {"type": "agent_list", "agents": agents}})
+}
+
+#[test]
+fn agent_list_status_filter_parses_and_keeps_matching_agents() {
+    use crate::api::schema::AgentStatus;
+
+    let Operation::List(list) = parse(&["list"]).unwrap() else {
+        panic!("expected list");
+    };
+    assert!(list.statuses.is_empty());
+    let Operation::List(list) =
+        parse(&["list", "--status", "blocked", "--status=working"]).unwrap()
+    else {
+        panic!("expected list");
+    };
+    assert_eq!(list.statuses, [AgentStatus::Blocked, AgentStatus::Working]);
+    assert!(parse(&["list", "--status", "busy"]).is_err());
+
+    let mut response = list_response(&["idle", "blocked", "working", "done"]);
+    super::retain_agents_with_status(&mut response, &list.statuses);
+    assert_eq!(response, list_response(&["blocked", "working"]));
+
+    let mut unfiltered = list_response(&["idle", "done"]);
+    super::retain_agents_with_status(&mut unfiltered, &[]);
+    assert_eq!(unfiltered, list_response(&["idle", "done"]));
+}
+
+#[test]
+fn agent_summary_counts_states_with_blocked_first() {
+    let Operation::Summary(summary) = parse(&["summary", "--json"]).unwrap() else {
+        panic!("expected summary");
+    };
+    assert!(summary.json);
+
+    let response = list_response(&["idle", "working", "blocked", "working", "done"]);
+    let agents = super::listed_agents(&response);
+    assert_eq!(
+        super::summary_line(agents),
+        "1 blocked · 2 working · 1 done · 1 idle"
+    );
+    assert_eq!(
+        super::summary_json(agents),
+        serde_json::json!({"total": 5, "blocked": 1, "working": 2, "done": 1, "idle": 1, "unknown": 0})
+    );
+    assert_eq!(
+        super::summary_line(super::listed_agents(&list_response(&[]))),
+        "no agents"
+    );
+}
+
+#[test]
+fn agent_wait_all_needs_every_agent_settled() {
+    use crate::api::schema::AgentStatus;
+
+    let Operation::WaitAll(wait) =
+        parse(&["wait-all", "--until", "idle", "--timeout", "500"]).unwrap()
+    else {
+        panic!("expected wait-all");
+    };
+    assert_eq!(wait.until, [AgentStatus::Idle]);
+    assert_eq!(wait.timeout, Some(500));
+    assert!(parse(&["wait-all", "--timeout", "soon"]).is_err());
+
+    let settled = super::WAIT_ALL_DEFAULT_STATES;
+    let busy = list_response(&["idle", "working"]);
+    assert!(!super::every_agent_settled(
+        super::listed_agents(&busy),
+        &settled
+    ));
+    let ready = list_response(&["idle", "done", "blocked"]);
+    assert!(super::every_agent_settled(
+        super::listed_agents(&ready),
+        &settled
+    ));
+    assert!(!super::every_agent_settled(
+        super::listed_agents(&ready),
+        &[AgentStatus::Idle]
+    ));
+    assert!(super::every_agent_settled(
+        super::listed_agents(&list_response(&[])),
+        &settled
+    ));
+}
+
+#[test]
+fn agent_check_manifest_reports_valid_and_rejects_broken_manifests() {
+    let Operation::CheckManifest(check) =
+        parse(&["check-manifest", "claude.toml", "--json"]).unwrap()
+    else {
+        panic!("expected check-manifest");
+    };
+    assert_eq!(check.path, "claude.toml");
+    assert!(check.json);
+    assert!(parse(&["check-manifest"]).is_err());
+
+    let bundled = include_str!("../../detect/manifests/claude.toml");
+    let report = crate::detect::manifest::check_manifest(bundled).unwrap();
+    assert_eq!(report.agent, Some("claude"));
+    assert!(report.rules > 0);
+    assert!(report.version.is_some());
+    assert!(report.warnings.is_empty());
+    assert!(report
+        .install_path
+        .as_ref()
+        .is_some_and(|path| path.ends_with("agent-detection/claude.toml")));
+    let text = super::manifest_check_text(&report);
+    assert!(text.starts_with("ok: claude manifest, "), "{text}");
+    assert_eq!(super::manifest_check_json(&report)["ok"], true);
+
+    let renamed = bundled
+        .replacen("id = \"claude\"\n", "id = \"not-an-agent\"\n", 1)
+        .replacen("aliases = [\"claude-code\"]\n", "", 1);
+    let unknown = crate::detect::manifest::check_manifest(&renamed).unwrap();
+    assert_eq!(unknown.agent, None);
+    assert_eq!(unknown.install_path, None);
+    assert_eq!(unknown.warnings.len(), 1);
+
+    assert!(crate::detect::manifest::check_manifest("id = \"claude\"\nbogus = 1\n").is_err());
+    assert!(crate::detect::manifest::check_manifest("id = ").is_err());
+}

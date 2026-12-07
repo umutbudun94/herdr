@@ -46,6 +46,16 @@ pub(crate) fn until() -> Input<Vec<AgentStatus>> {
     .configure(|arg| choices(arg, STATUSES))
 }
 
+/// Repeatable `--status` filter for `agent list`.
+pub(crate) fn status_filter() -> Input<Vec<AgentStatus>> {
+    Input::<Vec<AgentStatus>>::value("status", "STATUS", |slot, value| {
+        slot.push(parse_choice(STATUSES, "agent status", value)?);
+        Ok(())
+    })
+    .configure(|arg| choices(arg, STATUSES))
+    .help("Only list agents in this state; repeat to accept several")
+}
+
 pub(crate) fn timeout() -> Input<Option<u64>> {
     Input::value("timeout", "MS", |slot, value| {
         *slot = Some(super::super::parse_u64_flag("--timeout", value)?);
@@ -224,8 +234,59 @@ cli_projection! {
     }
 }
 
+/// `agent list` filters: an empty list keeps every agent.
+pub(crate) struct List {
+    pub(crate) statuses: Vec<AgentStatus>,
+}
+
+cli_projection! {
+    ListProjection for List {
+        statuses => Field::new(Vec::new()).input(status_filter()),
+    }
+}
+
+/// `agent summary` output choice.
+pub(crate) struct Summary {
+    pub(crate) json: bool,
+}
+
+cli_projection! {
+    SummaryProjection for Summary {
+        json => Field::new(false).input(Input::flag("json", |slot, _| { *slot = true; Ok(()) })),
+    }
+}
+
+/// `agent wait-all` settle states and optional deadline.
+pub(crate) struct WaitAll {
+    pub(crate) until: Vec<AgentStatus>,
+    pub(crate) timeout: Option<u64>,
+}
+
+cli_projection! {
+    WaitAllProjection for WaitAll {
+        until => Field::new(Vec::new()).input(until()),
+        timeout => Field::new(None).input(timeout()),
+    }
+}
+
+/// `agent check-manifest` input file and output choice.
+pub(crate) struct CheckManifest {
+    pub(crate) path: String,
+    pub(crate) json: bool,
+}
+
+cli_projection! {
+    CheckManifestProjection for CheckManifest {
+        path => Field::new(String::new()).input(text_position("path", "PATH", 0).path()),
+        json => Field::new(false).input(Input::flag("json", |slot, _| { *slot = true; Ok(()) })),
+    }
+}
+
 pub(crate) enum Operation {
-    List,
+    List(List),
+    Summary(Summary),
+    WaitAll(WaitAll),
+    CheckManifest(CheckManifest),
     Get(AgentTarget),
     Focus(AgentTarget),
     Read(AgentReadParams),
@@ -246,7 +307,12 @@ pub(crate) fn command() -> Command {
     Command::new("agent")
         .about("Control and inspect agent panes")
         .subcommand_required(true)
-        .subcommand(leaf("list", Vec::new(), "List agents"))
+        .subcommand(leaf("list", ListProjection::arguments(), "List agents"))
+        .subcommand(leaf("summary", SummaryProjection::arguments(), "Count agents by state on one line"))
+        .subcommand(leaf("wait-all", WaitAllProjection::arguments(), "Wait until every agent reaches one of the requested states")
+            .after_help("Without --until, matches idle, done, or blocked. Polls agent list until every agent matches. Without --timeout, waits indefinitely."))
+        .subcommand(leaf("check-manifest", CheckManifestProjection::arguments(), "Validate a custom agent detection manifest without installing it")
+            .after_help("Runs the same checks Herdr applies to local overrides and prints where the file would be installed. Exits 1 when the manifest is invalid."))
         .subcommand(leaf("get", TargetProjection::arguments(), "Show an agent"))
         .subcommand(leaf("focus", TargetProjection::arguments(), "Focus an agent"))
         .subcommand(leaf("read", AgentReadProjection::arguments(), "Read agent terminal output")
@@ -277,7 +343,12 @@ pub(crate) fn from_matches(matches: &ArgMatches) -> Result<Operation, ParseError
         return Err(ParseError::Usage("missing agent command".into()));
     };
     Ok(match name {
-        "list" => Operation::List,
+        "list" => Operation::List(ListProjection::from_matches(matches)?),
+        "summary" => Operation::Summary(SummaryProjection::from_matches(matches)?),
+        "wait-all" => Operation::WaitAll(WaitAllProjection::from_matches(matches)?),
+        "check-manifest" => {
+            Operation::CheckManifest(CheckManifestProjection::from_matches(matches)?)
+        }
         "get" => Operation::Get(TargetProjection::from_matches(matches)?),
         "focus" => Operation::Focus(TargetProjection::from_matches(matches)?),
         "read" => {

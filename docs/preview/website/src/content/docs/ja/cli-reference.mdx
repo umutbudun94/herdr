@@ -317,7 +317,8 @@ herdr pane report-metadata <pane_id> \
 ペインとエージェントの使い分けや一連の連携例は、[エージェント自動化](/ja/docs/agent-automation/) を参照してください。
 
 ```bash
-herdr agent list
+herdr agent list [--status STATUS]...
+herdr agent summary [--json]
 herdr agent get <target>
 herdr agent read <target> [--source visible|recent|recent-unwrapped|detection] [--lines N] [--format text|ansi] [--ansi]
 herdr agent send-keys <target> <key> [key ...]
@@ -329,6 +330,8 @@ herdr agent attach <target> [--takeover]
 herdr agent start <name> --kind KIND --pane ID [--timeout MS] [-- <agent-args...>]
 herdr agent explain <target> [--json|--verbose]
 herdr agent explain --file PATH --agent LABEL [--json|--verbose]
+herdr agent wait-all [--until STATUS]... [--timeout MS]
+herdr agent check-manifest PATH [--json]
 ```
 
 エージェントターゲットは、一意なライブエージェント名、または現在そのエージェントをホストしているペイン ID です。ターミナル ID とエージェント kind のラベルだけでは指定できません。`agent start` で起動するエージェントには名前が必須で、手動で起動したエージェントは名前なしのままペイン ID で指定します。
@@ -344,6 +347,8 @@ herdr agent explain --file PATH --agent LABEL [--json|--verbose]
 `agent send-keys` は `enter`、`up`、`esc`、`ctrl+c` などの論理キーを送ります。Herdr は 1 バイトも書き込む前に全キーを検証します。`agent read` は解決されたターミナルストリームを読み、`agent rename` は検出済みエージェントに名前を付けます。
 
 `agent explain` は、スクリーン検出が使うのと同じ下部バッファの検出スナップショットの分類を実行中のサーバーに依頼します。そのためライブの出力はサーバーのアクティブなマニフェストキャッシュを反映します。これは `agent.explain` ソケットメソッドを使うので、Herdr のアップグレード後にライブ explain を使う前に、サーバーを再起動するか更新済みサーバーへハンドオフしてください。保存済みフィクスチャをローカルで説明するには `--file PATH --agent LABEL` を使います。デフォルトの出力には、エージェント、最終状態、マニフェストのソースとバージョン、リージョンの証拠付きでマッチしたルール、そしてフォールバック・スキップ・警告の理由が表示されます。`--verbose` を付けると、可視の証拠フラグ、キャッシュされたリモートバージョン、ローカルオーバーライドのシャドーイング、リモート更新状況、マッチャーとリージョンの証拠付きの評価済みルール全リストが表示されます。issue の報告やテストには `--json` を付けてください。
+
+`agent list --status STATUS` はその状態のエージェントだけを残します。複数指定でき、例えば `--status blocked --status done` で対応が必要なエージェントを確認できます。`agent summary` は `1 blocked · 2 working · 3 idle` のような 1 行を出力します。注意が必要な状態を先に並べ、0 件の状態は省くので、シェルのプロンプトやステータスバーに収まります。`--json` は `total` とすべての状態の件数を返します。`agent wait-all` は、すべてのエージェントが `--until` のいずれかの状態 (デフォルトは `idle`、`done`、`blocked`) になるまで `agent list` をポーリングし、最終的な一覧を出力します。`--timeout MS` を指定すると、期限切れ時に `timeout` エラーを返します。エージェントがいなければすぐに戻ります。`agent check-manifest PATH` は、Herdr がローカルの検出オーバーライドに適用するのと同じチェックを、インストールせずに実行します。エージェント、ルール数、バージョン、ファイルをコピーするオーバーライドのパスを表示し、id がサポート対象のエージェントを指さない場合は警告します。マニフェストが不正な場合は、パースまたは検証のエラーを表示して終了ステータス 1 で終了します。ファイルはローカルで読むため、`--machine` では使えません。
 
 通常のターミナル、サーバー、テスト、シェル、低レベルなターミナル制御には `pane send-text`、`pane send-keys`、`pane run`、`terminal attach` を使ってください。Enter 付きでコマンドを送信したいときは `pane run` を使います。
 

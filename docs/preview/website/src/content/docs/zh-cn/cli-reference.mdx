@@ -317,7 +317,8 @@ herdr pane report-metadata <pane_id> \
 窗格与智能体的模型和完整协调示例见[智能体自动化](/zh-cn/docs/agent-automation/)。
 
 ```bash
-herdr agent list
+herdr agent list [--status STATUS]...
+herdr agent summary [--json]
 herdr agent get <target>
 herdr agent read <target> [--source visible|recent|recent-unwrapped|detection] [--lines N] [--format text|ansi] [--ansi]
 herdr agent send-keys <target> <key> [key ...]
@@ -329,6 +330,8 @@ herdr agent attach <target> [--takeover]
 herdr agent start <name> --kind KIND --pane ID [--timeout MS] [-- <agent-args...>]
 herdr agent explain <target> [--json|--verbose]
 herdr agent explain --file PATH --agent LABEL [--json|--verbose]
+herdr agent wait-all [--until STATUS]... [--timeout MS]
+herdr agent check-manifest PATH [--json]
 ```
 
 智能体目标只能是唯一的实时智能体名称,或当前承载该智能体的窗格 ID。终端 ID 和单独的智能体 kind 标签不能作为目标。通过 `agent start` 启动的智能体必须有名称;手动启动的智能体保持未命名,通过窗格 ID 寻址。
@@ -344,6 +347,8 @@ herdr agent explain --file PATH --agent LABEL [--json|--verbose]
 `agent send-keys` 发送 `enter`、`up`、`esc`、`ctrl+c` 等逻辑按键。Herdr 会在写入任何字节前验证所有按键。`agent read` 读取解析出的终端流,`agent rename` 为已检测到的智能体命名。
 
 `agent explain` 请求运行中的服务器对屏幕检测所用的同一份底部缓冲区检测快照进行分类,因此实时输出反映服务器生效的清单缓存。因为它使用 `agent.explain` socket 方法,升级 Herdr 后,请先重启或交接到更新后的服务器,再使用实时 explain。用 `--file PATH --agent LABEL` 可以改为在本地解释一份保存的样本。默认输出显示智能体、最终状态、清单来源和版本、匹配的规则及其区域证据,以及任何回退、跳过或警告原因。加 `--verbose` 可以看到可见证据标志、缓存的远程版本、本地覆盖的遮蔽情况、远程更新状态,以及带匹配器和区域证据的完整已评估规则列表。提交问题报告或写测试时加 `--json`。
+
+`agent list --status STATUS` 只保留处于该状态的智能体;可以重复指定,例如 `--status blocked --status done` 查看哪些智能体需要你处理。`agent summary` 输出一行,例如 `1 blocked · 2 working · 3 idle`,需要关注的状态排在前面,数量为零的状态省略,因此适合放进 shell 提示符或状态栏;`--json` 返回 `total` 以及每种状态的数量。`agent wait-all` 轮询 `agent list`,直到所有智能体都处于某个 `--until` 状态(默认 `idle`、`done` 或 `blocked`),然后输出最终列表;指定 `--timeout MS` 时,超时后返回 `timeout` 错误。没有智能体时立即返回。`agent check-manifest PATH` 在不安装的情况下,执行 Herdr 对本地检测覆盖文件所做的同样检查。它报告智能体、规则数量、版本,以及应复制到的覆盖路径;当 id 不对应任何受支持的智能体时给出警告。清单无效时,它输出解析或校验错误并以状态码 1 退出。它在本地读取文件,不能通过 `--machine` 使用。
 
 普通终端、服务器、测试、shell 或底层终端控制,请使用 `pane send-text`、`pane send-keys`、`pane run` 和 `terminal attach`。想带回车提交命令时用 `pane run`。
 

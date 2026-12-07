@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use crate::api::schema::{
     AgentPromptParams, AgentReadParams, AgentRenameParams, AgentSendKeysParams, AgentStartParams,
-    AgentTarget, AgentWaitParams, EmptyParams, ErrorBody, ErrorResponse, Method,
+    AgentStatus, AgentTarget, AgentWaitParams, EmptyParams, ErrorBody, ErrorResponse, Method,
     PaneProcessInfoParams, PaneTarget, Request,
 };
 
@@ -50,7 +50,10 @@ pub(super) fn run_agent_command(args: &[String]) -> std::io::Result<i32> {
         Err(ParseError::Io(error)) => return Err(error),
     };
     match operation {
-        Operation::List => agent_list(),
+        Operation::List(params) => agent_list(params),
+        Operation::Summary(params) => agent_summary(params),
+        Operation::WaitAll(params) => agent_wait_all(params),
+        Operation::CheckManifest(params) => agent_check_manifest(params),
         Operation::Get(params) => agent_get(params),
         Operation::Focus(params) => agent_focus(params),
         Operation::Read(params) => agent_read(params),
@@ -346,11 +349,187 @@ fn agent_start(params: AgentStartParams) -> std::io::Result<i32> {
     }
 }
 
-fn agent_list() -> std::io::Result<i32> {
-    super::print_response(&super::send_request(&Request {
-        id: "cli:agent:list".into(),
+fn agent_list(params: bindings::List) -> std::io::Result<i32> {
+    let mut response = request_agent_list("cli:agent:list")?;
+    retain_agents_with_status(&mut response, &params.statuses);
+    super::print_response(&response)
+}
+
+fn request_agent_list(id: &str) -> std::io::Result<serde_json::Value> {
+    super::send_request(&Request {
+        id: id.into(),
         method: Method::AgentList(EmptyParams::default()),
-    })?)
+    })
+}
+
+fn listed_agents(response: &serde_json::Value) -> &[serde_json::Value] {
+    response["result"]["agents"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+}
+
+fn status_matches(agent: &serde_json::Value, statuses: &[AgentStatus]) -> bool {
+    statuses
+        .iter()
+        .any(|status| serde_json::to_value(status).ok().as_ref() == Some(&agent["agent_status"]))
+}
+
+/// Keeps only agents in one of `statuses`; an empty filter keeps all of them.
+fn retain_agents_with_status(response: &mut serde_json::Value, statuses: &[AgentStatus]) {
+    if statuses.is_empty() {
+        return;
+    }
+    if let Some(agents) = response["result"]["agents"].as_array_mut() {
+        agents.retain(|agent| status_matches(agent, statuses));
+    }
+}
+
+/// Summary order puts states that need the user first.
+const SUMMARY_ORDER: [AgentStatus; 5] = [
+    AgentStatus::Blocked,
+    AgentStatus::Working,
+    AgentStatus::Done,
+    AgentStatus::Idle,
+    AgentStatus::Unknown,
+];
+
+fn summary_counts(agents: &[serde_json::Value]) -> Vec<(AgentStatus, usize)> {
+    SUMMARY_ORDER
+        .iter()
+        .map(|status| {
+            let count = agents
+                .iter()
+                .filter(|agent| status_matches(agent, std::slice::from_ref(status)))
+                .count();
+            (*status, count)
+        })
+        .collect()
+}
+
+fn status_name(status: AgentStatus) -> String {
+    serde_json::to_value(status)
+        .ok()
+        .and_then(|value| value.as_str().map(str::to_owned))
+        .unwrap_or_default()
+}
+
+fn summary_line(agents: &[serde_json::Value]) -> String {
+    let parts: Vec<String> = summary_counts(agents)
+        .into_iter()
+        .filter(|(_, count)| *count > 0)
+        .map(|(status, count)| format!("{count} {}", status_name(status)))
+        .collect();
+    if parts.is_empty() {
+        "no agents".to_owned()
+    } else {
+        parts.join(" · ")
+    }
+}
+
+fn summary_json(agents: &[serde_json::Value]) -> serde_json::Value {
+    let mut summary = serde_json::Map::new();
+    summary.insert("total".into(), agents.len().into());
+    for (status, count) in summary_counts(agents) {
+        summary.insert(status_name(status), count.into());
+    }
+    serde_json::Value::Object(summary)
+}
+
+fn agent_summary(params: bindings::Summary) -> std::io::Result<i32> {
+    let response = request_agent_list("cli:agent:summary")?;
+    if response.get("error").is_some() {
+        return super::print_response(&response);
+    }
+    let agents = listed_agents(&response);
+    if params.json {
+        println!("{}", summary_json(agents));
+    } else {
+        println!("{}", summary_line(agents));
+    }
+    Ok(0)
+}
+
+const WAIT_ALL_POLL_INTERVAL: Duration = Duration::from_millis(250);
+const WAIT_ALL_DEFAULT_STATES: [AgentStatus; 3] =
+    [AgentStatus::Idle, AgentStatus::Done, AgentStatus::Blocked];
+
+fn every_agent_settled(agents: &[serde_json::Value], statuses: &[AgentStatus]) -> bool {
+    agents.iter().all(|agent| status_matches(agent, statuses))
+}
+
+fn agent_wait_all(params: bindings::WaitAll) -> std::io::Result<i32> {
+    let statuses = if params.until.is_empty() {
+        WAIT_ALL_DEFAULT_STATES.to_vec()
+    } else {
+        params.until
+    };
+    let deadline = params
+        .timeout
+        .map(|ms| Instant::now() + Duration::from_millis(ms));
+    loop {
+        let response = request_agent_list("cli:agent:wait-all")?;
+        if response.get("error").is_some()
+            || every_agent_settled(listed_agents(&response), &statuses)
+        {
+            return super::print_response(&response);
+        }
+        if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+            return super::print_response(&cli_agent_error(
+                "cli:agent:wait-all",
+                "timeout",
+                "timed out waiting for every agent to settle",
+            ));
+        }
+        std::thread::sleep(WAIT_ALL_POLL_INTERVAL);
+    }
+}
+
+fn manifest_check_json(check: &crate::detect::manifest::ManifestCheck) -> serde_json::Value {
+    serde_json::json!({
+        "ok": true,
+        "id": check.id,
+        "agent": check.agent,
+        "version": check.version,
+        "rules": check.rules,
+        "install_path": check.install_path.as_ref().map(|path| path.display().to_string()),
+        "warnings": check.warnings,
+    })
+}
+
+fn manifest_check_text(check: &crate::detect::manifest::ManifestCheck) -> String {
+    let mut text = format!(
+        "ok: {} manifest, {} rules, version {}",
+        check.agent.unwrap_or(check.id.as_str()),
+        check.rules,
+        check.version.as_deref().unwrap_or("none")
+    );
+    if let Some(path) = &check.install_path {
+        text.push_str(&format!("\ninstall as: {}", path.display()));
+    }
+    for warning in &check.warnings {
+        text.push_str(&format!("\nwarning: {warning}"));
+    }
+    text
+}
+
+fn agent_check_manifest(params: bindings::CheckManifest) -> std::io::Result<i32> {
+    let result = std::fs::read_to_string(&params.path)
+        .map_err(|err| format!("cannot read {}: {err}", params.path))
+        .and_then(|content| crate::detect::manifest::check_manifest(&content));
+    match (result, params.json) {
+        (Ok(check), true) => println!("{}", manifest_check_json(&check)),
+        (Ok(check), false) => println!("{}", manifest_check_text(&check)),
+        (Err(error), true) => {
+            eprintln!("{}", serde_json::json!({"ok": false, "error": error}));
+            return Ok(1);
+        }
+        (Err(error), false) => {
+            eprintln!("error: {error}");
+            return Ok(1);
+        }
+    }
+    Ok(0)
 }
 
 fn agent_get(params: AgentTarget) -> std::io::Result<i32> {
