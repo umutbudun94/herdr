@@ -262,6 +262,32 @@ test("OMP ignores nested sessions launched inside another OMP shell", async () =
   expect(requests).toEqual([]);
 });
 
+test("OMP reports working while it compacts an idle session", async () => {
+  // refs #6209: `/compact` from an idle session runs with no agent_start.
+  const requests = await startRecordingServer("omp-compaction");
+  const { handlers, pi } = createExtensionHarness();
+  const { default: install } = await importFresh("./omp/herdr-agent-state.ts");
+  install(pi);
+
+  const context = piContext(() => true);
+  await handlers.get("session_start")?.({ reason: "startup" }, context);
+  await waitFor(() => requestStates(requests).length === 1);
+
+  handlers.get("session_before_compact")?.({ signal: new AbortController().signal }, context);
+  await waitFor(() => requestStates(requests).length === 2);
+  handlers.get("session_compact")?.({}, context);
+  await waitFor(() => requestStates(requests).length === 3);
+
+  // A cancelled compaction ends through its abort signal only.
+  const cancelled = new AbortController();
+  handlers.get("session_before_compact")?.({ signal: cancelled.signal }, context);
+  await waitFor(() => requestStates(requests).length === 4);
+  cancelled.abort();
+  await waitFor(() => requestStates(requests).length === 5);
+
+  expect(requestStates(requests)).toEqual(["idle", "working", "idle", "working", "idle"]);
+});
+
 test("OMP accepts POSIX and Windows session paths", async () => {
   const { isAbsoluteSessionPath } = await importFresh("./omp/herdr-agent-state.ts");
 
