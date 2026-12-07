@@ -950,9 +950,10 @@ mod shared_ssh_tests {
 
     #[test]
     fn sweep_removes_only_entries_of_exited_processes() {
-        use std::os::unix::net::UnixListener;
+        use std::os::unix::{fs::DirBuilderExt, net::UnixListener};
 
-        let base = std::env::temp_dir().join(format!(
+        // Keep the test socket paths within macOS's sun_path limit.
+        let base = Path::new("/tmp").join(format!(
             "hsw-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
@@ -960,7 +961,7 @@ mod shared_ssh_tests {
                 .map(|elapsed| elapsed.as_nanos())
                 .unwrap_or(0)
         ));
-        std::fs::create_dir_all(&base).unwrap();
+        std::fs::DirBuilder::new().mode(0o700).create(&base).unwrap();
         let dead_dir = base.join("herdr-ssh-1001-0");
         let live_dir = base.join("herdr-ssh-1002-0");
         std::fs::create_dir(&dead_dir).unwrap();
