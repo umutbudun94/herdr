@@ -2247,6 +2247,22 @@ For security, devin should not be run in directories with untrusted content.\n\
     }
 
     #[test]
+    fn claude_named_session_permission_dialog_is_blocked() {
+        // refs #6063: with --name the dialog sits above the named bottom rule.
+        let rule = "\u{2500}".repeat(50);
+        let screen = format!(
+            "\u{25cf} Fetch(https://example.org)\n\n{rule}\n Fetch\n\n   https://example.org\n\n \
+Do you want to allow Claude to fetch this content?\n \u{276f} 1. Yes\n   \
+2. Yes, and don't ask again for example.org\n   \
+3. No, and tell Claude what to do differently (esc)\n{rule} wftest6 \u{2500}\n"
+        );
+        assert_eq!(
+            detect_state(Some(Agent::Claude), &screen),
+            AgentState::Blocked
+        );
+    }
+
+    #[test]
     fn no_agent_returns_unknown() {
         assert_eq!(detect_state(None, "anything"), AgentState::Unknown);
     }
