@@ -1,5 +1,5 @@
 id = "claude"
-version = "2026.12.07.1"
+version = "2026.12.07.2"
 min_engine_version = 2
 updated_at = "2026-12-07T00:00:00Z"
 aliases = ["claude-code"]
@@ -12,6 +12,19 @@ region = "osc_title"
 visible_working = true
 # Braille covers <= 2.1.227; half-circles are the 2.1.228 busy spinner.
 regex = ['^[\x{2800}-\x{28FF}\x{25D0}-\x{25D3}] ']
+
+[[rules]]
+id = "first_run_screen_blocker"
+state = "blocked"
+priority = 960
+# Onboarding screens wait for Enter or a choice; a prompt typed into them is
+# lost (#5888).
+region = "bottom_non_empty_lines(20)"
+visible_blocker = true
+any = [
+  { contains = ["security notes", "press enter to continue"] },
+  { contains = ["choose the text style", "/theme"] },
+]
 
 [[rules]]
 id = "live_turn_working"
