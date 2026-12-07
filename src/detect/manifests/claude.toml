@@ -1,5 +1,5 @@
 id = "claude"
-version = "2026.12.07.2"
+version = "2026.12.07.5"
 min_engine_version = 2
 updated_at = "2026-12-07T00:00:00Z"
 aliases = ["claude-code"]
@@ -145,6 +145,18 @@ all = [
     { line_regex = ['^\s*\x{276F}?\s*Decline\b'] },
   ] },
 ]
+
+[[rules]]
+id = "prompt_box_numbered_dialog"
+state = "blocked"
+# Above live_prompt_box: a session started with --name draws its permission
+# dialogs above the bottom rule that carries the name, inside the region that
+# rule reads as the input box, and "❯ 1. Yes" looks like a prompt (#6063).
+priority = 955
+region = "prompt_box_body"
+visible_blocker = true
+line_regex = ['(?i)^\s*❯\s*1\.\s*yes\b']
+any = [{ line_regex = ['(?i)^\s*2\.\s*(yes|no)\b'] }]
 
 [[rules]]
 id = "live_prompt_box"
