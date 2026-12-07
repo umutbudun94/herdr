@@ -2197,6 +2197,28 @@ For security, devin should not be run in directories with untrusted content.\n\
     }
 
     #[test]
+    fn kimi_folder_trust_prompt_is_blocked() {
+        // refs #6133: Enter on this dialog trusts the folder or quits Kimi.
+        let legacy = "\u{2500}\u{2500}\u{2500}\n Trust this folder?\n\n ~/project\n\n  \u{276f} Don't trust\n    Trust and continue\n\u{2500}\u{2500}\u{2500}\n";
+        let current = "\u{2500}\u{2500}\u{2500}\n Trust this project?\n \u{2191}\u{2193} navigate \u{b7} Enter select \u{b7} Esc exit\n\n ~/project\n\n Trust is remembered for this project, including future project config changes.\n Tool approvals follow your permission settings.\n\n  \u{276f} Trust and continue\n    Exit\n\u{2500}\u{2500}\u{2500}\n";
+        let compact = " Trust this project?\n Enlarge terminal to review sources. Esc exit.\n";
+        for screen in [legacy, current, compact] {
+            assert_eq!(
+                detect_state(Some(Agent::Kimi), screen),
+                AgentState::Blocked,
+                "{screen}"
+            );
+        }
+    }
+
+    #[test]
+    fn grok_sign_in_screen_is_blocked() {
+        // refs #6133: a signed-out Grok waits for a browser approval.
+        let screen = "Sign in to Grok\n\nOpening your browser\u{2026}\nApprove in your browser to finish signing in.\n";
+        assert_eq!(detect_state(Some(Agent::Grok), screen), AgentState::Blocked);
+    }
+
+    #[test]
     fn no_agent_returns_unknown() {
         assert_eq!(detect_state(None, "anything"), AgentState::Unknown);
     }

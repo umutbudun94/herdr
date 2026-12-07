@@ -1,7 +1,7 @@
 id = "grok"
-version = "2026.10.05.1"
+version = "2026.12.07.4"
 min_engine_version = 3
-updated_at = "2026-10-05T00:00:00Z"
+updated_at = "2026-12-07T00:00:00Z"
 aliases = ["grok-build"]
 
 # Evidence: Grok Build 0.2.101 source and 1.0.34 live pane reads.
@@ -28,6 +28,16 @@ aliases = ["grok-build"]
 # Idle footers end with "Ctrl+.:shortcuts" and never contain "Esc:cancel".
 # The startup splash draws its logo with braille characters, so working
 # rules must anchor on the [stop] chip, not on a bare spinner glyph.
+
+# Signed-out start (#6133): the sign-in screen waits for a browser approval
+# and Enter would go to it, so it blocks.
+[[rules]]
+id = "sign_in_blocked"
+state = "blocked"
+priority = 1210
+region = "bottom_non_empty_lines(12)"
+visible_blocker = true
+contains = ["approve in your browser to finish signing in"]
 
 [[rules]]
 id = "osc_title_blocked"
