@@ -2061,6 +2061,31 @@ mod tests {
     // ---- Screen detection routing ----
 
     #[test]
+    fn first_run_screens_are_blocked() {
+        let codex_hooks = "Hooks need review\n\n  Some hooks are new or changed.\n\n\
+\u{203a} 1. Review hooks\n  2. Trust all and continue\n  3. Continue without trusting (hooks won't run)\n";
+        assert_eq!(
+            detect_state(Some(Agent::Codex), codex_hooks),
+            AgentState::Blocked
+        );
+        let codex_model = "Meet a new model\n\n\u{203a} 1. Try new model\n  2. Use existing model\n\n  Press enter to continue\n";
+        assert_eq!(
+            detect_state(Some(Agent::Codex), codex_model),
+            AgentState::Blocked
+        );
+        let claude_notes = " Security notes:\n\n 1. Claude can make mistakes\n 2. Due to prompt injection risks, only use it with code you trust\n\n Press Enter to continue\u{2026}\n";
+        assert_eq!(
+            detect_state(Some(Agent::Claude), claude_notes),
+            AgentState::Blocked
+        );
+        let claude_theme = " Let's get started.\n\n Choose the text style that looks best with your terminal\n To change this later, run /theme\n\n \u{276f} 1. Dark mode\n   2. Light mode\n";
+        assert_eq!(
+            detect_state(Some(Agent::Claude), claude_theme),
+            AgentState::Blocked
+        );
+    }
+
+    #[test]
     fn claude_permission_dialog_stays_blocked_below_a_stray_rule() {
         let rule = "\u{2500}".repeat(60);
         let screen = format!(

@@ -1,5 +1,5 @@
 id = "codex"
-version = "2026.12.07.1"
+version = "2026.12.07.2"
 min_engine_version = 3
 updated_at = "2026-12-07T00:00:00Z"
 
@@ -87,6 +87,19 @@ any = [
   { contains = ["enter to submit all"] },
   { contains = ["allow command?"] },
   { contains = ["All Results", "Filesystem Only", "Plugins"] },
+]
+
+[[rules]]
+id = "first_run_choice_blocker"
+state = "blocked"
+priority = 900
+# First-run and upgrade screens wait for a choice; a prompt typed into them is
+# lost and its Enter picks the default option (#5888). Each needs two options.
+region = "bottom_non_empty_lines(15)"
+visible_blocker = true
+any = [
+  { contains = ["trust all and continue", "continue without trusting"] },
+  { contains = ["try new model", "use existing model"] },
 ]
 
 [[rules]]
