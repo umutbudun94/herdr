@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+- `herdr agent list --status STATUS` lists only agents in the given states, for example `--status blocked` to see which agents are waiting for you.
+- `herdr agent summary` prints a one-line count of agents by state, such as `1 blocked · 2 working · 3 idle`, for shell prompts and status bars. Add `--json` for scripts.
+- `herdr agent wait-all` waits until every agent is idle, done, or blocked, or the states given with `--until`. Use `--timeout MS` to stop waiting.
+- `herdr agent check-manifest PATH` checks a custom agent detection manifest before you install it, and says which agent it covers and where to copy it.
+
 ## [0.9.5] - 2026-10-14
 
 This is a hotfix release for v0.9.4. See the v0.9.4 notes for the full feature release: https://github.com/herdrdev/herdr/releases/tag/v0.9.4

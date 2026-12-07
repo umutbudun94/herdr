@@ -295,6 +295,7 @@ fn validate_machine_command(args: &[String]) -> Result<(), String> {
         "workspace" | "worktree" | "tab" | "pane" | "notification" => true,
         "agent" => {
             subcommand != "attach"
+                && subcommand != "check-manifest"
                 && !(subcommand == "explain"
                     && args[3..]
                         .iter()

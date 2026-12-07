@@ -884,6 +884,48 @@ pub(crate) fn parse_manifest(content: &str) -> Result<AgentManifest, String> {
     Ok(manifest)
 }
 
+/// What `herdr agent check-manifest` learned about a manifest file.
+pub(crate) struct ManifestCheck {
+    pub(crate) id: String,
+    pub(crate) agent: Option<&'static str>,
+    pub(crate) version: Option<String>,
+    pub(crate) rules: usize,
+    pub(crate) install_path: Option<PathBuf>,
+    pub(crate) warnings: Vec<String>,
+}
+
+/// Validates manifest text the same way a local override is validated, without installing it.
+pub(crate) fn check_manifest(content: &str) -> Result<ManifestCheck, String> {
+    let manifest = parse_manifest(content)?;
+    let agent = std::iter::once(manifest.id.as_str())
+        .chain(manifest.aliases.iter().map(String::as_str))
+        .find_map(parse_agent_label);
+    let mut warnings = Vec::new();
+    if agent.is_none() {
+        warnings.push(format!(
+            "id {} and its aliases name no supported agent, so herdr will never load it",
+            manifest.id
+        ));
+    }
+    if manifest
+        .min_engine_version
+        .is_some_and(|min| min > super::manifest_update::MANIFEST_ENGINE_VERSION)
+    {
+        warnings.push(format!(
+            "min_engine_version is newer than this herdr's engine {}",
+            super::manifest_update::MANIFEST_ENGINE_VERSION
+        ));
+    }
+    Ok(ManifestCheck {
+        id: manifest.id.clone(),
+        agent: agent.map(agent_label),
+        version: manifest.version.as_ref().map(ToString::to_string),
+        rules: manifest.rules.len(),
+        install_path: agent.and_then(override_path),
+        warnings,
+    })
+}
+
 pub(crate) fn parse_remote_manifest_for_agent(
     agent: Agent,
     content: &str,
