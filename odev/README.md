@@ -68,7 +68,7 @@
 
 ```mermaid
 flowchart LR
-    A["Açık issue"] --> BLinux'ta üretilebilir<br/>ve test edilebilir mi?
+    A["Açık issue"] --> B{"Linux'ta üretilebilir<br/>ve test edilebilir mi?"}
     B -- Hayır --> X["Gerekçesiyle<br/>kapsam dışı"]
     B -- Evet --> C["Kök neden analizi"]
     C --> D["Önce hatayı yakalayan<br/>regresyon testi"]
@@ -83,7 +83,7 @@ flowchart LR
 3. **Önce test:** Hatayı yakalayan test yazıldı; mümkün olan her durumda testin **eski kodda başarısız, yeni kodda başarılı** olduğu doğrulandı.
 4. **En küçük değişiklik:** Davranış yalnızca hatalı durumda değişti; algılama kuralı değişen ajanların manifest sürümü yükseltildi ki kurulu kopyalar da güncellensin.
 5. **Doğrulama:** Upstream'in kendi CI tarifleri çalıştırıldı (bkz. [6. bölüm](#bolum-6)).
-6. **Commit kuralı:** Her commit tek bir konuyu kapsar, `refs #<issue>` ile issue'ya bağlanır ve açıklayıcı bir gövde içerir (aynı kodu değiştiren iki issue çifti birer commit'te birleştirildi; bkz. [7. bölüm](#bolum-7)).
+6. **Commit kuralı:** Her düzeltme commit'i tek bir konuyu kapsar, `refs #<issue>` ile issue'ya bağlanır ve açıklayıcı bir gövde içerir (aynı kodu değiştiren iki issue çifti birer commit'te birleştirildi; bkz. [7. bölüm](#bolum-7)).
 
 <a id="bolum-4"></a>
 
@@ -340,7 +340,7 @@ Tekil issue'lar kod düzeyinde incelendi (ilgili dosyalar gerekçede belirtilmi�
 | #5877 | ssh FIDO2 istemlerinde çıktı üst üste biniyor | FIDO2 güvenlik anahtarı ve iki ssh sunucusu gerekiyor; PTY tek akış olduğu için sıralama hatası ancak gerçek oturumla yeniden üretilip incelenebilir. |
 | #6283 | Kök /llms.txt yanlış dokümana yönlendiriyor | Dosya herdr.dev web sitesinde; bu depoda llms.txt yok, buradan düzeltilemez. |
 | #6096 | Sarılmış URL'nin ilk satırı kesik açılıyor | Mevcut testler (ilk satırdan tıklama dahil) geçiyor; hata gerçek terminal + tıklama ile yeniden üretilmeli, burada GUI yok. |
-| #5900, #6319 | Kurulum PATH uyarısı, AltGr önek tuşu | Bu issue'lar bu çalışmanın dışında ayrıca ele alındığı için çakışmamak adına dokunulmadı. |
+| #5900, #6319 | Kurulum PATH uyarısı, AltGr önek tuşu | Bu issue'lar için ayrı bir çalışma yürütüldüğünden, çakışmamak adına bu seriye dahil edilmedi. |
 | macOS / Windows | Bu platformlara özel issue'lar (ör. #5599, #6087, #6046) | Linux test ortamında yeniden üretilemiyor ve testle kanıtlanamıyor. |
 | Diğer ajan algılama | Yukarıda düzeltilenler dışındaki Claude, Codex, Pi, Cursor vb. ekran algılama sorunları | Ekran örneği issue'da verilmeyenler, ilgili ajan programı kurulu olmadan doğrulanamıyor. |
 | maintainer-needed | Bakımcı kararı bekleyen issue'lar | Ürün yönü ve tasarım kararı gerektiriyor. |
@@ -372,7 +372,7 @@ Tekil issue'lar kod düzeyinde incelendi (ilgili dosyalar gerekçede belirtilmi�
 ```bash
 git clone https://github.com/umutbudun94/herdr && cd herdr                                        # fork'u indir
 git checkout herdr-fixes                                         # 42 commit'lik seriyi içeren dal
-cargo nextest run                                                # tüm testleri çalıştır (eklenen 67 test dahil)
+cargo nextest run                                                # Rust testleri (eklenen 63 test dahil); 4 Bun testi için: just integration-assets-test
 cargo run -- agent check-manifest src/detect/manifests/claude.toml   # sunucu gerektirmeyen yeni özelliği dene
 ```
 
