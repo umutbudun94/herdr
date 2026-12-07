@@ -1,0 +1,150 @@
+name: herdr-fixes-v14
+
+# Adds the agent list workspace reveal (#5659) and host kitty keyboard (#5786)
+# fixes on top of the published herdr-fixes branch, runs the upstream Linux
+# lint and test recipes, then publishes the branch, the full patch series and
+# the assignment spreadsheet.
+on:
+  push:
+    branches: [apply-fixes]
+    paths: [".github/workflows/herdr-fixes-v14.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  RUST_TOOLCHAIN_VERSION: 1.96.1
+  CARGO_PROFILE_DEV_DEBUG: "1"
+  CARGO_PROFILE_TEST_DEBUG: "1"
+  PATCH_SHA256: 28571b610d074184954d9301799246dbed3f2802e3b155eb68beb22950ba18de
+  EXPECTED_TREE: 10108f33505427c53beff808f38411c4626ddd12
+  XLSX_SHA256: 02d70443a6634fbe2283acd3d6a70e85b1a69bac72893e924469d6b2f7522c8a
+  README_SHA256: 80b8e2268473e39ec5c3bcfd69d979c7c8c86b82e3d15e014b4f721f1b7fcb98
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          fetch-depth: 0
+
+      - name: Apply the new commits onto herdr-fixes
+        id: apply
+        run: |
+          patch="$RUNNER_TEMP/31-32.patch"
+          base64 -d patches14/patch.b64 | gunzip > "$patch"
+          echo "$PATCH_SHA256  $patch" | sha256sum -c -
+          xlsx="$RUNNER_TEMP/herdr-odev-duzeltmeler.xlsx"
+          base64 -d patches14/xlsx.b64 > "$xlsx"
+          echo "$XLSX_SHA256  $xlsx" | sha256sum -c -
+          report="$RUNNER_TEMP/ODEV_README.md"
+          base64 -d patches14/readme.b64 | gunzip > "$report"
+          echo "$README_SHA256  $report" | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b herdr-fixes origin/herdr-fixes
+          git am "$patch"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$EXPECTED_TREE"
+          git log --format='%h %an %s' origin/master..HEAD
+          git format-patch origin/master --stdout > "$RUNNER_TEMP/herdr-fixes.patch"
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # v1
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN_VERSION }}
+          components: rustfmt,clippy
+
+      - name: Install Rust tools
+        uses: taiki-e/install-action@83ac0ad63c0167e6f06796fab0fce28db1bf3db0 # v2.87.22
+        with:
+          tool: just,cargo-nextest
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.3.14
+
+      - name: Install Zig
+        uses: vercel-labs/setup-zig@83c1594f26b86da8a9a8ddd9b5ee5f3af0f96943 # v1.0.2
+        with:
+          version: 0.16.0
+
+      - name: Lint
+        run: just lint
+
+      - name: Tests (all, no fail-fast, retries mark flaky tests)
+        run: |
+          cargo nextest run --locked --no-fail-fast --retries 2 --status-level fail --final-status-level flaky --failure-output final --success-output never
+          just maintenance-test
+          just ui-hot-path-architecture-test
+          just integration-assets-test
+
+      - name: Docs contract tests
+        run: just docs-contract-test
+
+      - name: Docs translation parity
+        run: python3 scripts/docs_translation_parity.py --docs-root docs/next/website/src/content/docs
+
+      - name: Push herdr-fixes branch
+        if: success()
+        run: git push origin herdr-fixes
+
+      - name: Publish the final release
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload herdr-fixes-final \
+            "$RUNNER_TEMP/herdr-fixes.patch" \
+            "$RUNNER_TEMP/herdr-odev-duzeltmeler.xlsx" \
+            --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit herdr-fixes-final --repo "$GITHUB_REPOSITORY" \
+            --notes "Patch series for herdrdev/herdr: fixes #5970 (all bundled Python hooks), #6309, #6276, #5607, #5570, #5778, #5777, #6146, #6145, #6129, #6234, #6259, #6351, #5994, #6291, #6360, #6269, #6270, #5775, #5648, #5934, #5667, #5834, #5744, #5675, #5627, #5767, #5888, #6208, #5659, #5786; documents #5968; adds regression tests for #6344 and #6255. The spreadsheet lists every change with its cause, fix and test evidence. Apply with: git am herdr-fixes.patch"
+          gh release create herdr-fixes-v11 \
+            "$RUNNER_TEMP/herdr-fixes.patch" \
+            "$RUNNER_TEMP/herdr-odev-duzeltmeler.xlsx" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target herdr-fixes \
+            --title "herdr fixes v11 (adds #5659, #5786)" \
+            --notes "Patch series for herdrdev/herdr: fixes #5970 (all bundled Python hooks), #6309, #6276, #5607, #5570, #5778, #5777, #6146, #6145, #6129, #6234, #6259, #6351, #5994, #6291, #6360, #6269, #6270, #5775, #5648, #5934, #5667, #5834, #5744, #5675, #5627, #5767, #5888, #6208, #5659, #5786; documents #5968; adds regression tests for #6344 and #6255. The spreadsheet lists every change with its cause, fix and test evidence. Apply with: git am herdr-fixes.patch"
+
+      - name: Add the report and spreadsheet to master
+        if: success()
+        run: |
+          git checkout -B master origin/master
+          mkdir -p odev
+          cp "$RUNNER_TEMP/herdr-odev-duzeltmeler.xlsx" odev/herdr-odev-duzeltmeler.xlsx
+          python3 - <<'PY'
+          import os, subprocess
+          repo = os.environ["GITHUB_REPOSITORY"]
+          log = subprocess.check_output(
+              ["git", "log", "--reverse", "--format=%H%x09%s", "origin/master..herdr-fixes"],
+              text=True,
+          ).strip().splitlines()
+          rows = ["| # | Commit | Açıklama |", "|---|---|---|"]
+          for i, line in enumerate(log, 1):
+              sha, subject = line.split("\t", 1)
+              subject = subject.replace("|", "\\|")
+              rows.append(f"| {i} | [`{sha[:7]}`](https://github.com/{repo}/commit/{sha}) | {subject} |")
+          report = open(os.environ["RUNNER_TEMP"] + "/ODEV_README.md").read()
+          open("odev/README.md", "w").write(report.replace("<!-- COMMITS -->", "\n".join(rows)))
+          readme = open("README.md").read()
+          marker = "<!-- odev-banner -->"
+          if marker not in readme:
+              banner = (
+                  marker + "\n"
+                  "> **📌 Ödev çalışması — Umut Büdün:** Bu fork, herdrdev/herdr için yapılmış ve CI ile doğrulanmış hata düzeltmelerini içerir. "
+                  "Rapor: [**odev/README.md**](odev/README.md) · "
+                  "Excel: [odev/herdr-odev-duzeltmeler.xlsx](odev/herdr-odev-duzeltmeler.xlsx) · "
+                  f"Kod: [`herdr-fixes`](https://github.com/{repo}/tree/herdr-fixes) dalı · "
+                  f"Yama: [herdr-fixes-final](https://github.com/{repo}/releases/tag/herdr-fixes-final)\n\n"
+              )
+              open("README.md", "w").write(banner + readme)
+          PY
+          git add odev README.md
+          git commit -m "docs: add assignment report and spreadsheet of herdr fixes"
+          git push origin master
