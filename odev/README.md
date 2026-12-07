@@ -20,6 +20,7 @@ Bu klasör, herdr projesinin açık issue'ları üzerinde yapılan hata düzeltm
 | Sonuç | Sayı |
 |---|---|
 | ✅ Düzeltilen hata | **38** |
+| ✨ Yeni özellik (komut satırı) | **4** |
 | 🧪 Regresyon testi eklenen (master'da zaten çözülmüş) | 2 |
 | 📝 Dokümantasyon | 1 |
 | 🔍 İncelenip gerekçesiyle kapsam dışı bırakılan | 22 başlık |
@@ -79,6 +80,19 @@ Bu klasör, herdr projesinin açık issue'ları üzerinde yapılan hata düzeltm
 | 40 | [#6344](https://github.com/herdrdev/herdr/issues/6344) | agent prompt -- işaretini hedef sanıyor | Beklenen davranışı sabitleyen regresyon testleri eklendi. | Testler güncel kodda geçti: hata master'da zaten çözülmüş. |
 | 41 | [#6255](https://github.com/herdrdev/herdr/issues/6255) | Seçenek argümandan önce yazılınca hata | Beklenen davranışı sabitleyen regresyon testleri eklendi (pane ve plugin komutları). | Testler güncel kodda geçti: hata master'da zaten çözülmüş. |
 
+## ✨ Yeni Özellikler
+
+Hataları düzeltirken `herdr agent` komutlarında eksik kalan işleri de fark ettim. Aşağıdaki dört komut tek commit'te (`feat: add agent status filter, summary, wait-all and manifest check`) eklendi; her biri birim testli, İngilizce/Japonca/Çince dokümanlı ve CI'da doğrulandı.
+
+| # | Komut | Ne işe yarar | Test / Kanıt |
+|---|---|---|---|
+| 1 | `herdr agent list --status blocked` | Ajanları duruma göre süzer; hangi ajanların seni beklediğini tek komutla gösterir. Tekrarlanabilir (`--status blocked --status done`). | Ayrıştırma, geçersiz durum reddi ve süzme sonucu test edildi. |
+| 2 | `herdr agent summary [--json]` | Tek satır özet: `1 blocked · 2 working · 3 idle`. Kabuk istemine veya durum çubuğuna konabilir. | Sıralama, sayılar, JSON çıktısı ve boş liste test edildi. |
+| 3 | `herdr agent wait-all [--until STATUS] [--timeout MS]` | Birden çok ajanın hepsi işini bitirene kadar bekler; betiklerde paralel ajan çalıştırmak için. | "Hepsi hazır" koşulu ve seçenekler test edildi. |
+| 4 | `herdr agent check-manifest DOSYA [--json]` | Kendi yazdığın algılama kuralı dosyasını kurmadan doğrular; hangi ajana ait olduğunu ve nereye kopyalanacağını söyler. | Gerçek manifest geçiyor; bilinmeyen id uyarı veriyor; bozuk dosya reddediliyor. |
+
+Tasarım kararları: sunucu ve API protokolü değişmedi, hepsi istemci tarafında `agent.list` yanıtı ve mevcut manifest doğrulaması üzerine kuruldu. Bu yüzden eski sunucularla da çalışırlar ve geriye uyumludurlar. `check-manifest` yerel dosya okuduğu için `--machine` ile uzak makinede çalıştırılamaz (bu da kodda engellendi).
+
 ## 🔗 Commit serisi
 
 Aşağıdaki liste CI tarafından `herdr-fixes` dalından otomatik üretilmiştir.
@@ -124,6 +138,7 @@ Aşağıdaki liste CI tarafından `herdr-fixes` dalından otomatik üretilmişti
 | 37 | [`1f9dfde`](https://github.com/umutbudun94/herdr/commit/1f9dfdefffc3e5e18a6af5997f7fe68417efe226) | fix: block claude permission dialogs in named sessions |
 | 38 | [`e7596ea`](https://github.com/umutbudun94/herdr/commit/e7596ea97307899ad1903d9a82afda327b231a85) | fix: find claude's prompt box under a truncated session name |
 | 39 | [`f2e371e`](https://github.com/umutbudun94/herdr/commit/f2e371e1f68609f7ea4ebecebf0c1c896ac733a2) | fix: block cursor's workspace trust modal |
+| 40 | [`9dbca33`](https://github.com/umutbudun94/herdr/commit/9dbca338dff4e5c8a39f621ebb03ebfca6912cf4) | feat: add agent status filter, summary, wait-all and manifest check |
 
 ## 🔍 İncelenip kapsam dışı bırakılanlar
 
