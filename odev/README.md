@@ -1,6 +1,6 @@
 # herdr — Açık Kaynak Katkı Çalışması
 
-### 38 hata düzeltmesi · 7 yeni özellik · 67 yeni otomatik test · tamamı CI ile doğrulandı
+### 38 hata düzeltmesi · 7 yeni özellik · 67 yeni otomatik test · Zig ve pi'ye 3 yenilik · tamamı CI ile doğrulandı
 
 | | |
 |---|---|
@@ -24,6 +24,7 @@
 9. [Sınırlar ve şeffaflık](#bolum-9)
 10. [Öğrenilenler](#bolum-10)
 11. [Yeniden üretme](#bolum-11)
+12. [Diğer projelere yenilikler: Zig ve pi](#bolum-12)
 
 <a id="bolum-1"></a>
 
@@ -39,6 +40,7 @@
 | 📦 Commit / değişen dosya | 42 commit · 97 dosya · +3.944 / −211 satır |
 | 🌍 Doküman dilleri | İngilizce, Japonca, Çince (çeviri eşliği CI'da kontrol edildi) |
 | 🔍 İncelenip gerekçesiyle bırakılan | 20 issue + 3 grup |
+| 🌐 Diğer projelere yenilik (Zig, pi) | **3** ([ayrıntı](yenilikler/README.md)) |
 
 ### Teslim edilenler
 
@@ -392,3 +394,17 @@ git -c user.name="Ad" -c user.email="e@posta" am herdr-fixes.patch
 | `master` | Upstream `master` + bu rapor ve Excel (`odev/`) |
 | `herdr-fixes` | Tüm değişiklikler: upstream `master` üzerine temiz, 42 commit'lik seri |
 | `apply-fixes` | Teslim/CI dalı: yamaların uygulanıp test edildiği iş akışları |
+
+<a id="bolum-12"></a>
+
+## 12. 🌐 Diğer projelere yenilikler: Zig ve pi
+
+Hocanın listesindeki diğer iki projeye ([Zig](https://codeberg.org/ziglang/zig), [pi](https://pi.dev/)) toplam **3 yenilik** getirildi. Hepsi aynı CI düzeniyle (projenin kendi kontrolleri ve testleri) doğrulandı. Ayrıntılı açıklama, kanıt tabloları ve yamalar [`odev/yenilikler/`](yenilikler/README.md) klasöründe.
+
+| # | Proje | Yenilik | Örnek |
+|---|---|---|---|
+| 1 | Zig | `zig build` yanlış adım adına "did you mean" önerisi + `std.ascii` düzenleme uzaklığı fonksiyonları | `zig build tset` → `did you mean 'test'?` |
+| 2 | pi | Yanlış yazılmış slash komutu modele gönderilmez, en yakın komut önerilir | `/setings` → `Did you mean /settings?` |
+| 3 | pi | `/export oturum.md` ile Markdown transkript | Kullanıcı, yanıt, araç çağrısı ve sonucu okunabilir biçimde |
+
+👉 Ortak fikir: herdr'daki `suggest-rule` gibi, **kullanıcının elle yaptığı düzeltmeyi araca yaptırmak**. Aynı Levenshtein algoritması iki farklı dilde (Zig, TypeScript) ve iki farklı kullanıcı arayüzünde (derleme sistemi, sohbet editörü) uygulandı.

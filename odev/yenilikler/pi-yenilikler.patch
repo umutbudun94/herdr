@@ -1,0 +1,478 @@
+From 436d5d1d4c31a13fae24351d370e803a39a77ad7 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Umut=20B=C3=BCd=C3=BCn?=
+ <umutbudun94@users.noreply.github.com>
+Date: Tue, 8 Dec 2026 22:10:46 +0300
+Subject: [PATCH] feat(coding-agent): Markdown session export and slash command
+ suggestions
+
+- `/export session.md` writes the current branch as a readable Markdown
+  transcript: user turns, replies, tool calls with their arguments as
+  JSON, and collapsible tool results. Thinking is left out, and every
+  fence is longer than any backtick run in its content so tool output
+  cannot break the document.
+- A mistyped slash command such as `/setings` used to reach the model
+  as a prompt. The editor now suggests the closest built-in, prompt
+  template, extension or skill command (Levenshtein distance, one edit
+  for words up to four letters, two for longer ones) and keeps the
+  text; pressing Enter again sends it as written. Paths such as
+  `/etc/hosts` and known commands are never flagged.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018Vad4ZQkAzPTApy5bzUqM7
+---
+ packages/coding-agent/CHANGELOG.md            |  2 +
+ packages/coding-agent/docs/sessions.md        |  2 +-
+ packages/coding-agent/docs/slash-commands.md  |  2 +-
+ packages/coding-agent/docs/usage.md           |  2 +-
+ .../coding-agent/src/core/agent-session.ts    |  7 +-
+ .../coding-agent/src/core/session-export.ts   | 86 ++++++++++++++++++-
+ .../coding-agent/src/core/slash-commands.ts   | 44 +++++++++-
+ .../src/modes/interactive/interactive-mode.ts | 31 ++++++-
+ .../coding-agent/test/export-markdown.test.ts | 76 ++++++++++++++++
+ .../test/slash-command-suggestions.test.ts    | 44 ++++++++++
+ 10 files changed, 289 insertions(+), 7 deletions(-)
+ create mode 100644 packages/coding-agent/test/export-markdown.test.ts
+ create mode 100644 packages/coding-agent/test/slash-command-suggestions.test.ts
+
+diff --git a/packages/coding-agent/CHANGELOG.md b/packages/coding-agent/CHANGELOG.md
+index f36a71d42..1eec0f8cb 100644
+--- a/packages/coding-agent/CHANGELOG.md
++++ b/packages/coding-agent/CHANGELOG.md
+@@ -4,6 +4,8 @@
+ 
+ ### Added
+ 
++- `/export session.md` writes the current branch as a readable Markdown transcript: user turns, replies, tool calls with their arguments, and collapsible tool results. Thinking is left out
++- A mistyped slash command such as `/setings` is no longer sent to the model as a prompt: Pi suggests the closest built-in, prompt template, extension, or skill command, and pressing Enter again sends the text as written
+ - `pi.getAllTools()` reports each tool's `outputSchema`
+ - Codemode scripts can call `api(...)`: a namespace's signatures (an index of its tools when large), tools by name in any spelling (`github`, `mcp__github__get_me`, `github.get_me`), or a search (`{ query, namespace? }`), as compact TypeScript
+ - `models.json` `compat.supportsTemperature` accepts `"effort-none"`, which sends `temperature` only when the request's reasoning effort is `none` on `openai-completions`, `openai-responses`, and `azure-openai-responses`, and means `false` on other APIs. See [models-configuration.md](docs/models-configuration.md)
+diff --git a/packages/coding-agent/docs/sessions.md b/packages/coding-agent/docs/sessions.md
+index 83eec12b1..892f5d54f 100644
+--- a/packages/coding-agent/docs/sessions.md
++++ b/packages/coding-agent/docs/sessions.md
+@@ -71,7 +71,7 @@ Use `--no-session` for an ephemeral run. An ephemeral session cannot be resumed
+ 
+ ## Export or share a session
+ 
+-Use `/export` to write the current session as HTML or JSONL. Use `/share` to upload it and get a viewer link. By default, Pi uses a Radius artifact when Radius authentication is configured; otherwise, it uses a private GitHub gist. Set [`sessionShareDestination`](settings.md#sessions-and-context) to `gist` or `radius` to force one destination.
++Use `/export` to write the current session as HTML, JSONL, or Markdown (`/export session.md`). Use `/share` to upload it and get a viewer link. By default, Pi uses a Radius artifact when Radius authentication is configured; otherwise, it uses a private GitHub gist. Set [`sessionShareDestination`](settings.md#sessions-and-context) to `gist` or `radius` to force one destination.
+ 
+ Review exported or shared sessions first. They can contain prompts, model responses, tool arguments, command output, file contents, and extension messages.
+ 
+diff --git a/packages/coding-agent/docs/slash-commands.md b/packages/coding-agent/docs/slash-commands.md
+index cb534a363..97aae47a1 100644
+--- a/packages/coding-agent/docs/slash-commands.md
++++ b/packages/coding-agent/docs/slash-commands.md
+@@ -35,7 +35,7 @@ Extensions, prompt templates, and skills can add commands. The command menu in P
+ | Command | Description |
+ |---|---|
+ | `/copy` | Copy the last assistant message |
+-| `/export [path]` | Export the session as HTML or JSONL |
++| `/export [path]` | Export the session as HTML, JSONL, or Markdown (`.md`) |
+ | `/share` | Upload the session and return a viewer link |
+ | `/bug [description]` | Prepare a private bug report for the Pi developers |
+ 
+diff --git a/packages/coding-agent/docs/usage.md b/packages/coding-agent/docs/usage.md
+index 19a6da936..97d2f1c09 100644
+--- a/packages/coding-agent/docs/usage.md
++++ b/packages/coding-agent/docs/usage.md
+@@ -77,7 +77,7 @@ Use `!!` when you want to run a command without sending its output to the model.
+ 
+ ## Copy, export, or share results
+ 
+-Press `Ctrl+X` or run `/copy` to copy the last assistant response. Use `/export` to save the session as HTML or JSONL.
++Press `Ctrl+X` or run `/copy` to copy the last assistant response. Use `/export` to save the session as HTML, JSONL, or Markdown. Mistyped commands such as `/setings` are not sent to the model: Pi suggests the closest command, and pressing Enter again sends the text as written.
+ 
+ Use `/share` to upload the session and get a viewer link. By default, Radius authentication makes the artifact visible to your Radius organization; otherwise, Pi creates a private GitHub gist through the GitHub CLI. The [`sessionShareDestination`](settings.md#sessions-and-context) setting can force either destination. Review the session first because it can contain prompts, tool output, file contents, and credentials exposed during the conversation.
+ 
+diff --git a/packages/coding-agent/src/core/agent-session.ts b/packages/coding-agent/src/core/agent-session.ts
+index 97ea8342d..5eee8f2d0 100644
+--- a/packages/coding-agent/src/core/agent-session.ts
++++ b/packages/coding-agent/src/core/agent-session.ts
+@@ -122,7 +122,7 @@ import type { ModelRuntime } from "./model-runtime.ts";
+ import { NestedToolCallRunner } from "./nested-tool-calls.ts";
+ import { expandPromptTemplate, type PromptTemplate } from "./prompt-templates.ts";
+ import type { ResourceExtensionPaths, ResourceLoader } from "./resource-loader.ts";
+-import { exportSessionToJsonl } from "./session-export.ts";
++import { exportSessionToJsonl, exportSessionToMarkdown } from "./session-export.ts";
+ import {
+ 	type BranchSummaryEntry,
+ 	type CompactionEntry,
+@@ -4533,6 +4533,11 @@ export class AgentSession {
+ 		return exportSessionToJsonl(this.sessionManager, outputPath);
+ 	}
+ 
++	/** Write the current branch as a readable Markdown transcript and return its path. */
++	exportToMarkdown(outputPath?: string): string {
++		return exportSessionToMarkdown(this.sessionManager, outputPath);
++	}
++
+ 	/**
+ 	 * Ask the current model to describe what went wrong in this session for a bug report.
+ 	 * Used when the user declines to share the transcript itself.
+diff --git a/packages/coding-agent/src/core/session-export.ts b/packages/coding-agent/src/core/session-export.ts
+index 878446ae5..0d1d45e29 100644
+--- a/packages/coding-agent/src/core/session-export.ts
++++ b/packages/coding-agent/src/core/session-export.ts
+@@ -1,7 +1,12 @@
+ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+ import { dirname } from "node:path";
+ import { resolvePath } from "../utils/paths.ts";
+-import { CURRENT_SESSION_VERSION, type SessionHeader, type SessionManager } from "./session-manager.ts";
++import {
++	CURRENT_SESSION_VERSION,
++	type SessionEntry,
++	type SessionHeader,
++	type SessionManager,
++} from "./session-manager.ts";
+ 
+ type TrailingEntries = (parentId: string | null, timestamp: string) => readonly object[];
+ 
+@@ -43,3 +48,82 @@ export function exportSessionToJsonl(
+ 	writeFileSync(filePath, serializeSessionBranch(sessionManager, createTrailingEntries));
+ 	return filePath;
+ }
++
++/** A fenced code block whose fence is longer than any backtick run inside `text`, so the text cannot close it. */
++function fenced(text: string, language = ""): string {
++	const longestRun = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
++	const fence = "`".repeat(Math.max(3, longestRun + 1));
++	return `${fence}${language}\n${text}\n${fence}`;
++}
++
++type MarkdownContent = string | ReadonlyArray<{ type: string; text?: string; mimeType?: string }>;
++
++/** Text blocks joined in order; images become a placeholder because Markdown cannot embed their data portably. */
++function markdownContent(content: MarkdownContent): string {
++	if (typeof content === "string") return content;
++	return content
++		.map((block) => {
++			if (block.type === "text") return block.text ?? "";
++			if (block.type === "image") return `*[image: ${block.mimeType ?? "unknown type"}]*`;
++			return "";
++		})
++		.filter((part) => part.length > 0)
++		.join("\n\n");
++}
++
++/** One Markdown section per conversation entry; entries without readable content render as nothing. */
++function markdownForEntry(entry: SessionEntry): string | undefined {
++	if (entry.type === "compaction") return `> **Earlier context compacted:** ${entry.summary}`;
++	if (entry.type === "branch_summary") return `> **Branch summary:** ${entry.summary}`;
++	if (entry.type !== "message") return undefined;
++	const message = entry.message;
++	switch (message.role) {
++		case "user":
++			return `## User\n\n${markdownContent(message.content)}`;
++		case "assistant": {
++			const parts = message.content.map((block) => {
++				if (block.type === "text") return block.text;
++				if (block.type === "toolCall") {
++					return `**Tool call:** \`${block.name}\`\n\n${fenced(JSON.stringify(block.arguments, null, 2), "json")}`;
++				}
++				// Thinking stays out: it is often long, sometimes redacted, and not part of the visible reply.
++				return "";
++			});
++			const body = parts.filter((part) => part.length > 0).join("\n\n");
++			return body ? `## Assistant\n\n${body}` : undefined;
++		}
++		case "toolResult": {
++			const status = message.isError ? "error" : "result";
++			return `<details>\n<summary>Tool ${status}: ${message.toolName}</summary>\n\n${fenced(markdownContent(message.content))}\n\n</details>`;
++		}
++		case "bashExecution":
++			return `**Shell:** \`${message.command}\` (exit ${message.exitCode ?? "unknown"})\n\n${fenced(message.output)}`;
++		default:
++			return undefined;
++	}
++}
++
++/** Render the current session branch as a readable Markdown transcript. */
++export function serializeSessionBranchMarkdown(sessionManager: SessionManager): string {
++	const sections = [
++		`# Pi session ${sessionManager.getSessionId()}`,
++		`- Working directory: \`${sessionManager.getCwd()}\`\n- Exported: ${new Date().toISOString()}`,
++	];
++	for (const entry of sessionManager.getBranch()) {
++		const section = markdownForEntry(entry);
++		if (section) sections.push(section);
++	}
++	return `${sections.join("\n\n")}\n`;
++}
++
++/** Write the current session branch as a Markdown transcript. */
++export function exportSessionToMarkdown(sessionManager: SessionManager, outputPath?: string): string {
++	const filePath = resolvePath(
++		outputPath ?? `session-${new Date().toISOString().replace(/[:.]/g, "-")}.md`,
++		process.cwd(),
++	);
++	const dir = dirname(filePath);
++	if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
++	writeFileSync(filePath, serializeSessionBranchMarkdown(sessionManager));
++	return filePath;
++}
+diff --git a/packages/coding-agent/src/core/slash-commands.ts b/packages/coding-agent/src/core/slash-commands.ts
+index 97b2caa6f..b211fdcd6 100644
+--- a/packages/coding-agent/src/core/slash-commands.ts
++++ b/packages/coding-agent/src/core/slash-commands.ts
+@@ -22,7 +22,7 @@ export const BUILTIN_SLASH_COMMANDS: ReadonlyArray<BuiltinSlashCommand> = [
+ 	{ name: "tree", description: "Navigate session tree (switch branches)" },
+ 	{ name: "thinking", description: "Set thinking level", argumentHint: "<level>" },
+ 	{ name: "scoped-models", description: "Enable/disable models for Ctrl+P cycling" },
+-	{ name: "export", description: "Export session (HTML default, or specify path: .html/.jsonl)" },
++	{ name: "export", description: "Export session (HTML default, or specify path: .html/.jsonl/.md)" },
+ 	{ name: "import", description: "Import a JSONL session, preserving its ID and working directory" },
+ 	{ name: "share", description: "Share session via a Radius artifact or a GitHub gist" },
+ 	{ name: "bug", description: "Report a bug to the Pi developers", argumentHint: "<description>" },
+@@ -42,3 +42,45 @@ export const BUILTIN_SLASH_COMMANDS: ReadonlyArray<BuiltinSlashCommand> = [
+ 	{ name: "reload", description: "Reload keybindings, extensions, skills, prompts, themes, and context files" },
+ 	{ name: "quit", description: `Quit ${APP_NAME}` },
+ ];
++
++/** Levenshtein distance: the fewest single-character inserts, deletes, or substitutions turning `a` into `b`. */
++export function editDistance(a: string, b: string): number {
++	if (a === b) return 0;
++	if (a.length === 0) return b.length;
++	if (b.length === 0) return a.length;
++	let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
++	for (let i = 1; i <= a.length; i++) {
++		const current = [i];
++		for (let j = 1; j <= b.length; j++) {
++			const substitution = previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1);
++			current.push(Math.min(previous[j] + 1, current[j - 1] + 1, substitution));
++		}
++		previous = current;
++	}
++	return previous[b.length];
++}
++
++/** Command words that look like a mistyped slash command, not a path such as `/usr/bin` or `/`. */
++const SLASH_COMMAND_WORD = /^[a-z][a-z0-9:_-]*$/i;
++
++/**
++ * Returns the known command a mistyped slash command most likely meant (`/setings` → `settings`),
++ * or undefined when the text is not a slash command, names a known command, or is too far from every one.
++ */
++export function suggestSlashCommand(text: string, knownNames: readonly string[]): string | undefined {
++	if (!text.startsWith("/")) return undefined;
++	const spaceIndex = text.search(/\s/);
++	const word = (spaceIndex === -1 ? text.slice(1) : text.slice(1, spaceIndex)).toLowerCase();
++	if (!SLASH_COMMAND_WORD.test(word)) return undefined;
++	if (knownNames.some((name) => name.toLowerCase() === word)) return undefined;
++	// Short words allow one edit and longer ones two, so `/new` never turns into `/fork`.
++	const maxDistance = word.length <= 4 ? 1 : 2;
++	let best: { name: string; distance: number } | undefined;
++	for (const name of knownNames) {
++		const distance = editDistance(word, name.toLowerCase());
++		if (distance <= maxDistance && (!best || distance < best.distance)) {
++			best = { name, distance };
++		}
++	}
++	return best?.name;
++}
+diff --git a/packages/coding-agent/src/modes/interactive/interactive-mode.ts b/packages/coding-agent/src/modes/interactive/interactive-mode.ts
+index d0b9f3d04..6151d2a8d 100644
+--- a/packages/coding-agent/src/modes/interactive/interactive-mode.ts
++++ b/packages/coding-agent/src/modes/interactive/interactive-mode.ts
+@@ -129,7 +129,7 @@ import {
+ 	type UsageEntry,
+ } from "../../core/session-manager.ts";
+ import type { FullscreenExitOutput, TuiMode } from "../../core/settings-manager.ts";
+-import { BUILTIN_SLASH_COMMANDS } from "../../core/slash-commands.ts";
++import { BUILTIN_SLASH_COMMANDS, suggestSlashCommand } from "../../core/slash-commands.ts";
+ import { getSourcePackageKey, type SourceInfo } from "../../core/source-info.ts";
+ import { withBuiltInRenderers } from "../../core/tools/renderers/index.ts";
+ import type { TruncationResult } from "../../core/tools/truncate.ts";
+@@ -651,6 +651,8 @@ export class InteractiveMode {
+ 
+ 	// Skill commands: command name -> skill file path
+ 	private skillCommands = new Map<string, string>();
++	/** Text that last got a "did you mean" suggestion; submitting it again sends it unchanged. */
++	private lastSlashSuggestionText: string | undefined;
+ 
+ 	// Agent subscription unsubscribe function
+ 	private unsubscribe?: () => void;
+@@ -3605,6 +3607,21 @@ export class InteractiveMode {
+ 				}
+ 			}
+ 
++			// A mistyped command would otherwise reach the model as a prompt. Suggest the closest command
++			// once; submitting the same text again sends it as written.
++			if (text.startsWith("/") && text !== this.lastSlashSuggestionText) {
++				const suggestion = suggestSlashCommand(text, this.getKnownSlashCommandNames());
++				if (suggestion) {
++					this.lastSlashSuggestionText = text;
++					this.showWarning(
++						`Unknown command. Did you mean /${suggestion}? Press Enter again to send it as a message.`,
++					);
++					this.editor.setText(text);
++					return;
++				}
++			}
++			this.lastSlashSuggestionText = undefined;
++
+ 			// Queue input during compaction (extension commands execute immediately)
+ 			if (this.session.isCompacting) {
+ 				if (this.isExtensionCommand(text)) {
+@@ -5098,6 +5115,15 @@ export class InteractiveMode {
+ 		this.showStatus("Queued message for after compaction");
+ 	}
+ 
++	/** Names of every slash command the editor accepts: built-in, prompt template, extension, and skill commands. */
++	private getKnownSlashCommandNames(): string[] {
++		const names = BUILTIN_SLASH_COMMANDS.map((command) => command.name);
++		names.push(...this.session.promptTemplates.map((template) => template.name));
++		names.push(...this.session.extensionRunner.getRegisteredCommands().map((command) => command.invocationName));
++		names.push(...this.skillCommands.keys());
++		return names;
++	}
++
+ 	private isExtensionCommand(text: string): boolean {
+ 		if (!text.startsWith("/")) return false;
+ 
+@@ -6868,6 +6894,9 @@ export class InteractiveMode {
+ 			if (outputPath?.endsWith(".jsonl")) {
+ 				const filePath = this.session.exportToJsonl(outputPath);
+ 				this.showStatus(`Session exported to: ${filePath}`);
++			} else if (outputPath?.endsWith(".md")) {
++				const filePath = this.session.exportToMarkdown(outputPath);
++				this.showStatus(`Session exported to: ${filePath}`);
+ 			} else {
+ 				const filePath = await this.session.exportToHtml(outputPath, {
+ 					themeName: theme.name,
+diff --git a/packages/coding-agent/test/export-markdown.test.ts b/packages/coding-agent/test/export-markdown.test.ts
+new file mode 100644
+index 000000000..4ca1f22df
+--- /dev/null
++++ b/packages/coding-agent/test/export-markdown.test.ts
+@@ -0,0 +1,76 @@
++import { mkdtempSync, readFileSync, rmSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import type { AssistantMessage, ToolResultMessage } from "@earendil-works/pi-ai/compat";
++import { afterEach, describe, expect, it } from "vitest";
++import { exportSessionToMarkdown, serializeSessionBranchMarkdown } from "../src/core/session-export.ts";
++import { SessionManager } from "../src/core/session-manager.ts";
++import { assistantMsg, userMsg } from "./utilities.ts";
++
++describe("Markdown session export", () => {
++	const tempDirs: string[] = [];
++
++	afterEach(() => {
++		for (const tempDir of tempDirs.splice(0)) {
++			rmSync(tempDir, { recursive: true, force: true });
++		}
++	});
++
++	function sessionWithToolCall(): SessionManager {
++		const tempDir = mkdtempSync(join(tmpdir(), "pi-markdown-export-"));
++		tempDirs.push(tempDir);
++		const sessionManager = SessionManager.inMemory(tempDir);
++		sessionManager.appendMessage(userMsg("List the files"));
++		const toolCall: AssistantMessage = {
++			...assistantMsg(""),
++			content: [
++				{ type: "thinking", thinking: "private reasoning" },
++				{ type: "toolCall", id: "call-1", name: "bash", arguments: { command: "ls" } },
++			],
++			stopReason: "toolUse",
++		};
++		sessionManager.appendMessage(toolCall);
++		const result: ToolResultMessage = {
++			role: "toolResult",
++			toolCallId: "call-1",
++			toolName: "bash",
++			content: [{ type: "text", text: "README.md\n```fence```" }],
++			isError: false,
++			timestamp: Date.now(),
++		};
++		sessionManager.appendMessage(result);
++		sessionManager.appendMessage(assistantMsg("There is one file: README.md"));
++		return sessionManager;
++	}
++
++	it("renders user turns, replies, tool calls, and tool results in order", () => {
++		const markdown = serializeSessionBranchMarkdown(sessionWithToolCall());
++
++		expect(markdown.startsWith("# Pi session ")).toBe(true);
++		const user = markdown.indexOf("## User\n\nList the files");
++		const call = markdown.indexOf('**Tool call:** `bash`\n\n```json\n{\n  "command": "ls"\n}\n```');
++		const result = markdown.indexOf("<summary>Tool result: bash</summary>");
++		const reply = markdown.indexOf("## Assistant\n\nThere is one file: README.md");
++		expect(user).toBeGreaterThan(0);
++		expect(call).toBeGreaterThan(user);
++		expect(result).toBeGreaterThan(call);
++		expect(reply).toBeGreaterThan(result);
++	});
++
++	it("leaves out thinking and keeps backticks in tool output inside a longer fence", () => {
++		const markdown = serializeSessionBranchMarkdown(sessionWithToolCall());
++
++		expect(markdown).not.toContain("private reasoning");
++		expect(markdown).toContain("````\nREADME.md\n```fence```\n````");
++	});
++
++	it("writes the transcript to the given .md path", () => {
++		const sessionManager = sessionWithToolCall();
++		const outputPath = join(tempDirs[0], "out", "session.md");
++
++		const filePath = exportSessionToMarkdown(sessionManager, outputPath);
++
++		expect(filePath).toBe(outputPath);
++		expect(readFileSync(filePath, "utf8")).toContain("## Assistant\n\nThere is one file: README.md");
++	});
++});
+diff --git a/packages/coding-agent/test/slash-command-suggestions.test.ts b/packages/coding-agent/test/slash-command-suggestions.test.ts
+new file mode 100644
+index 000000000..db845a542
+--- /dev/null
++++ b/packages/coding-agent/test/slash-command-suggestions.test.ts
+@@ -0,0 +1,44 @@
++import { describe, expect, it } from "vitest";
++import { BUILTIN_SLASH_COMMANDS, editDistance, suggestSlashCommand } from "../src/core/slash-commands.ts";
++
++const builtinNames = BUILTIN_SLASH_COMMANDS.map((command) => command.name);
++
++describe("editDistance", () => {
++	it("counts single-character inserts, deletes, and substitutions", () => {
++		expect(editDistance("", "")).toBe(0);
++		expect(editDistance("tree", "tree")).toBe(0);
++		expect(editDistance("", "new")).toBe(3);
++		expect(editDistance("setings", "settings")).toBe(1);
++		expect(editDistance("kitten", "sitting")).toBe(3);
++		expect(editDistance("modle", "model")).toBe(2);
++	});
++});
++
++describe("suggestSlashCommand", () => {
++	it("suggests the closest built-in command for a typo", () => {
++		expect(suggestSlashCommand("/setings", builtinNames)).toBe("settings");
++		expect(suggestSlashCommand("/exprot session.md", builtinNames)).toBe("export");
++		expect(suggestSlashCommand("/modle anthropic/claude", builtinNames)).toBe("model");
++		expect(suggestSlashCommand("/QUITT", builtinNames)).toBe("quit");
++	});
++
++	it("leaves known commands, paths, and ordinary text alone", () => {
++		expect(suggestSlashCommand("/settings", builtinNames)).toBeUndefined();
++		expect(suggestSlashCommand("/model anthropic/claude", builtinNames)).toBeUndefined();
++		expect(suggestSlashCommand("/etc/hosts dosyasını oku", builtinNames)).toBeUndefined();
++		expect(suggestSlashCommand("/", builtinNames)).toBeUndefined();
++		expect(suggestSlashCommand("fix the /setings typo", builtinNames)).toBeUndefined();
++		expect(suggestSlashCommand("/refactor-everything", builtinNames)).toBeUndefined();
++	});
++
++	it("allows only one edit for short words", () => {
++		expect(suggestSlashCommand("/nwe", builtinNames)).toBeUndefined();
++		expect(suggestSlashCommand("/ne", builtinNames)).toBe("new");
++	});
++
++	it("includes prompt templates, extension, and skill commands", () => {
++		const names = [...builtinNames, "review-pr", "skill:pdf"];
++		expect(suggestSlashCommand("/reveiw-pr", names)).toBe("review-pr");
++		expect(suggestSlashCommand("/skill:pfd", names)).toBe("skill:pdf");
++	});
++});
+-- 
+2.56.1
+

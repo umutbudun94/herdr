@@ -1,0 +1,117 @@
+From 8b1acb79cd3f18ff40c4ea058eae65eff541cfe0 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Umut=20B=C3=BCd=C3=BCn?=
+ <umutbudun94@users.noreply.github.com>
+Date: Tue, 8 Dec 2026 19:38:02 +0000
+Subject: [PATCH] build: suggest the closest step for an unknown step name
+
+`zig build tset` used to stop with only "no such step: tset". The
+maker now suggests the closest top-level step within two edits:
+
+    no such step: tset; did you mean 'test'?
+
+Without a close match the message is unchanged.
+
+This adds two general helpers to std.ascii:
+- editDistanceIgnoreCase: Levenshtein distance, ASCII
+  case-insensitive, using one row of b.len + 1 counters.
+- closestMatchIgnoreCase: index of the closest candidate within
+  max_distance edits, or null.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018Vad4ZQkAzPTApy5bzUqM7
+---
+ lib/compiler/Maker.zig |  5 ++++
+ lib/std/ascii.zig      | 64 ++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 69 insertions(+)
+
+diff --git a/lib/compiler/Maker.zig b/lib/compiler/Maker.zig
+index c35e4846b..63da37a8c 100644
+--- a/lib/compiler/Maker.zig
++++ b/lib/compiler/Maker.zig
+@@ -2713,6 +2713,11 @@ fn resolveTopLevelSteps(maker: *Maker, step_names: []const []const u8) ![]const
+         const step_name = step_names[step_names.len - i - 1];
+         const s = maker.scanned_config.top_level_steps.get(step_name) orelse {
+             log.info("to list available steps: zig build -l", .{});
++            // Suggest the closest step when the name was mistyped, such as `zig build tset`.
++            const known_steps = maker.scanned_config.top_level_steps.keys();
++            if (std.ascii.closestMatchIgnoreCase(gpa, step_name, known_steps, 2) catch null) |index| {
++                fatal("no such step: {s}; did you mean '{s}'?", .{ step_name, known_steps[index] });
++            }
+             fatal("no such step: {s}", .{step_name});
+         };
+         result.putAssumeCapacity(s, {});
+diff --git a/lib/std/ascii.zig b/lib/std/ascii.zig
+index 90fce8cb5..df5c6b6e3 100644
+--- a/lib/std/ascii.zig
++++ b/lib/std/ascii.zig
+@@ -524,3 +524,67 @@ test hexEscape {
+     try std.testing.expectFmt("abc 123", "{f}", .{hexEscape("abc 123", .upper)});
+     try std.testing.expectFmt("ab\\xFFc", "{f}", .{hexEscape("ab\xffc", .upper)});
+ }
++
++/// Returns the Levenshtein distance between `a` and `b`: the fewest single-byte
++/// insertions, deletions, or substitutions that turn one into the other.
++/// Letters are compared ASCII case-insensitively, which suits identifiers and
++/// command names. Allocates one row of `b.len + 1` counters with `gpa` and frees
++/// it before returning.
++pub fn editDistanceIgnoreCase(gpa: std.mem.Allocator, a: []const u8, b: []const u8) std.mem.Allocator.Error!usize {
++    const row = try gpa.alloc(usize, b.len + 1);
++    defer gpa.free(row);
++    for (row, 0..) |*cell, j| cell.* = j;
++    for (a, 1..) |a_char, i| {
++        // `diagonal` holds the previous row's value one column to the left.
++        var diagonal = row[0];
++        row[0] = i;
++        for (b, 1..) |b_char, j| {
++            const above = row[j];
++            const cost: usize = @intFromBool(toLower(a_char) != toLower(b_char));
++            row[j] = @min(above + 1, row[j - 1] + 1, diagonal + cost);
++            diagonal = above;
++        }
++    }
++    return row[b.len];
++}
++
++/// Returns the index of the candidate closest to `needle` by
++/// `editDistanceIgnoreCase`, or null when none is within `max_distance` edits.
++/// Ties go to the earliest candidate. Useful for "did you mean" hints after an
++/// unknown name.
++pub fn closestMatchIgnoreCase(
++    gpa: std.mem.Allocator,
++    needle: []const u8,
++    candidates: []const []const u8,
++    max_distance: usize,
++) std.mem.Allocator.Error!?usize {
++    var best: ?usize = null;
++    var best_distance: usize = max_distance + 1;
++    for (candidates, 0..) |candidate, index| {
++        const distance = try editDistanceIgnoreCase(gpa, needle, candidate);
++        if (distance < best_distance) {
++            best = index;
++            best_distance = distance;
++        }
++    }
++    return best;
++}
++
++test editDistanceIgnoreCase {
++    const gpa = std.testing.allocator;
++    try std.testing.expectEqual(@as(usize, 0), try editDistanceIgnoreCase(gpa, "", ""));
++    try std.testing.expectEqual(@as(usize, 3), try editDistanceIgnoreCase(gpa, "", "abc"));
++    try std.testing.expectEqual(@as(usize, 3), try editDistanceIgnoreCase(gpa, "abc", ""));
++    try std.testing.expectEqual(@as(usize, 0), try editDistanceIgnoreCase(gpa, "Test", "tEST"));
++    try std.testing.expectEqual(@as(usize, 3), try editDistanceIgnoreCase(gpa, "kitten", "sitting"));
++    try std.testing.expectEqual(@as(usize, 2), try editDistanceIgnoreCase(gpa, "tset", "test"));
++}
++
++test closestMatchIgnoreCase {
++    const gpa = std.testing.allocator;
++    const steps = [_][]const u8{ "install", "uninstall", "run", "test", "docs" };
++    try std.testing.expectEqual(@as(?usize, 3), try closestMatchIgnoreCase(gpa, "tset", &steps, 2));
++    try std.testing.expectEqual(@as(?usize, 0), try closestMatchIgnoreCase(gpa, "INSTAL", &steps, 2));
++    try std.testing.expectEqual(@as(?usize, null), try closestMatchIgnoreCase(gpa, "benchmark", &steps, 2));
++    try std.testing.expectEqual(@as(?usize, null), try closestMatchIgnoreCase(gpa, "tset", &steps, 1));
++}
+-- 
+2.56.1
+
