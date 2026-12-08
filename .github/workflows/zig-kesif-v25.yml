@@ -1,0 +1,23 @@
+name: zig-kesif-v25
+
+# Read-only discovery: shows how the current Zig build maker reports an unknown top-level step.
+on:
+  push:
+    branches: [apply-fixes]
+    paths: [".github/workflows/zig-kesif-v25.yml"]
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Show the step lookup in Maker.zig
+        run: |
+          git clone -q --filter=blob:none --no-checkout https://codeberg.org/ziglang/zig zig
+          cd zig
+          git checkout -q 1261d08ff
+          echo '=== Maker.zig 2690-2740'
+          sed -n '2690,2740p' lib/compiler/Maker.zig
+          echo '=== imports'
+          sed -n '1,40p' lib/compiler/Maker.zig | grep -n 'import\|^const'
+          echo '=== fatal helpers'
+          grep -n 'fn fatal' lib/compiler/Maker.zig | head
