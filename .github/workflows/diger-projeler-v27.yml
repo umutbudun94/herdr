@@ -1,0 +1,468 @@
+name: diger-projeler-v27
+
+# Adds three innovations to the other projects in the assignment (Zig and pi), runs each
+# project's own checks and tests on a clean machine, then publishes the patches, the
+# report section and the spreadsheet sheet.
+on:
+  push:
+    branches: [apply-fixes]
+    paths: [".github/workflows/diger-projeler-v27.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PI_BASE: 475d8087b4cb7d3f1caba5da0a9e720b40a4ee2a
+  PI_PATCH_SHA256: efc913c11d303f383a53d7d32d0f71f2a79cce7fb0ea1b9543ffd014f57851d7
+  BASE_README_SHA256: 0f954c51fc2385a4e08f74fa8c900cc841121c13fe645ed9c3d3b7879c1560e2
+  BASE_XLSX_SHA256: e287b2349c3ebf8080527bd112a12409ec05560c632950b687f1ca5551fa122d
+  GIT_AUTHOR_NAME: Umut Büdün
+  GIT_AUTHOR_EMAIL: umutbudun94@users.noreply.github.com
+  GIT_COMMITTER_NAME: Umut Büdün
+  GIT_COMMITTER_EMAIL: umutbudun94@users.noreply.github.com
+
+jobs:
+  pi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout patches
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+
+      - name: Clone pi at the base commit and apply the patch
+        run: |
+          base64 -d patches26/pi.b64 | gunzip > "$RUNNER_TEMP/pi.patch"
+          echo "$PI_PATCH_SHA256  $RUNNER_TEMP/pi.patch" | sha256sum -c -
+          git clone --filter=blob:none https://github.com/earendil-works/pi "$RUNNER_TEMP/pi"
+          cd "$RUNNER_TEMP/pi"
+          git checkout "$PI_BASE"
+          git am "$RUNNER_TEMP/pi.patch"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fd-find ripgrep
+          sudo ln -s $(which fdfind) /usr/local/bin/fd
+
+      - name: Install, build and format
+        working-directory: ${{ runner.temp }}/pi
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          # pi's check formats with Biome first; fold any formatting into the commit.
+          node scripts/biome-check.mjs --write
+          if ! git diff --quiet; then git commit -a --amend --no-edit; fi
+          git show --stat HEAD
+
+      - name: Check (Biome, tsc and repository checks)
+        working-directory: ${{ runner.temp }}/pi
+        run: |
+          npm run check
+          git diff --exit-code
+
+      - name: New tests
+        working-directory: ${{ runner.temp }}/pi/packages/coding-agent
+        run: npx vitest --run test/slash-command-suggestions.test.ts test/export-markdown.test.ts
+
+      - name: Full coding-agent test suite
+        working-directory: ${{ runner.temp }}/pi
+        run: npm run test --workspace packages/coding-agent
+
+      - name: Export the patch
+        working-directory: ${{ runner.temp }}/pi
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          git format-patch -1 --stdout > "$RUNNER_TEMP/out/pi-yenilikler.patch"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pi
+          path: ${{ runner.temp }}/out/pi-yenilikler.patch
+
+  zig:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      base: ${{ steps.nightly.outputs.base }}
+      version: ${{ steps.nightly.outputs.version }}
+    steps:
+      - name: Download the Zig nightly and check out its source commit
+        id: nightly
+        run: |
+          curl -fsSL https://ziglang.org/download/index.json -o "$RUNNER_TEMP/index.json"
+          version=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['master']['version'])" "$RUNNER_TEMP/index.json")
+          tarball=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['master']['x86_64-linux']['tarball'])" "$RUNNER_TEMP/index.json")
+          echo "nightly $version"
+          curl -fsSL "$tarball" -o "$RUNNER_TEMP/zig.tar.xz"
+          mkdir -p "$RUNNER_TEMP/zigbin"
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP/zigbin" --strip-components=1
+          echo "$RUNNER_TEMP/zigbin" >> "$GITHUB_PATH"
+          hash="${version##*+}"
+          git clone --filter=blob:none --no-checkout https://codeberg.org/ziglang/zig "$RUNNER_TEMP/zig"
+          git -C "$RUNNER_TEMP/zig" checkout "$hash"
+          echo "base=$(git -C "$RUNNER_TEMP/zig" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Apply the change and commit it
+        working-directory: ${{ runner.temp }}/zig
+        run: |
+          cat > "$RUNNER_TEMP/zig_edit.py" <<'PY'
+          import re, sys
+          root = sys.argv[1]
+
+          ascii_path = f"{root}/lib/std/ascii.zig"
+          src = open(ascii_path).read()
+          assert 'const std = @import("std");' in src
+          assert re.search(r"^pub fn toLower\(c: u8\) u8", src, re.M)
+          assert "editDistanceIgnoreCase" not in src
+          src = src.rstrip("\n") + '''
+
+          /// Returns the Levenshtein distance between `a` and `b`: the fewest single-byte
+          /// insertions, deletions, or substitutions that turn one into the other.
+          /// Letters are compared ASCII case-insensitively, which suits identifiers and
+          /// command names. Allocates one row of `b.len + 1` counters with `gpa` and frees
+          /// it before returning.
+          pub fn editDistanceIgnoreCase(gpa: std.mem.Allocator, a: []const u8, b: []const u8) std.mem.Allocator.Error!usize {
+              const row = try gpa.alloc(usize, b.len + 1);
+              defer gpa.free(row);
+              for (row, 0..) |*cell, j| cell.* = j;
+              for (a, 1..) |a_char, i| {
+                  // `diagonal` holds the previous row's value one column to the left.
+                  var diagonal = row[0];
+                  row[0] = i;
+                  for (b, 1..) |b_char, j| {
+                      const above = row[j];
+                      const cost: usize = @intFromBool(toLower(a_char) != toLower(b_char));
+                      row[j] = @min(above + 1, row[j - 1] + 1, diagonal + cost);
+                      diagonal = above;
+                  }
+              }
+              return row[b.len];
+          }
+
+          /// Returns the index of the candidate closest to `needle` by
+          /// `editDistanceIgnoreCase`, or null when none is within `max_distance` edits.
+          /// Ties go to the earliest candidate. Useful for "did you mean" hints after an
+          /// unknown name.
+          pub fn closestMatchIgnoreCase(
+              gpa: std.mem.Allocator,
+              needle: []const u8,
+              candidates: []const []const u8,
+              max_distance: usize,
+          ) std.mem.Allocator.Error!?usize {
+              var best: ?usize = null;
+              var best_distance: usize = max_distance + 1;
+              for (candidates, 0..) |candidate, index| {
+                  const distance = try editDistanceIgnoreCase(gpa, needle, candidate);
+                  if (distance < best_distance) {
+                      best = index;
+                      best_distance = distance;
+                  }
+              }
+              return best;
+          }
+
+          test editDistanceIgnoreCase {
+              const gpa = std.testing.allocator;
+              try std.testing.expectEqual(@as(usize, 0), try editDistanceIgnoreCase(gpa, "", ""));
+              try std.testing.expectEqual(@as(usize, 3), try editDistanceIgnoreCase(gpa, "", "abc"));
+              try std.testing.expectEqual(@as(usize, 3), try editDistanceIgnoreCase(gpa, "abc", ""));
+              try std.testing.expectEqual(@as(usize, 0), try editDistanceIgnoreCase(gpa, "Test", "tEST"));
+              try std.testing.expectEqual(@as(usize, 3), try editDistanceIgnoreCase(gpa, "kitten", "sitting"));
+              try std.testing.expectEqual(@as(usize, 2), try editDistanceIgnoreCase(gpa, "tset", "test"));
+          }
+
+          test closestMatchIgnoreCase {
+              const gpa = std.testing.allocator;
+              const steps = [_][]const u8{ "install", "uninstall", "run", "test", "docs" };
+              try std.testing.expectEqual(@as(?usize, 3), try closestMatchIgnoreCase(gpa, "tset", &steps, 2));
+              try std.testing.expectEqual(@as(?usize, 0), try closestMatchIgnoreCase(gpa, "INSTAL", &steps, 2));
+              try std.testing.expectEqual(@as(?usize, null), try closestMatchIgnoreCase(gpa, "benchmark", &steps, 2));
+              try std.testing.expectEqual(@as(?usize, null), try closestMatchIgnoreCase(gpa, "tset", &steps, 1));
+          }
+          '''
+          open(ascii_path, "w").write(src)
+
+          maker_path = f"{root}/lib/compiler/Maker.zig"
+          maker = open(maker_path).read()
+          pattern = re.compile(
+              r'^(?P<indent>[ ]*)log\.info\("to list available steps: zig build -l", \.\{\}\);\n'
+              r'(?P=indent)fatal\("no such step: \{s\}", \.\{step_name\}\);\n',
+              re.M,
+          )
+          matches = list(pattern.finditer(maker))
+          assert len(matches) == 1, len(matches)
+          m = matches[0]
+          ind = m.group("indent")
+          replacement = (
+              f'{ind}log.info("to list available steps: zig build -l", .{{}});\n'
+              f"{ind}// Suggest the closest step when the name was mistyped, such as `zig build tset`.\n"
+              f"{ind}const known_steps = maker.scanned_config.top_level_steps.keys();\n"
+              f"{ind}if (std.ascii.closestMatchIgnoreCase(gpa, step_name, known_steps, 2) catch null) |index| {{\n"
+              f'{ind}    fatal("no such step: {{s}}; did you mean \'{{s}}\'?", .{{ step_name, known_steps[index] }});\n'
+              f"{ind}}}\n"
+              f'{ind}fatal("no such step: {{s}}", .{{step_name}});\n'
+          )
+          maker = maker[: m.start()] + replacement + maker[m.end():]
+          open(maker_path, "w").write(maker)
+          print("zig edits applied")
+          PY
+          python3 -I "$RUNNER_TEMP/zig_edit.py" "$PWD"
+          zig fmt lib/std/ascii.zig lib/compiler/Maker.zig
+          zig fmt --check lib/std/ascii.zig lib/compiler/Maker.zig
+          git add lib/std/ascii.zig lib/compiler/Maker.zig
+          git commit -q -F - <<'MSG'
+          build: suggest the closest step for an unknown step name
+
+          `zig build tset` used to stop with only "no such step: tset". The
+          maker now suggests the closest top-level step within two edits:
+
+              no such step: tset; did you mean 'test'?
+
+          Without a close match the message is unchanged.
+
+          This adds two general helpers to std.ascii:
+          - editDistanceIgnoreCase: Levenshtein distance, ASCII
+            case-insensitive, using one row of b.len + 1 counters.
+          - closestMatchIgnoreCase: index of the closest candidate within
+            max_distance edits, or null.
+
+          Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+          Claude-Session: https://claude.ai/code/session_018Vad4ZQkAzPTApy5bzUqM7
+          MSG
+          git show --stat HEAD
+
+      - name: std.ascii tests
+        working-directory: ${{ runner.temp }}/zig
+        run: zig test lib/std/std.zig --zig-lib-dir lib --test-filter ascii
+
+      - name: End-to-end zig build suggestion
+        run: |
+          mkdir -p "$RUNNER_TEMP/demo" && cd "$RUNNER_TEMP/demo"
+          cat > build.zig <<'ZIG'
+          const std = @import("std");
+
+          pub fn build(b: *std.Build) void {
+              _ = b.step("test", "Run the tests");
+              _ = b.step("docs", "Build the docs");
+          }
+          ZIG
+          # zig build has no --zig-lib-dir, so the nightly's lib/ is swapped for the changed source (same commit).
+          rm -rf "$RUNNER_TEMP/zigbin/lib"
+          cp -r "$RUNNER_TEMP/zig/lib" "$RUNNER_TEMP/zigbin/lib"
+          set +e
+          typo=$(zig build tset 2>&1)
+          unrelated=$(zig build benchmark 2>&1)
+          set -e
+          echo "--- zig build tset"; echo "$typo"
+          echo "--- zig build benchmark"; echo "$unrelated"
+          echo "$typo" | grep -F "no such step: tset; did you mean 'test'?"
+          echo "$unrelated" | grep -F "no such step: benchmark"
+          if echo "$unrelated" | grep -F "did you mean"; then exit 1; fi
+
+      - name: Export the patch
+        working-directory: ${{ runner.temp }}/zig
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          git format-patch -1 --stdout > "$RUNNER_TEMP/out/zig-yenilik.patch"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zig
+          path: ${{ runner.temp }}/out/zig-yenilik.patch
+
+  publish:
+    needs: [pi, zig]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          ref: master
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/art
+          merge-multiple: true
+
+      - name: Add the patches, report section and spreadsheet sheet
+        env:
+          ZIG_BASE: ${{ needs.zig.outputs.base }}
+          ZIG_VERSION: ${{ needs.zig.outputs.version }}
+        run: |
+          echo "$BASE_README_SHA256  odev/README.md" | sha256sum -c -
+          echo "$BASE_XLSX_SHA256  odev/herdr-odev-duzeltmeler.xlsx" | sha256sum -c -
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet openpyxl==3.1.5
+          cat > "$RUNNER_TEMP/publish.py" <<'PY'
+          import copy, os, sys
+          import openpyxl
+
+          art = sys.argv[1]
+          pi_base, zig_base, zig_version = os.environ["PI_BASE"], os.environ["ZIG_BASE"], os.environ["ZIG_VERSION"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+          R = f"https://github.com/{repo}"
+          os.makedirs("odev/yenilikler", exist_ok=True)
+          for name in ("pi-yenilikler.patch", "zig-yenilik.patch"):
+              open(f"odev/yenilikler/{name}", "wb").write(open(f"{art}/{name}", "rb").read())
+
+          DETAIL = f"""# 🌐 Diğer projelere yenilikler: Zig ve pi
+
+          Hocanın listelediği üç projeden ([herdr](https://herdr.dev/), [Zig](https://codeberg.org/ziglang/zig), [pi](https://pi.dev/)) herdr'a ek olarak **Zig ve pi'ye toplam 3 yenilik** getirildi. Üçü de ortak bir fikre dayanır: **yazım hatası yapan kullanıcıya "bunu mu demek istediniz?" önerisi** (Levenshtein düzenleme uzaklığı). Bu fikir herdr'daki `suggest-rule` çalışmasının devamıdır. pi'ye ayrıca bir dışa aktarma biçimi eklendi.
+
+          | # | Proje | Yenilik | Kullanıcı ne görür? | Yama |
+          |---|---|---|---|---|
+          | 1 | **Zig** (derleyici ve std) | `std.ascii.editDistanceIgnoreCase` + `closestMatchIgnoreCase`; `zig build` yanlış adım adına öneri | `zig build tset` → `no such step: tset; did you mean 'test'?` | [`zig-yenilik.patch`](zig-yenilik.patch) |
+          | 2 | **pi** (kodlama ajanı) | Yanlış yazılmış slash komutuna öneri | `/setings` model'e gönderilmez → `Did you mean /settings?` | [`pi-yenilikler.patch`](pi-yenilikler.patch) |
+          | 3 | **pi** (kodlama ajanı) | `/export oturum.md` ile **Markdown** dışa aktarma | Okunabilir transkript: kullanıcı, yanıt, araç çağrısı (JSON), katlanabilir araç sonucu | [`pi-yenilikler.patch`](pi-yenilikler.patch) |
+
+          ## 1. Zig: `zig build` için "did you mean" ve std'de düzenleme uzaklığı
+
+          **Sorun:** `zig build tset` yazan kullanıcı yalnızca `no such step: tset` hatasını görür; doğru adı kendisi bulmak zorundadır.
+
+          **Çözüm:**
+
+          - `lib/std/ascii.zig` dosyasına iki genel fonksiyon eklendi:
+            - `editDistanceIgnoreCase(gpa, a, b)`: Levenshtein uzaklığı, ASCII büyük/küçük harf duyarsız. Yalnızca tek satırlık bellek kullanır (O(len(b))).
+            - `closestMatchIgnoreCase(gpa, needle, candidates, max_distance)`: En yakın adayın indeksini döndürür; uzaklık sınırı aşılırsa `null` döner.
+          - `lib/compiler/Maker.zig` (Zig 0.18'in derleme sistemi): Adım bulunamazsa en yakın üst düzey adım (en çok 2 düzenleme) önerilir. Eşleşme yoksa eski mesaj aynen kalır.
+
+          **Kanıt (CI):**
+
+          | Kontrol | Sonuç |
+          |---|---|
+          | `zig fmt --check` (değişen 2 dosya) | ✅ |
+          | `zig test lib/std/std.zig --test-filter ascii` (yeni 2 test dahil std.ascii testleri) | ✅ |
+          | Uçtan uca: `zig build tset` → `did you mean 'test'?` | ✅ |
+          | Uçtan uca: `zig build benchmark` → öneri yok, eski mesaj | ✅ |
+
+          Taban: Codeberg `ziglang/zig` commit `{zig_base[:12]}`. Test derleyicisi: Zig `{zig_version}` (aynı commit'ten üretilmiş gece sürümü).
+
+          ## 2. pi: yanlış yazılmış slash komutuna öneri
+
+          **Sorun:** pi'de `/setings` gibi bir yazım hatası komut olarak tanınmaz ve **modele istem (prompt) olarak gönderilir**. Bu hem token harcatır hem kafa karıştırır.
+
+          **Çözüm:** Editör, metin bilinen bir komuta en çok 1 düzenleme (4 harfe kadar kelimelerde) ya da 2 düzenleme uzaklığındaysa mesajı göndermez. Uyarı gösterir: `Unknown command. Did you mean /settings? Press Enter again to send it as a message.` Aynı metin tekrar gönderilirse olduğu gibi iletilir; kullanıcının kontrolü elinde kalır. Aday listesi yerleşik komutları, istem şablonlarını, eklenti komutlarını ve skill komutlarını kapsar. `/etc/hosts` gibi yollar ve bilinen komutlar hiçbir zaman işaretlenmez.
+
+          ## 3. pi: Markdown dışa aktarma
+
+          **Sorun:** `/export` yalnızca HTML (tarayıcıda görüntülemek için) ve JSONL (makine için) üretiyordu. Bir oturumu PR açıklamasına, nota ya da rapora koymak için okunabilir bir metin biçimi yoktu.
+
+          **Çözüm:** `/export oturum.md` geçerli dalı Markdown olarak yazar:
+
+          - kullanıcı ve asistan bölümleri;
+          - araç çağrıları (biçimlendirilmiş JSON argümanlarıyla);
+          - `<details>` içinde katlanabilir araç sonuçları;
+          - kabuk komutları ve sıkıştırma özetleri.
+
+          Düşünme (thinking) blokları dışarıda bırakılır. Her kod bloğunun çiti, içindeki en uzun backtick dizisinden uzun seçilir; böylece araç çıktısı belgeyi bozamaz.
+
+          **Kanıt (CI, pi'nin kendi kontrolleri):**
+
+          | Kontrol | Sonuç |
+          |---|---|
+          | `npm run build` | ✅ |
+          | `npm run check` (Biome, `tsc --noEmit` ve diğer depo kontrolleri) | ✅ |
+          | Yeni testler: `slash-command-suggestions.test.ts` (5 test), `export-markdown.test.ts` (3 test) | ✅ |
+          | `packages/coding-agent` test takımının tamamı (Vitest) | ✅ |
+
+          Taban: GitHub `earendil-works/pi` commit `{pi_base[:12]}`. Dokümanlar (`docs/usage.md`, `docs/sessions.md`, `docs/slash-commands.md`) ve `CHANGELOG.md` güncellendi.
+
+          ## ▶️ Yeniden üretme
+
+          ```bash
+          # Zig
+          git clone https://codeberg.org/ziglang/zig && cd zig
+          git checkout {zig_base[:12]}
+          git am ../zig-yenilik.patch
+
+          # pi
+          git clone https://github.com/earendil-works/pi && cd pi
+          git checkout {pi_base[:12]}
+          git am ../pi-yenilikler.patch
+          npm ci --ignore-scripts && npm run build && npm run test --workspace packages/coding-agent
+          ```
+
+          Yamalar, iş akışının kendi CI'ında (temiz Ubuntu makinesi) uygulanıp test edildikten sonra `git format-patch` ile üretildi. Biçimlendirme (Biome, `zig fmt`) yamaya dahildir.
+          """
+          open("odev/yenilikler/README.md", "w").write(DETAIL)
+
+          r = open("odev/README.md").read()
+          def sub(old, new):
+              global r
+              assert r.count(old) == 1, old
+              r = r.replace(old, new, 1)
+          sub("### 38 hata düzeltmesi · 7 yeni özellik · 67 yeni otomatik test · tamamı CI ile doğrulandı",
+              "### 38 hata düzeltmesi · 7 yeni özellik · 67 yeni otomatik test · Zig ve pi'ye 3 yenilik · tamamı CI ile doğrulandı")
+          sub("11. [Yeniden üretme](#bolum-11)\n", "11. [Yeniden üretme](#bolum-11)\n12. [Diğer projelere yenilikler: Zig ve pi](#bolum-12)\n")
+          sub("| 🔍 İncelenip gerekçesiyle bırakılan | 20 issue + 3 grup |",
+              "| 🔍 İncelenip gerekçesiyle bırakılan | 20 issue + 3 grup |\n| 🌐 Diğer projelere yenilik (Zig, pi) | **3** ([ayrıntı](yenilikler/README.md)) |")
+          r = r.rstrip("\n") + f"""
+
+          <a id="bolum-12"></a>
+
+          ## 12. 🌐 Diğer projelere yenilikler: Zig ve pi
+
+          Hocanın listesindeki diğer iki projeye ([Zig](https://codeberg.org/ziglang/zig), [pi](https://pi.dev/)) toplam **3 yenilik** getirildi. Hepsi aynı CI düzeniyle (projenin kendi kontrolleri ve testleri) doğrulandı. Ayrıntılı açıklama, kanıt tabloları ve yamalar [`odev/yenilikler/`](yenilikler/README.md) klasöründe.
+
+          | # | Proje | Yenilik | Örnek |
+          |---|---|---|---|
+          | 1 | Zig | `zig build` yanlış adım adına "did you mean" önerisi + `std.ascii` düzenleme uzaklığı fonksiyonları | `zig build tset` → `did you mean 'test'?` |
+          | 2 | pi | Yanlış yazılmış slash komutu modele gönderilmez, en yakın komut önerilir | `/setings` → `Did you mean /settings?` |
+          | 3 | pi | `/export oturum.md` ile Markdown transkript | Kullanıcı, yanıt, araç çağrısı ve sonucu okunabilir biçimde |
+
+          👉 Ortak fikir: herdr'daki `suggest-rule` gibi, **kullanıcının elle yaptığı düzeltmeyi araca yaptırmak**. Aynı Levenshtein algoritması iki farklı dilde (Zig, TypeScript) ve iki farklı kullanıcı arayüzünde (derleme sistemi, sohbet editörü) uygulandı.
+          """
+          open("odev/README.md", "w").write(r)
+
+          wb = openpyxl.load_workbook("odev/herdr-odev-duzeltmeler.xlsx")
+          fix = wb["Düzeltmeler"]
+          ws = wb.create_sheet("Diğer Projeler", 4)
+          head = ["Sıra", "Proje", "Yenilik", "Ne işe yarar", "Nasıl çalışır", "Test / Kanıt", "Yama"]
+          widths = [6, 12, 40, 48, 52, 48, 24]
+          for col, (h, w) in enumerate(zip(head, widths), 1):
+              ws.cell(1, col, h)._style = copy.copy(fix.cell(1, 1)._style)
+              ws.column_dimensions[openpyxl.utils.get_column_letter(col)].width = w
+          rows = [
+              [1, "Zig", "zig build: 'did you mean' adım önerisi + std.ascii.editDistanceIgnoreCase / closestMatchIgnoreCase",
+               "zig build tset → no such step: tset; did you mean 'test'?",
+               "Bulunamayan adım için üst düzey adımlar arasında en yakını (≤2 düzenleme) önerilir; std'ye tek satır bellekli Levenshtein eklendi.",
+               "zig fmt; std.ascii testleri (2 yeni test); uçtan uca zig build tset / benchmark", "odev/yenilikler/zig-yenilik.patch"],
+              [2, "pi", "Yanlış yazılmış slash komutuna öneri",
+               "/setings modele istem olarak gitmez; 'Did you mean /settings?' uyarısı; Enter'a tekrar basılırsa olduğu gibi gönderilir.",
+               "Yerleşik, şablon, eklenti ve skill komutları arasında Levenshtein (≤4 harf: 1, uzun: 2 düzenleme); yollar ve bilinen komutlar hariç.",
+               "5 Vitest testi; npm run check (Biome + tsc); coding-agent test takımı", "odev/yenilikler/pi-yenilikler.patch"],
+              [3, "pi", "/export oturum.md ile Markdown dışa aktarma",
+               "Oturumu PR, not veya rapora konabilecek okunabilir Markdown transkript olarak yazar.",
+               "Kullanıcı/asistan bölümleri, JSON argümanlı araç çağrıları, katlanabilir araç sonuçları; thinking hariç; güvenli kod çitleri.",
+               "3 Vitest testi; npm run check; coding-agent test takımı", "odev/yenilikler/pi-yenilikler.patch"],
+          ]
+          for i, row in enumerate(rows, 2):
+              for col, v in enumerate(row, 1):
+                  ws.cell(i, col, v)._style = copy.copy(fix.cell(2, min(col + 3, 11))._style)
+          ws.freeze_panes = "B2"
+          wb.save("odev/herdr-odev-duzeltmeler.xlsx")
+          print("published")
+          PY
+          "$RUNNER_TEMP/venv/bin/python" -I "$RUNNER_TEMP/publish.py" "$RUNNER_TEMP/art"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add odev
+          git commit -m "docs: add the Zig and pi innovations to the report"
+          git push origin master
+
+      - name: Release the patches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create diger-projeler-v1 \
+            "$RUNNER_TEMP/art/zig-yenilik.patch" \
+            "$RUNNER_TEMP/art/pi-yenilikler.patch" \
+            --repo "$GITHUB_REPOSITORY" --target master \
+            --title "Zig and pi innovations" \
+            --notes "Zig: zig build suggests the closest step for an unknown step name (std.ascii.editDistanceIgnoreCase, closestMatchIgnoreCase). pi: mistyped slash commands get a did-you-mean suggestion instead of reaching the model, and /export writes Markdown transcripts. Each patch was applied and tested with the project's own checks in CI. Apply with git am."
