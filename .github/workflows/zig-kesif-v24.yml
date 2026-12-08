@@ -1,0 +1,25 @@
+name: zig-kesif-v24
+
+# Read-only discovery: shows where the current Zig source prints the unknown build step message.
+on:
+  push:
+    branches: [apply-fixes]
+    paths: [".github/workflows/zig-kesif-v24.yml"]
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Show the unknown step message and its surroundings
+        run: |
+          git clone --filter=blob:none --no-checkout https://codeberg.org/ziglang/zig zig
+          cd zig
+          git checkout 1261d08ff
+          grep -rn "no step named" lib src || true
+          for f in $(grep -rl "no step named" lib src); do
+            n=$(grep -n "no step named" "$f" | head -1 | cut -d: -f1)
+            echo "=== $f around line $n"
+            sed -n "$((n-30)),$((n+12))p" "$f"
+          done
+          grep -n "pub fn toLower\|^const std" lib/std/ascii.zig | head
+          grep -rn "top_level_steps" lib --include=*.zig | head -20
