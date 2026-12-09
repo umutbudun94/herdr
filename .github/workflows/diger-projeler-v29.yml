@@ -1,0 +1,536 @@
+name: diger-projeler-v29
+
+# Adds four more innovations to the other projects in the assignment (one in Zig, three in pi)
+# on top of the three already published, runs each project's own checks and tests on a clean
+# machine, then publishes the patch series, the report section and the spreadsheet sheet.
+on:
+  push:
+    branches: [apply-fixes]
+    paths: [".github/workflows/diger-projeler-v29.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PI_BASE: 475d8087b4cb7d3f1caba5da0a9e720b40a4ee2a
+  PI_PATCH1_SHA256: d88f0d24b2cd811b6a5fa8e998730344e0ee000424a0a39410026f0260cfa5a8
+  PI_PATCH2_SHA256: a58f4ef4064108cc2292f55835e4d6df91f0f9d72f1140121e336727e8d2c7e1
+  ZIG_PATCH1_SHA256: 8bfe693ce4ab0560501a2618007367b77fe1f31c2e42b575b2558180298ee8de
+  BASE_README_SHA256: a18f7b3938c969c6373f75463aefd6384f76cd7c4d628e85331776d865fde99b
+  BASE_XLSX_SHA256: 48a9a2c81ac070e4d1b81132b79a554e1886453a789bb85f599d05939cca1c1b
+  GIT_AUTHOR_NAME: Umut Büdün
+  GIT_AUTHOR_EMAIL: umutbudun94@users.noreply.github.com
+  GIT_COMMITTER_NAME: Umut Büdün
+  GIT_COMMITTER_EMAIL: umutbudun94@users.noreply.github.com
+
+jobs:
+  pi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout patches
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+
+      - name: Clone pi at the base commit and apply the two patches
+        run: |
+          # 1: the published patch (slash command suggestions, Markdown export).
+          curl -fsSL https://raw.githubusercontent.com/umutbudun94/herdr/f2214bc/odev/yenilikler/pi-yenilikler.patch -o "$RUNNER_TEMP/pi1.patch"
+          echo "$PI_PATCH1_SHA256  $RUNNER_TEMP/pi1.patch" | sha256sum -c -
+          # 2: CLI option suggestions, Markdown statistics, Markdown export from the CLI.
+          base64 -d patches29/pi-new.b64 | gunzip > "$RUNNER_TEMP/pi2.patch"
+          echo "$PI_PATCH2_SHA256  $RUNNER_TEMP/pi2.patch" | sha256sum -c -
+          git clone --filter=blob:none https://github.com/earendil-works/pi "$RUNNER_TEMP/pi"
+          cd "$RUNNER_TEMP/pi"
+          git checkout "$PI_BASE"
+          git am "$RUNNER_TEMP/pi1.patch" "$RUNNER_TEMP/pi2.patch"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fd-find ripgrep
+          sudo ln -s $(which fdfind) /usr/local/bin/fd
+
+      - name: Install, build and format
+        working-directory: ${{ runner.temp }}/pi
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          # pi's check formats with Biome first; fold any formatting into the new commit.
+          node scripts/biome-check.mjs --write
+          if ! git diff --quiet; then git commit -a --amend --no-edit; fi
+          git show --stat HEAD
+
+      - name: Check (Biome, tsc and repository checks)
+        working-directory: ${{ runner.temp }}/pi
+        run: |
+          npm run check
+          git diff --exit-code
+
+      - name: New tests
+        working-directory: ${{ runner.temp }}/pi/packages/coding-agent
+        run: npx vitest --run test/cli-option-suggestions.test.ts test/export-markdown.test.ts test/slash-command-suggestions.test.ts
+
+      - name: Full coding-agent test suite
+        working-directory: ${{ runner.temp }}/pi
+        run: npm run test --workspace packages/coding-agent
+
+      - name: Export the patch series
+        working-directory: ${{ runner.temp }}/pi
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          git format-patch -2 --stdout > "$RUNNER_TEMP/out/pi-yenilikler.patch"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pi
+          path: ${{ runner.temp }}/out/pi-yenilikler.patch
+
+  zig:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      base: ${{ steps.nightly.outputs.base }}
+      version: ${{ steps.nightly.outputs.version }}
+    steps:
+      - name: Download the Zig nightly and check out its source commit
+        id: nightly
+        run: |
+          curl -fsSL https://ziglang.org/download/index.json -o "$RUNNER_TEMP/index.json"
+          version=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['master']['version'])" "$RUNNER_TEMP/index.json")
+          tarball=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['master']['x86_64-linux']['tarball'])" "$RUNNER_TEMP/index.json")
+          echo "nightly $version"
+          curl -fsSL "$tarball" -o "$RUNNER_TEMP/zig.tar.xz"
+          mkdir -p "$RUNNER_TEMP/zigbin"
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP/zigbin" --strip-components=1
+          echo "$RUNNER_TEMP/zigbin" >> "$GITHUB_PATH"
+          hash="${version##*+}"
+          git clone --filter=blob:none --no-checkout https://codeberg.org/ziglang/zig "$RUNNER_TEMP/zig"
+          git -C "$RUNNER_TEMP/zig" checkout "$hash"
+          echo "base=$(git -C "$RUNNER_TEMP/zig" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Apply the published step-suggestion patch
+        working-directory: ${{ runner.temp }}/zig
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/umutbudun94/herdr/f2214bc/odev/yenilikler/zig-yenilik.patch -o "$RUNNER_TEMP/zig1.patch"
+          echo "$ZIG_PATCH1_SHA256  $RUNNER_TEMP/zig1.patch" | sha256sum -c -
+          git am -3 "$RUNNER_TEMP/zig1.patch"
+
+      - name: Add the -D option suggestion and commit it
+        working-directory: ${{ runner.temp }}/zig
+        run: |
+          cat > "$RUNNER_TEMP/zig_edit2.py" <<'PY'
+          import re, sys
+          root = sys.argv[1]
+
+          def suggest_block(indent, gpa, names_expr, flag_line):
+              # Replaces one `log.err("invalid option: {q}", .{name});` with a suggestion-aware version.
+              return (
+                  f"{indent}// Suggest the closest declared option for a likely typo, such as `-Doptimze`.\n"
+                  f"{indent}const declared_option_names = {names_expr};\n"
+                  f"{indent}if (std.ascii.closestMatchIgnoreCase({gpa}, name, declared_option_names, 2) catch null) |suggestion_index| {{\n"
+                  f'{indent}    log.err("invalid option: {{q}}; did you mean {{q}}?", .{{ name, declared_option_names[suggestion_index] }});\n'
+                  f"{indent}}} else {{\n"
+                  f'{indent}    log.err("invalid option: {{q}}", .{{name}});\n'
+                  f"{indent}}}\n"
+                  f"{flag_line}"
+              )
+
+          # configurer.zig: the root package's -D options.
+          path = f"{root}/lib/compiler/configurer.zig"
+          src = open(path).read()
+          pat = re.compile(
+              r'^(?P<i>[ ]*)log\.err\("invalid option: \{q\}", \.\{name\}\);\n(?P<flag>(?P=i)builder\.invalid_user_input = true;\n)',
+              re.M,
+          )
+          ms = list(pat.finditer(src))
+          assert len(ms) == 1, ("configurer", len(ms))
+          m = ms[0]
+          assert "if (!builder.available_options_map.contains(name)) {" in src[max(0, m.start() - 200):m.start()]
+          src = src[: m.start()] + suggest_block(m.group("i"), "arena", "builder.available_options_map.keys()", m.group("flag")) + src[m.end():]
+          open(path, "w").write(src)
+
+          # std/Build.zig: the same check for dependency packages.
+          path = f"{root}/lib/std/Build.zig"
+          src = open(path).read()
+          pat = re.compile(
+              r'^(?P<i>[ ]*)log\.err\("invalid option: \{q\}", \.\{name\}\);\n(?P<flag>(?P=i)b\.markInvalidUserInput\(\);\n)',
+              re.M,
+          )
+          ms = list(pat.finditer(src))
+          assert len(ms) == 1, ("Build.zig", len(ms))
+          m = ms[0]
+          assert "fn validateUserInputDidItFail(b: *Build) bool {" in src[max(0, m.start() - 500):m.start()]
+          assert re.search(r"^allocator: Allocator,", src, re.M)
+          src = src[: m.start()] + suggest_block(m.group("i"), "b.allocator", "b.available_options_map.keys()", m.group("flag")) + src[m.end():]
+          open(path, "w").write(src)
+          print("zig -D option edits applied")
+          PY
+          python3 -I "$RUNNER_TEMP/zig_edit2.py" "$PWD"
+          zig fmt lib/compiler/configurer.zig lib/std/Build.zig
+          zig fmt --check lib/std/ascii.zig lib/compiler/Maker.zig lib/compiler/configurer.zig lib/std/Build.zig
+          git add lib/compiler/configurer.zig lib/std/Build.zig
+          git commit -q -F - <<'MSG'
+          build: suggest the closest option for an unknown -D option
+
+          `zig build -Denable-tsets` used to list every option the package
+          declares and report "invalid option". It now also names the closest
+          declared option within two edits:
+
+              error: invalid option: "enable-tsets"; did you mean "enable-tests"?
+
+          Both places that check user options use std.ascii.closestMatchIgnoreCase:
+          the configurer, for the root package, and
+          std.Build.validateUserInputDidItFail, for dependencies. Without a
+          close match the message is unchanged.
+
+          Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+          Claude-Session: https://claude.ai/code/session_018Vad4ZQkAzPTApy5bzUqM7
+          MSG
+          git show --stat HEAD
+
+      - name: std.ascii tests
+        working-directory: ${{ runner.temp }}/zig
+        run: zig test lib/std/std.zig --zig-lib-dir lib --test-filter ascii
+
+      - name: End-to-end zig build suggestions
+        run: |
+          mkdir -p "$RUNNER_TEMP/demo" && cd "$RUNNER_TEMP/demo"
+          cat > build.zig <<'ZIG'
+          const std = @import("std");
+
+          pub fn build(b: *std.Build) void {
+              _ = b.option(bool, "enable-tests", "Build the tests") orelse false;
+              _ = b.step("test", "Run the tests");
+              _ = b.step("docs", "Build the docs");
+          }
+          ZIG
+          # zig build has no --zig-lib-dir, so the nightly's lib/ is swapped for the changed source (same commit).
+          rm -rf "$RUNNER_TEMP/zigbin/lib"
+          cp -r "$RUNNER_TEMP/zig/lib" "$RUNNER_TEMP/zigbin/lib"
+          set +e
+          step_typo=$(zig build tset 2>&1)
+          step_unrelated=$(zig build benchmark 2>&1)
+          opt_typo=$(zig build -Denable-tsets 2>&1)
+          opt_unrelated=$(zig build -Dfrobnicate 2>&1)
+          set -e
+          for v in step_typo step_unrelated opt_typo opt_unrelated; do echo "--- $v"; echo "${!v}"; done
+          echo "$step_typo" | grep -F "no such step: tset; did you mean 'test'?"
+          echo "$step_unrelated" | grep -F "no such step: benchmark"
+          if echo "$step_unrelated" | grep -F "did you mean"; then exit 1; fi
+          echo "$opt_typo" | grep -E 'invalid option: "?enable-tsets"?; did you mean "?enable-tests"?\?'
+          echo "$opt_unrelated" | grep -E 'invalid option: "?frobnicate"?$'
+          if echo "$opt_unrelated" | grep -F "did you mean"; then exit 1; fi
+
+      - name: Export the patch series
+        working-directory: ${{ runner.temp }}/zig
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          git format-patch -2 --stdout > "$RUNNER_TEMP/out/zig-yenilikler.patch"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zig
+          path: ${{ runner.temp }}/out/zig-yenilikler.patch
+
+  publish:
+    needs: [pi, zig]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          ref: master
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/art
+          merge-multiple: true
+
+      - name: Update the patches, report section and spreadsheet sheet
+        env:
+          ZIG_BASE: ${{ needs.zig.outputs.base }}
+          ZIG_VERSION: ${{ needs.zig.outputs.version }}
+        run: |
+          echo "$BASE_README_SHA256  odev/README.md" | sha256sum -c -
+          echo "$BASE_XLSX_SHA256  odev/herdr-odev-duzeltmeler.xlsx" | sha256sum -c -
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet openpyxl==3.1.5
+          cat > "$RUNNER_TEMP/publish.py" <<'PY'
+          import copy, os, subprocess, sys
+          import openpyxl
+
+          art = sys.argv[1]
+          pi_base, zig_base, zig_version = os.environ["PI_BASE"], os.environ["ZIG_BASE"], os.environ["ZIG_VERSION"]
+          os.makedirs("odev/yenilikler", exist_ok=True)
+          for name in ("pi-yenilikler.patch", "zig-yenilikler.patch"):
+              open(f"odev/yenilikler/{name}", "wb").write(open(f"{art}/{name}", "rb").read())
+          # The single-commit Zig patch is now part of the two-commit series.
+          subprocess.run(["git", "rm", "-q", "odev/yenilikler/zig-yenilik.patch"], check=True)
+
+          DETAIL = """# 🌐 Diğer projelere yenilikler: Zig ve pi
+
+          Hocanın listelediği üç projeden ([herdr](https://herdr.dev/), [Zig](https://codeberg.org/ziglang/zig), [pi](https://pi.dev/)) herdr'a ek olarak **Zig'e 2, pi'ye 5 olmak üzere toplam 7 yenilik** getirildi. Her yenilik, projenin **kendi** kontrolleri ve testleriyle temiz bir CI makinesinde doğrulandı ve `git am` ile uygulanabilen yama serisi olarak yayımlandı.
+
+          ## 📊 Özet
+
+          | # | Proje | Yenilik | Kullanıcı ne görür? | Yeni test |
+          |---|---|---|---|---|
+          | Z1 | **Zig** | `zig build` yanlış adım adına öneri + `std.ascii` düzenleme uzaklığı | `zig build tset` → `no such step: tset; did you mean 'test'?` | 2 std testi + uçtan uca |
+          | Z2 | **Zig** | Yanlış yazılmış `-D` seçeneğine öneri | `zig build -Denable-tsets` → `invalid option: "enable-tsets"; did you mean "enable-tests"?` | uçtan uca |
+          | P1 | **pi** | Yanlış yazılmış slash komutu modele gitmez, en yakın komut önerilir | `/setings` → `Did you mean /settings?` | 5 |
+          | P2 | **pi** | `/export oturum.md` ile Markdown transkript | Okunabilir oturum: kullanıcı, yanıt, araç çağrısı, katlanabilir sonuç | 3 |
+          | P3 | **pi** | Bilinmeyen komut satırı seçeneğine öneri | `pi --mdoel x` → `Unknown option: --mdoel (did you mean --model?)` | 5 |
+          | P4 | **pi** | Markdown dışa aktarmada oturum istatistikleri tablosu | Mesaj, araç çağrısı (araç başına), hata, token ve maliyet toplamları | 1 |
+          | P5 | **pi** | Komut satırından Markdown dışa aktarma | `pi --export oturum.jsonl oturum.md` | 1 |
+
+          👉 **Ortak fikir:** herdr'daki `suggest-rule` gibi, kullanıcının elle yaptığı düzeltmeyi araca yaptırmak. Aynı Levenshtein (düzenleme uzaklığı) fikri iki dilde (Zig, TypeScript) ve dört farklı arayüzde (derleme adımı, `-D` seçeneği, sohbet komutu, komut satırı seçeneği) tek bir yardımcı fonksiyonla uygulandı:
+
+          | Dil | Ortak yardımcı | Kullanan yerler |
+          |---|---|---|
+          | Zig | `std.ascii.closestMatchIgnoreCase` | Z1 (`Maker.zig`), Z2 (`configurer.zig`, `std/Build.zig`) |
+          | TypeScript | `closestName` (`slash-commands.ts`) | P1 (slash komutu), P3 (komut satırı seçeneği) |
+
+          ## 🔧 Zig
+
+          ### Z1. `zig build` için "did you mean" ve std'de düzenleme uzaklığı
+
+          **Sorun:** `zig build tset` yazan kullanıcı yalnızca `no such step: tset` hatasını görür.
+
+          **Çözüm:**
+
+          - `lib/std/ascii.zig` dosyasına iki genel fonksiyon eklendi:
+            - `editDistanceIgnoreCase(gpa, a, b)`: Levenshtein uzaklığı, ASCII büyük/küçük harf duyarsız, tek satırlık bellek (O(len(b))).
+            - `closestMatchIgnoreCase(gpa, needle, candidates, max_distance)`: en yakın adayın indeksi; sınır aşılırsa `null`.
+          - `lib/compiler/Maker.zig`: adım bulunamazsa en yakın üst düzey adım (en çok 2 düzenleme) önerilir. Eşleşme yoksa eski mesaj aynen kalır.
+
+          ### Z2. Yanlış yazılmış `-D` seçeneğine öneri
+
+          **Sorun:** `zig build -Denable-tsets` yazıldığında Zig, paketin **tüm** seçeneklerini listeler ve `invalid option` der. Büyük projelerde bu liste uzundur; kullanıcı yazım hatasını listede kendisi arar.
+
+          **Çözüm:** Aynı `closestMatchIgnoreCase` ile, bildirilmiş seçenekler arasında en yakın ad hata satırına eklenir:
+
+          ```text
+          error: invalid option: "enable-tsets"; did you mean "enable-tests"?
+          ```
+
+          Değişiklik iki yerde yapıldı, çünkü Zig 0.18'de bu kontrol iki kez yazılmıştır:
+
+          | Dosya | Hangi paket için? |
+          |---|---|
+          | `lib/compiler/configurer.zig` | kök paket (`zig build` çalıştırılan proje) |
+          | `lib/std/Build.zig` (`validateUserInputDidItFail`) | bağımlılık paketleri |
+
+          Eşleşme yoksa mesaj ve seçenek listesi eskisi gibidir.
+
+          **Kanıt (CI, Zig'in kendi araçları):**
+
+          | Kontrol | Sonuç |
+          |---|---|
+          | `zig fmt --check` (değişen 4 dosya) | ✅ |
+          | `zig test lib/std/std.zig --test-filter ascii` (yeni 2 test dahil) | ✅ |
+          | Uçtan uca: `zig build tset` → `did you mean 'test'?` | ✅ |
+          | Uçtan uca: `zig build benchmark` → öneri yok | ✅ |
+          | Uçtan uca: `zig build -Denable-tsets` → `did you mean "enable-tests"?` | ✅ |
+          | Uçtan uca: `zig build -Dfrobnicate` → öneri yok, `invalid option` | ✅ |
+
+          Taban: Codeberg `ziglang/zig` commit `ZIG_BASE12`. Test derleyicisi: Zig `ZIG_VERSION` (aynı commit'ten üretilmiş gece sürümü; `lib/` klasörü değiştirilmiş kaynakla değiştirildi).
+
+          ## 🤖 pi
+
+          ### P1. Yanlış yazılmış slash komutuna öneri
+
+          **Sorun:** `/setings` gibi bir yazım hatası komut olarak tanınmaz ve **modele istem olarak gönderilir**: token harcar, kafa karıştırır.
+
+          **Çözüm:** Metin bilinen bir komuta yakınsa (4 harfe kadar 1, daha uzun kelimelerde 2 düzenleme) gönderilmez; `Unknown command. Did you mean /settings? Press Enter again to send it as a message.` uyarısı gösterilir. Aynı metin tekrar gönderilirse olduğu gibi iletilir. Adaylar: yerleşik, şablon, eklenti ve skill komutları. `/etc/hosts` gibi yollar hiçbir zaman işaretlenmez.
+
+          ### P2. `/export oturum.md` ile Markdown dışa aktarma
+
+          **Sorun:** `/export` yalnızca HTML ve JSONL üretiyordu; PR açıklamasına ya da rapora konacak okunabilir bir biçim yoktu.
+
+          **Çözüm:** Geçerli dal Markdown olarak yazılır: kullanıcı/asistan bölümleri, JSON argümanlı araç çağrıları, `<details>` içinde katlanabilir araç sonuçları. Thinking blokları dışarıda kalır. Kod çiti, içerikteki en uzun backtick dizisinden uzun seçilir; araç çıktısı belgeyi bozamaz.
+
+          ### P3. Bilinmeyen komut satırı seçeneğine öneri
+
+          **Sorun:** `pi --mdoel claude` yazan kullanıcı yalnızca `Unknown option: --mdoel` görür.
+
+          **Çözüm:**
+
+          ```text
+          Unknown option: --mdoel (did you mean --model?)
+          ```
+
+          - Adaylar: pi'nin **41 yerleşik seçeneği** ve yüklü **eklentilerin kaydettiği seçenekler** (ör. bir eklentinin `--plan-mode` bayrağı).
+          - Yerleşik seçenek listesi `args.ts` içinde dışa aktarılır. Bir test, listenin ayrıştırıcının (`parseArgs`) gerçekten tanıdığı seçeneklerle **birebir aynı** olduğunu kaynak koddan doğrular; yeni bir seçenek eklenip listeye yazılmazsa test kırılır.
+          - P1 ile aynı `closestName` yardımcısını kullanır (kod tekrarı yok).
+
+          ### P4. Markdown dışa aktarmada oturum istatistikleri
+
+          **Çözüm:** Markdown dosyası, transkriptten önce bir özet tabloyla başlar:
+
+          | Metric | Value |
+          |---|---|
+          | User messages | 1 |
+          | Assistant replies | 2 |
+          | Tool calls | 1 (`bash` ×1) |
+          | Tool errors | 0 |
+          | Tokens (input / output) | 1,201 / 341 |
+          | Cost | $0.0125 |
+
+          Araçlar en çok kullanılandan aza sıralanır; maliyet sıfırsa satır gösterilmez. Değerler oturum kayıtlarındaki `usage` alanlarından hesaplanır (`collectSessionBranchStats`).
+
+          ### P5. Komut satırından Markdown dışa aktarma
+
+          **Çözüm:** `pi --export oturum.jsonl oturum.md` artık Markdown yazar (çıktı adı `.md` ile bitiyorsa). Diğer adlar eskisi gibi HTML üretir. Yardım metni ve `docs/cli.md` güncellendi. Bulunamayan dosya için açık bir hata verilir.
+
+          **Kanıt (CI, pi'nin kendi kontrolleri):**
+
+          | Kontrol | Sonuç |
+          |---|---|
+          | `npm run build` | ✅ |
+          | `npm run check` (Biome, `tsc --noEmit` ve diğer depo kontrolleri) | ✅ |
+          | `slash-command-suggestions.test.ts` (5 test) | ✅ |
+          | `export-markdown.test.ts` (5 test: P2 + P4 + P5) | ✅ |
+          | `cli-option-suggestions.test.ts` (5 test: P3) | ✅ |
+          | `packages/coding-agent` test takımının tamamı (Vitest) | ✅ |
+
+          Taban: GitHub `earendil-works/pi` commit `PI_BASE12`. Dokümanlar (`docs/usage.md`, `docs/sessions.md`, `docs/slash-commands.md`, `docs/cli.md`) ve `CHANGELOG.md` güncellendi.
+
+          ## 📦 Yamalar
+
+          | Dosya | Commit sayısı | İçerik |
+          |---|---|---|
+          | [`zig-yenilikler.patch`](zig-yenilikler.patch) | 2 | Z1, Z2 |
+          | [`pi-yenilikler.patch`](pi-yenilikler.patch) | 2 | P1+P2, P3+P4+P5 |
+
+          ## ▶️ Yeniden üretme
+
+          ```bash
+          # Zig
+          git clone https://codeberg.org/ziglang/zig && cd zig
+          git checkout ZIG_BASE12
+          git am ../zig-yenilikler.patch
+
+          # pi
+          git clone https://github.com/earendil-works/pi && cd pi
+          git checkout PI_BASE12
+          git am ../pi-yenilikler.patch
+          npm ci --ignore-scripts && npm run build && npm run test --workspace packages/coding-agent
+          ```
+
+          Yamalar, iş akışının kendi CI'ında uygulanıp test edildikten sonra `git format-patch` ile üretildi. Biçimlendirme (Biome, `zig fmt`) yamaya dahildir.
+
+          ## ⚠ Sınırlar
+
+          - Öneriler yalnızca yakın yazım hatalarında çıkar (en çok 2 düzenleme; kısa kelimelerde 1). Alakasız adlar için eski mesaj değişmeden kalır; yanlış öneri riski bu yüzden düşüktür.
+          - Yamalar henüz projelerin ana depolarına gönderilmedi (upstream PR açılmadı); fork'ta ve CI'da doğrulandı.
+          """
+          DETAIL = DETAIL.replace("ZIG_BASE12", zig_base[:12]).replace("PI_BASE12", pi_base[:12]).replace("ZIG_VERSION", zig_version)
+          open("odev/yenilikler/README.md", "w").write(DETAIL)
+
+          r = open("odev/README.md").read()
+          def sub(old, new):
+              global r
+              assert r.count(old) == 1, old
+              r = r.replace(old, new, 1)
+          sub("· Zig ve pi'ye 3 yenilik ·", "· Zig ve pi'ye 7 yenilik ·")
+          sub("| 🌐 Diğer projelere yenilik (Zig, pi) | **3** ([ayrıntı](yenilikler/README.md)) |",
+              "| 🌐 Diğer projelere yenilik (Zig, pi) | **7** (Zig 2, pi 5; [ayrıntı](yenilikler/README.md)) |")
+          cut = r.index('<a id="bolum-12"></a>')
+          r = r[:cut] + """<a id="bolum-12"></a>
+
+          ## 12. 🌐 Diğer projelere yenilikler: Zig ve pi
+
+          Hocanın listesindeki diğer iki projeye ([Zig](https://codeberg.org/ziglang/zig), [pi](https://pi.dev/)) toplam **7 yenilik** getirildi: Zig'e 2, pi'ye 5. Hepsi projenin kendi kontrolleri ve testleriyle CI'da doğrulandı. Ayrıntılı açıklama, kanıt tabloları ve yamalar [`odev/yenilikler/`](yenilikler/README.md) klasöründe.
+
+          | # | Proje | Yenilik | Örnek |
+          |---|---|---|---|
+          | Z1 | Zig | `zig build` yanlış adım adına öneri + `std.ascii` düzenleme uzaklığı fonksiyonları | `zig build tset` → `did you mean 'test'?` |
+          | Z2 | Zig | Yanlış yazılmış `-D` seçeneğine öneri (kök paket ve bağımlılıklar) | `-Denable-tsets` → `did you mean "enable-tests"?` |
+          | P1 | pi | Yanlış yazılmış slash komutu modele gönderilmez, en yakın komut önerilir | `/setings` → `Did you mean /settings?` |
+          | P2 | pi | `/export oturum.md` ile Markdown transkript | Kullanıcı, yanıt, araç çağrısı ve sonucu |
+          | P3 | pi | Bilinmeyen komut satırı seçeneğine öneri (yerleşik + eklenti seçenekleri) | `--mdoel` → `did you mean --model?` |
+          | P4 | pi | Markdown dışa aktarmada istatistik tablosu | Mesaj, araç çağrısı, hata, token, maliyet |
+          | P5 | pi | Komut satırından Markdown dışa aktarma | `pi --export oturum.jsonl oturum.md` |
+
+          👉 Ortak fikir: herdr'daki `suggest-rule` gibi, **kullanıcının elle yaptığı düzeltmeyi araca yaptırmak**. Her dilde tek bir yardımcı fonksiyon yazıldı ve birden çok yerde kullanıldı: Zig'de `std.ascii.closestMatchIgnoreCase` (3 dosya), pi'de `closestName` (2 özellik).
+          """
+          open("odev/README.md", "w").write(r)
+
+          wb = openpyxl.load_workbook("odev/herdr-odev-duzeltmeler.xlsx")
+          old = wb["Diğer Projeler"]
+          index = wb.sheetnames.index("Diğer Projeler")
+          head_style = copy.copy(old.cell(1, 1)._style)
+          body_styles = [copy.copy(old.cell(2, c)._style) for c in range(1, 8)]
+          widths = [old.column_dimensions[openpyxl.utils.get_column_letter(c)].width for c in range(1, 8)]
+          wb.remove(old)
+          ws = wb.create_sheet("Diğer Projeler", index)
+          head = ["Sıra", "Proje", "Yenilik", "Ne işe yarar", "Nasıl çalışır", "Test / Kanıt", "Yama"]
+          for col, (h, w) in enumerate(zip(head, widths), 1):
+              ws.cell(1, col, h)._style = copy.copy(head_style)
+              ws.column_dimensions[openpyxl.utils.get_column_letter(col)].width = w
+          ZP, PP = "odev/yenilikler/zig-yenilikler.patch", "odev/yenilikler/pi-yenilikler.patch"
+          rows = [
+              ["Z1", "Zig", "zig build: 'did you mean' adım önerisi + std.ascii.editDistanceIgnoreCase / closestMatchIgnoreCase",
+               "zig build tset → no such step: tset; did you mean 'test'?",
+               "Bulunamayan adım için üst düzey adımlar arasında en yakını (≤2 düzenleme) önerilir; std'ye tek satır bellekli Levenshtein eklendi.",
+               "zig fmt; std.ascii testleri (2 yeni test); uçtan uca zig build tset / benchmark", ZP],
+              ["Z2", "Zig", "Yanlış yazılmış -D seçeneğine öneri",
+               "zig build -Denable-tsets → invalid option: \"enable-tsets\"; did you mean \"enable-tests\"?",
+               "configurer.zig (kök paket) ve std/Build.zig (bağımlılıklar) aynı closestMatchIgnoreCase yardımcısını kullanır; eşleşme yoksa mesaj değişmez.",
+               "zig fmt; uçtan uca zig build -Denable-tsets / -Dfrobnicate", ZP],
+              ["P1", "pi", "Yanlış yazılmış slash komutuna öneri",
+               "/setings modele istem olarak gitmez; 'Did you mean /settings?' uyarısı; Enter'a tekrar basılırsa olduğu gibi gönderilir.",
+               "Yerleşik, şablon, eklenti ve skill komutları arasında Levenshtein (≤4 harf: 1, uzun: 2 düzenleme); yollar hariç.",
+               "5 Vitest testi; npm run check; coding-agent test takımı", PP],
+              ["P2", "pi", "/export oturum.md ile Markdown dışa aktarma",
+               "Oturumu PR, not veya rapora konabilecek okunabilir Markdown transkript olarak yazar.",
+               "Kullanıcı/asistan bölümleri, JSON argümanlı araç çağrıları, katlanabilir araç sonuçları; thinking hariç; güvenli kod çitleri.",
+               "3 Vitest testi; npm run check; coding-agent test takımı", PP],
+              ["P3", "pi", "Bilinmeyen komut satırı seçeneğine öneri",
+               "pi --mdoel x → Unknown option: --mdoel (did you mean --model?)",
+               "41 yerleşik seçenek + eklenti seçenekleri arasında closestName; bir test listenin parseArgs ile birebir aynı kalmasını kaynak koddan doğrular.",
+               "5 Vitest testi (cli-option-suggestions.test.ts); npm run check", PP],
+              ["P4", "pi", "Markdown dışa aktarmada oturum istatistikleri",
+               "Transkriptten önce mesaj, araç çağrısı (araç başına), araç hatası, token ve maliyet toplamları.",
+               "collectSessionBranchStats, mesajların usage alanlarını toplar; araçlar kullanım sayısına göre sıralanır.",
+               "1 Vitest testi (export-markdown.test.ts)", PP],
+              ["P5", "pi", "Komut satırından Markdown dışa aktarma",
+               "pi --export oturum.jsonl oturum.md kayıtlı oturumu Markdown olarak yazar.",
+               "Çıktı adı .md ile bitiyorsa exportMarkdownFromFile (SessionManager.open) kullanılır; diğer adlar HTML üretir.",
+               "1 Vitest testi; yardım metni ve docs/cli.md güncellendi", PP],
+          ]
+          for i, row in enumerate(rows, 2):
+              for col, v in enumerate(row, 1):
+                  ws.cell(i, col, v)._style = copy.copy(body_styles[col - 1])
+          ws.freeze_panes = "B2"
+          ozet = wb["Özet"]
+          last = ozet.max_row
+          assert ozet.cell(last, 1).value == "Kapsam dışı bırakılan başlık", ozet.cell(last, 1).value
+          ozet.cell(last + 1, 1, "Diğer projelere yenilik (Zig, pi)")._style = copy.copy(ozet.cell(last, 1)._style)
+          ozet.cell(last + 1, 2, "=COUNTA('Diğer Projeler'!A2:A40)")._style = copy.copy(ozet.cell(last, 2)._style)
+          wb.save("odev/herdr-odev-duzeltmeler.xlsx")
+          print("published")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          "$RUNNER_TEMP/venv/bin/python" -I "$RUNNER_TEMP/publish.py" "$RUNNER_TEMP/art"
+          git add odev
+          git commit -m "docs: add four more Zig and pi innovations to the report"
+          git push origin master
+
+      - name: Release the patch series
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create diger-projeler-v2 \
+            "$RUNNER_TEMP/art/zig-yenilikler.patch" \
+            "$RUNNER_TEMP/art/pi-yenilikler.patch" \
+            --repo "$GITHUB_REPOSITORY" --target master \
+            --title "Zig and pi innovations (7)" \
+            --notes "Zig (2 commits): zig build suggests the closest step for an unknown step name, and the closest declared option for an unknown -D option (std.ascii.editDistanceIgnoreCase, closestMatchIgnoreCase). pi (2 commits): mistyped slash commands and unknown command-line options get a did-you-mean suggestion; /export and pi --export write Markdown transcripts with a statistics table. Each series was applied and tested with the project's own checks in CI. Apply with git am."
