@@ -39,7 +39,7 @@
 | 📝 Dokümantasyon düzeltmesi | 1 |
 | 📦 Commit / değişen dosya | 45 commit · 105 dosya · +4.558 / −211 satır |
 | 🎯 Algılama regresyon kontrolü (`agent eval`, Devin örnek kümesi, 7 ekran) | **%100** (7/7; kurallar bu ekranlarla yazıldığı için genelleme değil regresyon ölçüsüdür) — [CI çalıştırması](https://github.com/umutbudun94/herdr/actions/runs/48296820378) |
-| 🔖 Son doğrulanan sürüm | `herdr-fixes` başı `9aa67459ea2f` · tüm takımda **4.223 test geçti** (17 atlandı) — [CI çalıştırması](https://github.com/umutbudun94/herdr/actions/runs/48296820378) · aynı ağaç, yayın çalışmasında `git am` ile yeniden uygulandı ([48299615334](https://github.com/umutbudun94/herdr/actions/runs/48299615334)) |
+| 🔖 Son doğrulanan sürüm | `herdr-fixes-v19` başı `ecc55405da7f` · tüm takımda **4.223 test geçti** (17 atlandı) — [CI çalıştırması](https://github.com/umutbudun94/herdr/actions/runs/48296820378) · aynı kod ağacı (`ee1a40b`); commit mesajlarına `Co-Authored-By` satırı eklenince SHA'lar değişti ([48301159856](https://github.com/umutbudun94/herdr/actions/runs/48301159856)) |
 | 🌍 Doküman dilleri | İngilizce, Japonca, Çince (çeviri eşliği CI'da kontrol edildi) |
 | 🔍 İncelenip gerekçesiyle bırakılan | 20 issue + 3 grup |
 | 🌐 Diğer projelere yenilik (Zig, pi) | **12** (Zig 4, pi 8; [ayrıntı](yenilikler/README.md)) |
@@ -50,9 +50,9 @@
 |---|---|
 | 📄 Bu rapor | [`odev/README.md`](README.md) |
 | 📊 Excel tablosu (düzeltmeler, yeni özellikler, özet) | [`odev/herdr-odev-duzeltmeler.xlsx`](herdr-odev-duzeltmeler.xlsx) |
-| 🌿 Kod (temiz commit serisi) | [`herdr-fixes` dalı](https://github.com/umutbudun94/herdr/tree/herdr-fixes) |
-| 🩹 Yama dosyası + Excel | [Release `herdr-fixes-v18`](https://github.com/umutbudun94/herdr/releases/tag/herdr-fixes-v18) |
-| ⚙️ CI çalıştırmaları | herdr: [48296820378](https://github.com/umutbudun94/herdr/actions/runs/48296820378) · Zig/pi: [48298227159](https://github.com/umutbudun94/herdr/actions/runs/48298227159) · yayın: [48299615334](https://github.com/umutbudun94/herdr/actions/runs/48299615334). Actions geçmişindeki başarısız çalışmalar ara denemelerdir; geçerli kanıt bu çalışmalardır. |
+| 🌿 Kod (temiz commit serisi) | [`herdr-fixes-v19` dalı](https://github.com/umutbudun94/herdr/tree/herdr-fixes-v19) |
+| 🩹 Yama dosyası + Excel | [Release `herdr-fixes-v19`](https://github.com/umutbudun94/herdr/releases/tag/herdr-fixes-v19) |
+| ⚙️ CI çalıştırmaları | herdr: [48296820378](https://github.com/umutbudun94/herdr/actions/runs/48296820378) · Zig/pi: [48298227159](https://github.com/umutbudun94/herdr/actions/runs/48298227159) · yayın: [48299615334](https://github.com/umutbudun94/herdr/actions/runs/48299615334), [48301159856](https://github.com/umutbudun94/herdr/actions/runs/48301159856). Actions geçmişindeki başarısız çalışmalar ara denemelerdir; geçerli kanıt bu çalışmalardır. |
 | 🌐 Zig ve pi yenilikleri (rapor + 2 yama serisi) | [`odev/yenilikler/`](yenilikler/README.md) · [Release `diger-projeler-v4`](https://github.com/umutbudun94/herdr/releases/tag/diger-projeler-v4) |
 
 <a id="bolum-2"></a>
@@ -323,55 +323,55 @@ Her teslim, `apply-fixes` dalındaki bir GitHub Actions iş akışında **temiz 
 | Değişiklik günlüğü | 1 `docs:` | `CHANGELOG.md`'ye her düzeltme için kullanıcıya dönük bir `Fixed` satırı (issue numarasıyla) |
 | **Toplam** | **45** | 37 + 1 (race) `fix:` + 1 `test:` + 2 `docs:` + 4 `feat:` |
 
-Aşağıdaki liste CI tarafından `herdr-fixes` dalından otomatik üretilmiştir; her satır GitHub'daki commit'e bağlantıdır.
+Aşağıdaki liste CI tarafından `herdr-fixes-v19` dalından otomatik üretilmiştir; her satır GitHub'daki commit'e bağlantıdır.
 
 | # | Commit | Açıklama |
 |---|---|---|
-| 1 | [`8408d76`](https://github.com/umutbudun94/herdr/commit/8408d7636943381d83af03c355a34caf4539fb7f) | fix: report claude sessions on python without time.time_ns |
-| 2 | [`703095b`](https://github.com/umutbudun94/herdr/commit/703095bc6db15c9fbe83640bb32490fca22c0621) | fix: edit commented config section headers in place |
-| 3 | [`468998c`](https://github.com/umutbudun94/herdr/commit/468998c0f4d0eee1f8ac74ce42544c6a9d22c02c) | fix: keep empty arguments in linux process argv |
-| 4 | [`9048982`](https://github.com/umutbudun94/herdr/commit/90489825d31d88595b718ee4490e85a2cd66697f) | fix: merge codex hooks flag into quoted features table |
-| 5 | [`e4aa4a0`](https://github.com/umutbudun94/herdr/commit/e4aa4a079b76677460a785b2a4f6f8a914025e68) | fix: treat unquoted bash hook commands as herdr-owned |
-| 6 | [`554b176`](https://github.com/umutbudun94/herdr/commit/554b17660159aa1671e5964784f874a860a36c03) | docs: describe terminal bell forwarding |
-| 7 | [`68e4240`](https://github.com/umutbudun94/herdr/commit/68e4240bbe7cba3d286f2ca6b36ef44e5c090ffd) | test: cover cli option order from #6344 and #6255 |
-| 8 | [`7de121b`](https://github.com/umutbudun94/herdr/commit/7de121b0ddb952e387d27702dddb92124f9baa50) | fix: run every python hook on python without time.time_ns |
-| 9 | [`132bf50`](https://github.com/umutbudun94/herdr/commit/132bf5059ceac6ed0494185b4576558c46ebbd10) | fix: exit non-zero when server reload-config fails |
-| 10 | [`6068879`](https://github.com/umutbudun94/herdr/commit/60688799811316fb7ae111ca126d0186d5a49b70) | fix: report an unusable default_shell in config check |
-| 11 | [`f73b384`](https://github.com/umutbudun94/herdr/commit/f73b384d3c7ca3dfe3b0a7016278e56e107b1ac8) | fix: report opencode tool calls and prune its child session map |
-| 12 | [`754141f`](https://github.com/umutbudun94/herdr/commit/754141f788cdf560f9e062a0c05af28d2914595e) | fix: keep a managed agent ready after agent rename --clear |
-| 13 | [`3119f4b`](https://github.com/umutbudun94/herdr/commit/3119f4b7365e6ea4bdd484bd7d04d2585339a917) | fix: emit workspace.closed when the last pane exits |
-| 14 | [`a11b283`](https://github.com/umutbudun94/herdr/commit/a11b2830b5c9522508fd5c5a7f5ae20d03444ab6) | fix: don't end an alternate-screen read at the first slow redraw |
-| 15 | [`aeef9b4`](https://github.com/umutbudun94/herdr/commit/aeef9b4d2a44274d5f70d65d3b056684991ce998) | fix: stop a closing pane from holding up other requests |
-| 16 | [`2658105`](https://github.com/umutbudun94/herdr/commit/26581054c990256a6138602ae9f7ec5d04d3c920) | fix: wake the idle server on client connections instead of polling |
-| 17 | [`6282493`](https://github.com/umutbudun94/herdr/commit/6282493a3995dda3541f7a294d00a56ac5d572ed) | fix: sweep ssh dirs and sockets left by exited remote CLI calls |
-| 18 | [`0717f4f`](https://github.com/umutbudun94/herdr/commit/0717f4fbcaa8a88c834b0d34161a07972e2ba51d) | fix: detect devin's workspace trust prompt as blocked |
-| 19 | [`39dc90f`](https://github.com/umutbudun94/herdr/commit/39dc90fb15d84821cb711ae30c5f751ecdc9b7e3) | fix: trim machine labels on rename and refuse taken labels |
-| 20 | [`e0a3a48`](https://github.com/umutbudun94/herdr/commit/e0a3a481d73f87e5fd87b9f5566b5d4f7a836f5c) | fix: report codex pickers that end in esc to go back as blocked |
-| 21 | [`ce7c92a`](https://github.com/umutbudun94/herdr/commit/ce7c92a4a58add9e877605f8f6a34cb5b08e4f21) | fix: recognize the current devin thinking, queued and question footers |
-| 22 | [`7589a81`](https://github.com/umutbudun94/herdr/commit/7589a811a9c44b2482f42fdeb9d0f78ffa131d67) | fix: read muse panes at the ❯ prompt as idle |
-| 23 | [`1280370`](https://github.com/umutbudun94/herdr/commit/12803709f79f768746d2da3a411b83b24db0b040) | fix: keep claude permission dialogs blocked below a stray rule |
-| 24 | [`98bbb29`](https://github.com/umutbudun94/herdr/commit/98bbb29d18a0550056ed9054f839ae37cfc0794e) | fix: let agent prompt reach a reported agent under another binary name |
-| 25 | [`7bb260f`](https://github.com/umutbudun94/herdr/commit/7bb260f5677f19b5b8205fd6942ba437ec8e5323) | fix: accept brush and other POSIX shells as available pane shells |
-| 26 | [`d0aaeba`](https://github.com/umutbudun94/herdr/commit/d0aaebacc207cfb6bcf137b9264f5c5aa825c92f) | fix: skip a paplay that is pacat when playing linux sounds |
-| 27 | [`4d33070`](https://github.com/umutbudun94/herdr/commit/4d33070c18f79cf220684d22045bc975e41b45a7) | fix: keep an agent's name when its first turn outlasts agent start |
-| 28 | [`e3609c7`](https://github.com/umutbudun94/herdr/commit/e3609c740c0c546de4877ca1680e5c131a8839ef) | fix: restore a resumed agent in the directory it ran in |
-| 29 | [`db0f8c5`](https://github.com/umutbudun94/herdr/commit/db0f8c5e4f86fd8b08a072dfc331b84b185822f1) | fix: report claude and codex first-run screens as blocked |
-| 30 | [`e31a0eb`](https://github.com/umutbudun94/herdr/commit/e31a0eb94d26aa8c74c6909fbbd27c6217d0d60f) | fix: let a devin session switched in-process replace the stored one |
-| 31 | [`d047305`](https://github.com/umutbudun94/herdr/commit/d047305426a9bb61a3a98c9c0e9cb5d2503fabf0) | fix: reveal the focused workspace's agents after a workspace switch |
-| 32 | [`b3b53c5`](https://github.com/umutbudun94/herdr/commit/b3b53c513e9396a8d185e8f68b6641a8010d5fe0) | fix: send kitty keyboard stack changes only to hosts that support them |
-| 33 | [`1c63ee0`](https://github.com/umutbudun94/herdr/commit/1c63ee0bede7acdac89606af7823e020e673012a) | fix: block agy file create and edit permission dialogs |
-| 34 | [`f927e58`](https://github.com/umutbudun94/herdr/commit/f927e584a1a371423c58fb9fc3a44f14c3cdc90f) | fix: block kimi folder trust and grok sign-in screens |
-| 35 | [`60447e8`](https://github.com/umutbudun94/herdr/commit/60447e8197a4497a11d53f08178ca9d502f45167) | fix: report omp as working while it compacts the context |
-| 36 | [`7d607ab`](https://github.com/umutbudun94/herdr/commit/7d607ab3fa42bbf3c35a19613ce3c88adef27af2) | fix: identify qoder's versioned cli binaries |
-| 37 | [`1f9dfde`](https://github.com/umutbudun94/herdr/commit/1f9dfdefffc3e5e18a6af5997f7fe68417efe226) | fix: block claude permission dialogs in named sessions |
-| 38 | [`e7596ea`](https://github.com/umutbudun94/herdr/commit/e7596ea97307899ad1903d9a82afda327b231a85) | fix: find claude's prompt box under a truncated session name |
-| 39 | [`f2e371e`](https://github.com/umutbudun94/herdr/commit/f2e371e1f68609f7ea4ebecebf0c1c896ac733a2) | fix: block cursor's workspace trust modal |
-| 40 | [`9dbca33`](https://github.com/umutbudun94/herdr/commit/9dbca338dff4e5c8a39f621ebb03ebfca6912cf4) | feat: add agent status filter, summary, wait-all and manifest check |
-| 41 | [`9f4c085`](https://github.com/umutbudun94/herdr/commit/9f4c085fb2234925ad755885714878f4c49e3d4b) | feat: draft detection rules from a saved screen with agent suggest-rule |
-| 42 | [`d5cb44f`](https://github.com/umutbudun94/herdr/commit/d5cb44f4b929933cae1cab0ba92915387c4a3ad1) | feat: add agent top dashboard and agent race |
-| 43 | [`a70acf9`](https://github.com/umutbudun94/herdr/commit/a70acf93a34488fb4744752d4f8252ca686bfce1) | docs: list every fix in the changelog |
-| 44 | [`9d42a55`](https://github.com/umutbudun94/herdr/commit/9d42a554835c2f2a92bec0259ccc37ac6899a054) | fix: time each agent race racer from its own prompt |
-| 45 | [`9aa6745`](https://github.com/umutbudun94/herdr/commit/9aa67459ea2f9b40aeb537ad27e1fb4c298b0687) | feat: measure detection accuracy with agent eval |
+| 1 | [`61bcd69`](https://github.com/umutbudun94/herdr/commit/61bcd697f9ee8e551ebda060c2e3ba0e7b829a87) | fix: report claude sessions on python without time.time_ns |
+| 2 | [`7b21aff`](https://github.com/umutbudun94/herdr/commit/7b21afffcb3d0f42ce64caacf16d9ee2859e8ab0) | fix: edit commented config section headers in place |
+| 3 | [`1f3b3c0`](https://github.com/umutbudun94/herdr/commit/1f3b3c0a985f4cb97253522d3066199ca5d222eb) | fix: keep empty arguments in linux process argv |
+| 4 | [`04de487`](https://github.com/umutbudun94/herdr/commit/04de4873110f54ac9c7c7db2612db151093d91d5) | fix: merge codex hooks flag into quoted features table |
+| 5 | [`b9d97fd`](https://github.com/umutbudun94/herdr/commit/b9d97fdbbb77768c82d8bc3c1d890fe7548abb9a) | fix: treat unquoted bash hook commands as herdr-owned |
+| 6 | [`1666a46`](https://github.com/umutbudun94/herdr/commit/1666a46727ff5f5be06ca19783ef6867d1c12a06) | docs: describe terminal bell forwarding |
+| 7 | [`5a22590`](https://github.com/umutbudun94/herdr/commit/5a225903d1b9e4811019ff108f3e2237d4642b64) | test: cover cli option order from #6344 and #6255 |
+| 8 | [`4aea754`](https://github.com/umutbudun94/herdr/commit/4aea7542c354f560174f3771d3c6f707f5a45427) | fix: run every python hook on python without time.time_ns |
+| 9 | [`716859e`](https://github.com/umutbudun94/herdr/commit/716859e0b9459f9e8856af7d10e64f0e45fcda15) | fix: exit non-zero when server reload-config fails |
+| 10 | [`7ae90da`](https://github.com/umutbudun94/herdr/commit/7ae90daf22cc8049e26f9797b2e771f6324703fe) | fix: report an unusable default_shell in config check |
+| 11 | [`2c2cca5`](https://github.com/umutbudun94/herdr/commit/2c2cca5396af50f2a537fd2b8f23e0e5012ad2fd) | fix: report opencode tool calls and prune its child session map |
+| 12 | [`26b674f`](https://github.com/umutbudun94/herdr/commit/26b674faa423362c96db963838f2492db5bf4ba2) | fix: keep a managed agent ready after agent rename --clear |
+| 13 | [`dbf587c`](https://github.com/umutbudun94/herdr/commit/dbf587c460e54ffd47ab67cab6c90b2abf0ddbf1) | fix: emit workspace.closed when the last pane exits |
+| 14 | [`8980de6`](https://github.com/umutbudun94/herdr/commit/8980de6278d874fe358ff63f455041375089ba5b) | fix: don't end an alternate-screen read at the first slow redraw |
+| 15 | [`c7db658`](https://github.com/umutbudun94/herdr/commit/c7db65869bb09967c07000189180e4b65525b76c) | fix: stop a closing pane from holding up other requests |
+| 16 | [`f45afd1`](https://github.com/umutbudun94/herdr/commit/f45afd1df35ffb52675efad5f7f064877a8ab8a5) | fix: wake the idle server on client connections instead of polling |
+| 17 | [`ccdeffa`](https://github.com/umutbudun94/herdr/commit/ccdeffa72ab1cf60682ced0da93c0ea9b081d7b8) | fix: sweep ssh dirs and sockets left by exited remote CLI calls |
+| 18 | [`40efbbe`](https://github.com/umutbudun94/herdr/commit/40efbbe700c68688059f242beec050319c6049c0) | fix: detect devin's workspace trust prompt as blocked |
+| 19 | [`daae371`](https://github.com/umutbudun94/herdr/commit/daae371c2d0981baea491b58ea55a02e2cca240b) | fix: trim machine labels on rename and refuse taken labels |
+| 20 | [`632451b`](https://github.com/umutbudun94/herdr/commit/632451bdc064be9ba15428e5552c3025aad29b07) | fix: report codex pickers that end in esc to go back as blocked |
+| 21 | [`e01cc28`](https://github.com/umutbudun94/herdr/commit/e01cc28818574bcd673066b56d9d171f69355c4f) | fix: recognize the current devin thinking, queued and question footers |
+| 22 | [`afe9e41`](https://github.com/umutbudun94/herdr/commit/afe9e4123bc847bcafd8144bf04d8de06b22e688) | fix: read muse panes at the ❯ prompt as idle |
+| 23 | [`da79ff0`](https://github.com/umutbudun94/herdr/commit/da79ff0f3ca36eff2e77ec69b19f7ca340dbf4a8) | fix: keep claude permission dialogs blocked below a stray rule |
+| 24 | [`3bb042e`](https://github.com/umutbudun94/herdr/commit/3bb042e9b2c4e92fe87fe7d5509392c795143cf5) | fix: let agent prompt reach a reported agent under another binary name |
+| 25 | [`d67b5da`](https://github.com/umutbudun94/herdr/commit/d67b5da1fe63870310eeb64f0ea96e82452f21bd) | fix: accept brush and other POSIX shells as available pane shells |
+| 26 | [`c2b4827`](https://github.com/umutbudun94/herdr/commit/c2b48276c102e6a1e2c1b4bd9e6e337fd258f737) | fix: skip a paplay that is pacat when playing linux sounds |
+| 27 | [`2e7376e`](https://github.com/umutbudun94/herdr/commit/2e7376e5ec1e0b15965cf441c1ac8d8ce983b340) | fix: keep an agent's name when its first turn outlasts agent start |
+| 28 | [`ef71300`](https://github.com/umutbudun94/herdr/commit/ef7130016f29f55b478dd3445aa9a815c827da41) | fix: restore a resumed agent in the directory it ran in |
+| 29 | [`1b886cc`](https://github.com/umutbudun94/herdr/commit/1b886ccd7cd0b157ce901e62dc0f95d410a5d0e7) | fix: report claude and codex first-run screens as blocked |
+| 30 | [`74d2a33`](https://github.com/umutbudun94/herdr/commit/74d2a33b1c3d5fb9cf318348d20290c0fdc1ed0a) | fix: let a devin session switched in-process replace the stored one |
+| 31 | [`13d07fb`](https://github.com/umutbudun94/herdr/commit/13d07fb3db7c71fea8b5a3497ea2b135e012d303) | fix: reveal the focused workspace's agents after a workspace switch |
+| 32 | [`c939955`](https://github.com/umutbudun94/herdr/commit/c939955ef52b318cbb7b646710e5f96937951b88) | fix: send kitty keyboard stack changes only to hosts that support them |
+| 33 | [`239a260`](https://github.com/umutbudun94/herdr/commit/239a260c72129b83a2f4d1819753abe84620b385) | fix: block agy file create and edit permission dialogs |
+| 34 | [`74f9947`](https://github.com/umutbudun94/herdr/commit/74f9947cfa568b1a9bb7132abe4f3435ab5af452) | fix: block kimi folder trust and grok sign-in screens |
+| 35 | [`2bd160e`](https://github.com/umutbudun94/herdr/commit/2bd160e5a4adbbabcdb761ce7e925574d1f97d40) | fix: report omp as working while it compacts the context |
+| 36 | [`151a885`](https://github.com/umutbudun94/herdr/commit/151a88581262e31b99e108cfaf84bc8b62aff547) | fix: identify qoder's versioned cli binaries |
+| 37 | [`515a041`](https://github.com/umutbudun94/herdr/commit/515a041f4d5c7f23a53775052c502c840ebf726d) | fix: block claude permission dialogs in named sessions |
+| 38 | [`c65bf54`](https://github.com/umutbudun94/herdr/commit/c65bf54791a2a1f5fa357795dd586b9b55aea6a6) | fix: find claude's prompt box under a truncated session name |
+| 39 | [`412d412`](https://github.com/umutbudun94/herdr/commit/412d41269355f9cf43f102dba882b295169abe07) | fix: block cursor's workspace trust modal |
+| 40 | [`ffb7080`](https://github.com/umutbudun94/herdr/commit/ffb7080d46586d2a3cf35285b90695742c31fd76) | feat: add agent status filter, summary, wait-all and manifest check |
+| 41 | [`03843ee`](https://github.com/umutbudun94/herdr/commit/03843eebf1172067b4dd2990293efcdd5f4b64c0) | feat: draft detection rules from a saved screen with agent suggest-rule |
+| 42 | [`09ce821`](https://github.com/umutbudun94/herdr/commit/09ce821069fa8666ce6c09ac22e06b473a725b4f) | feat: add agent top dashboard and agent race |
+| 43 | [`09bc0f7`](https://github.com/umutbudun94/herdr/commit/09bc0f769e486cb3e273b0c0d65f8708ee75ad0b) | docs: list every fix in the changelog |
+| 44 | [`1fe28d1`](https://github.com/umutbudun94/herdr/commit/1fe28d112ef62eb001c5970a21ed4142b496b931) | fix: time each agent race racer from its own prompt |
+| 45 | [`ecc5540`](https://github.com/umutbudun94/herdr/commit/ecc55405da7fef45987b97e2ed35da55995a3d27) | feat: measure detection accuracy with agent eval |
 
 <a id="bolum-8"></a>
 
@@ -412,7 +412,7 @@ Tekil issue'lar kod düzeyinde incelendi (ilgili dosyalar gerekçede belirtilmi�
 - **Platform:** Tüm testler Linux'ta yapıldı; macOS/Windows'a özel davranışlar doğrulanmadı.
 - **Ekran örnekleri:** Algılama düzeltmeleri issue'lardaki gerçek ekran metinleriyle test edildi; ilgili ajan programları kurulu değildi.
 - **Yeni özellikler:** `agent race` ve `agent top` çalışan bir herdr sunucusu ister; canlı ajanlarla değil, saf fonksiyonlar üzerinden birim testleriyle doğrulandı; `suggest-rule` kesin kural değil taslak üretir. `agent eval` ise gerçek binary ile CI'da çalıştırıldı; örnek kümesi tek ajanın 7 ekranıdır ve kurallar bu ekranlarla yazıldığı için sonucu bir **regresyon kontrolüdür**, farklı ekranlara genelleme ölçüsü değildir.
-- **Yapay zekâ desteği:** Analiz ve kod yazımında yapay zekâ asistanı (Claude) kullanıldı; bu, commit'lerin çoğunda (45'in 32'sinde) `Co-Authored-By` satırıyla belirtildi; ilk 13 commit'te bu satır eksik kaldı, ancak bu rapor tüm seri için yapay zekâ kullanımını açıkça beyan eder. Issue seçimi, kapsam dışı kararları ve her değişikliğin incelenip kabulü tarafımdan yapıldı; doğruluk projenin kendi CI'ı ile kontrol edildi.
+- **Yapay zekâ desteği:** Analiz ve kod yazımında yapay zekâ asistanı (Claude) kullanıldı; bu, 45 commit'in **hepsinde** `Co-Authored-By` satırıyla belirtildi. İlk 13 commit'te eksik olan satır sonradan eklendi; bu sırada kod ağacının değişmediği CI'da kontrol edildi ([48301159856](https://github.com/umutbudun94/herdr/actions/runs/48301159856)). Issue seçimi, kapsam dışı kararları ve her değişikliğin incelenip kabulü tarafımdan yapıldı; doğruluk projenin kendi CI'ı ile kontrol edildi.
 
 <a id="bolum-10"></a>
 
@@ -430,17 +430,17 @@ Tekil issue'lar kod düzeyinde incelendi (ilgili dosyalar gerekçede belirtilmi�
 
 ```bash
 git clone https://github.com/umutbudun94/herdr && cd herdr                                        # fork'u indir
-git checkout herdr-fixes                                         # 45 commit'lik seriyi içeren dal
+git checkout herdr-fixes-v19                                     # 45 commit'lik seriyi içeren dal
 cargo nextest run                                                # Rust testleri (eklenen 72 test dahil); 4 Bun testi için: just integration-assets-test
 cargo run -- agent check-manifest src/detect/manifests/claude.toml   # sunucu gerektirmeyen yeni özelliği dene
 ```
 
-Yamayı temiz bir upstream kopyasına uygulamak için (yama, `herdr-fixes` dalının tabanı olan upstream commit'ine göre üretilmiştir):
+Yamayı temiz bir upstream kopyasına uygulamak için (yama, `herdr-fixes-v19` dalının tabanı olan upstream commit'ine göre üretilmiştir):
 
 ```bash
 git clone https://github.com/herdrdev/herdr && cd herdr
 git checkout fc0f99a5c54e                                       # serinin tabanı olan upstream commit'i
-curl -LO https://github.com/umutbudun94/herdr/releases/download/herdr-fixes-v18/herdr-fixes.patch
+curl -LO https://github.com/umutbudun94/herdr/releases/download/herdr-fixes-v19/herdr-fixes.patch
 git -c user.name="Ad" -c user.email="e@posta" am herdr-fixes.patch
 ```
 
@@ -449,7 +449,8 @@ git -c user.name="Ad" -c user.email="e@posta" am herdr-fixes.patch
 | Dal | Amaç |
 |---|---|
 | `master` | Upstream `master` + bu rapor ve Excel (`odev/`) |
-| `herdr-fixes` | Tüm değişiklikler: upstream `master` üzerine temiz, 45 commit'lik seri |
+| `herdr-fixes-v19` | Tüm değişiklikler: upstream `master` üzerine temiz, 45 commit'lik seri; her commit'te `Co-Authored-By` satırı var |
+| `herdr-fixes` | Aynı kod ağacı (`ee1a40b`), önceki commit mesajlarıyla; geçmiş korunsun diye değiştirilmedi |
 | `apply-fixes` | Teslim/CI dalı: yamaların uygulanıp test edildiği iş akışları |
 
 <a id="bolum-12"></a>
