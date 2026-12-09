@@ -1,0 +1,179 @@
+name: herdr-failbefore                                    # İş akışının adı
+
+# Her fix: commit'inin yeni testlerini iki kez çalıştırır: düzeltmeyle (yeşil olmalı) ve  # Amaç
+# yalnızca düzeltme geri alınmışken (kırmızı beklenir). Sonuç: failbefore.json (artifact).  # Çıktı
+on:                                                       # Ne zaman çalışacağı
+  push:                                                   # Push olduğunda
+    branches: [apply-fixes]                               # Yalnızca apply-fixes dalına
+    paths: [".github/workflows/herdr-failbefore.yml"]     # Ve yalnızca bu dosya değiştiğinde
+  workflow_dispatch:                                      # Elle de başlatılabilir
+
+permissions:                                              # GITHUB_TOKEN izinleri
+  contents: read                                          # Yalnızca okuma (hiçbir şey yazılmaz)
+
+env:                                                      # Değişkenler
+  RUST_TOOLCHAIN_VERSION: 1.96.1                          # Projenin istediği Rust sürümü
+  BASE: fc0f99a5c54e40e60270c4f91c20ebaef03bb924          # Upstream taban commit
+  HEAD_SHA: ecc55405da7fef45987b97e2ed35da55995a3d27      # herdr-fixes-v19 başı
+
+jobs:                                                     # İşler
+  failbefore:                                             # Tek iş
+    runs-on: ubuntu-latest                                # Ubuntu makinesi
+    timeout-minutes: 340                                  # En fazla ~5,5 saat
+    steps:                                                # Adımlar
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6  — depoyu indirir
+        with:                                             # checkout ayarları
+          ref: herdr-fixes-v19                            # Test edilecek seri
+          fetch-depth: 0                                  # Tüm geçmiş (her commit'e geçmek için)
+      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # v1  — Rust kurar
+        with:                                             # Ayarlar
+          toolchain: ${{ env.RUST_TOOLCHAIN_VERSION }}    # Sürüm
+      - uses: taiki-e/install-action@83ac0ad63c0167e6f06796fab0fce28db1bf3db0 # v2.87.22  — araç kurar
+        with:                                             # Ayarlar
+          tool: cargo-nextest                             # Test çalıştırıcı
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2  — Bun kurar (TS testleri)
+        with:                                             # Ayarlar
+          bun-version: 1.3.14                             # Sürüm
+      - uses: vercel-labs/setup-zig@83c1594f26b86da8a9a8ddd9b5ee5f3af0f96943 # v1.0.2  — Zig kurar (derleme bağımlılığı)
+        with:                                             # Ayarlar
+          version: 0.16.0                                 # Sürüm
+      - name: Run each fix's new tests with and without the fix   # Asıl ölçüm
+        env:                                              # Adım değişkenleri
+          OUT: ${{ runner.temp }}/failbefore.json         # Sonuç dosyası
+        run: |                                            # Kabuk betiği
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"      # Doğru seride olduğumuzu doğrula
+          cat > "$RUNNER_TEMP/failbefore.py" <<'PY'
+          """Her fix: commit'i için yeni testleri önce düzeltmeyle (yeşil olmalı), sonra düzeltme geri alınmış hâlde (kırmızı beklenir) çalıştırır."""  # Betiğin amacı
+          import json, os, re, subprocess, sys                     # JSON, ortam, düzenli ifade, alt süreç, argümanlar
+
+          BASE = sys.argv[1]                                       # Serinin upstream tabanı (fc0f99a…)
+          HEAD = sys.argv[2]                                       # Serinin başı (herdr-fixes-v19)
+          DRY = len(sys.argv) > 3 and sys.argv[3] == "--dry"       # --dry: derlemeden yalnızca planı yazdır
+          OUT = os.environ.get("OUT", "failbefore.json")           # Sonuç dosyasının yolu
+
+          TEST_FILE = re.compile(r"(^tests/|/tests/|tests?\.rs$|_tests\.rs$|\.test\.ts$)")   # Yalnızca test içeren dosyalar
+          DOC_FILE = re.compile(r"(\.md$|\.mdx$|^docs/|CHANGELOG)")  # Belge dosyaları (geri alınmaz, etkisiz)
+
+
+          def git(*args, check=True):                              # git komutunu çalıştırıp çıktısını döndürür
+              return subprocess.run(["git", *args], capture_output=True, text=True, check=check).stdout   # stdout metni
+
+
+          def sh(cmd):                                             # Kabuk komutu çalıştırır, (çıkış kodu, çıktı) döndürür
+              p = subprocess.run(cmd, shell=True, capture_output=True, text=True)   # Çıktıyı yakala
+              return p.returncode, p.stdout + p.stderr             # Kod ve birleşik çıktı
+
+
+          def new_rust_tests(c):                                   # Commit'in eklediği Rust test fonksiyonlarının adları
+              names, pending = [], False                           # Bulunan adlar; bir #[test] satırı az önce görüldü mü
+              for line in git("diff", f"{c}^", c, "--", "*.rs").splitlines():   # Yalnızca .rs farkları
+                  if not line.startswith("+") or line.startswith("+++"):   # Eklenen satır değilse
+                      continue                                     # Atla
+                  body = line[1:].strip()                          # Baştaki + işaretini at
+                  if re.match(r"#\[(tokio::)?test", body):         # Test özniteliği
+                      pending = True                               # Sıradaki fn bir testtir
+                  elif pending and (m := re.match(r"(?:async\s+)?fn\s+(\w+)\s*\(", body)):   # Test fonksiyonu tanımı
+                      names.append(m.group(1)); pending = False    # Adı kaydet
+              return names                                         # Ad listesi
+
+
+          def new_ts_tests(c):                                     # Commit'in değiştirdiği TypeScript test dosyaları
+              files = [f for f in git("diff", "--name-only", f"{c}^", c).split() if f.endswith(".test.ts")]   # .test.ts dosyaları
+              added = git("diff", f"{c}^", c, "--", *files) if files else ""   # Bu dosyalardaki fark
+              count = len(re.findall(r"^\+\s*(?:test|it)\(", added, re.M))       # Eklenen test( / it( sayısı
+              return files, count                                  # Dosyalar ve eklenen test sayısı
+
+
+          def first_test_line(path, rev):                          # Dosyada #[cfg(test)] bloğunun başladığı satır (1 tabanlı)
+              text = git("show", f"{rev}:{path}", check=False)     # Dosyanın o sürümdeki içeriği
+              lines = text.splitlines()                            # Satırlar
+              for i, line in enumerate(lines, 1):                  # Satır satır
+                  if line.strip().startswith("#[cfg(test)]"):      # Test özniteliği
+                      rest = line.split("]", 1)[1] + " " + " ".join(l.strip() for l in lines[i:i + 2])   # Aynı ve sonraki iki satır
+                      if re.match(r"\s*(#\[[^\]]*\]\s*)*(pub(\([^)]*\))?\s+)?mod\s+\w+\s*\{", rest):   # Ardından satır içi bir "mod x {" geliyorsa: test modülü ("mod x;" dış dosyadır)
+                          return i                                 # Test bloğunun başladığı satır
+              return None                                          # Test bloğu yok
+
+
+          def revert_fix(c):                                       # Çalışma kopyasında yalnızca düzeltmeyi geri alır; geri alınanları döndürür
+              reverted = []                                        # Geri alınan dosya/hunk açıklamaları
+              for f in git("diff", "--name-only", f"{c}^", c).split():   # Commit'in değiştirdiği her dosya
+                  if TEST_FILE.search(f) or DOC_FILE.search(f):    # Test ya da belge dosyası
+                      continue                                     # Dokunma
+                  if git("cat-file", "-t", f"{c}^:{f}", check=False).strip() != "blob":   # Dosya commit'ten önce yoktu
+                      reverted.append(f"{f} (yeni dosya, bırakıldı)")   # Silmek derlemeyi bozar; bırak
+                      continue                                     # Sonrakine geç
+                  if not f.endswith(".rs"):                        # Rust dışı (TOML kural, kabuk/PS betiği, JS…)
+                      git("checkout", f"{c}^", "--", f)            # Dosyanın tamamını eski hâline getir
+                      reverted.append(f)                           # Kaydet
+                      continue                                     # Sonrakine geç
+                  cut = first_test_line(f, c)                      # Yeni sürümde test bloğunun başladığı satır
+                  diff = git("diff", "-U3", f"{c}^", c, "--", f)   # Bu dosyanın farkı
+                  head, hunks = diff.split("\n@@", 1)[0], ["@@" + h for h in diff.split("\n@@")[1:]]   # Başlık ve hunk'lar
+                  keep = []                                        # Geri alınacak (test dışı) hunk'lar
+                  for h in hunks:                                  # Her hunk
+                      start = int(re.match(r"@@ -\d+(?:,\d+)? \+(\d+)", h).group(1))   # Yeni dosyadaki başlangıç satırı
+                      if cut is None or start < cut:               # Test bloğundan önceyse (asıl kod)
+                          keep.append(h)                           # Geri alınacaklara ekle
+                  if not keep:                                     # Hiç kod hunk'ı yoksa
+                      continue                                     # Bu dosyada geri alınacak bir şey yok
+                  patch = head + "\n" + "\n".join(keep)            # Seçilen hunk'lardan yama oluştur
+                  if not patch.endswith("\n"):                     # Yama satır sonu ile bitmeli
+                      patch += "\n"                                # Ekle
+                  p = subprocess.run(["git", "apply", "-R", "--recount", "-"], input=patch, text=True, capture_output=True)   # Ters uygula
+                  reverted.append(f"{f} ({len(keep)}/{len(hunks)} hunk)" + ("" if p.returncode == 0 else " UYGULANAMADI"))   # Sonucu kaydet
+              return reverted                                      # Geri alınanların listesi
+
+
+          def run_tests(rust, ts_files):                           # Testleri çalıştırır; (durum, ayrıntı) döndürür
+              if rust:                                             # Rust testleri varsa
+                  expr = " | ".join(f"test(/(^|::){n}$/)" for n in rust)   # nextest filtre ifadesi (tam ad eşleşmesi)
+                  code, out = sh(f"cargo nextest run --locked --no-fail-fast --no-tests=fail --status-level fail --final-status-level none -E '{expr}' 2>&1")   # Çalıştır
+                  if "could not compile" in out or "error[E" in out:   # Derleme hatası
+                      return "compile_error", out[-1500:]          # Test, düzeltmenin eklediği API'yi kullanıyor
+                  m = re.search(r"(\d+) tests? run: (\d+) passed([^\n]*)", out)   # nextest özet satırı
+                  if not m:                                        # Özet yoksa
+                      return "no_summary", out[-1500:]             # Beklenmedik durum
+                  f = re.search(r"(\d+) failed", m.group(3)); run, passed, failed = int(m.group(1)), int(m.group(2)), int(f.group(1)) if f else 0   # Sayılar
+                  return ("pass" if failed == 0 and code == 0 else "fail"), f"{run} run, {passed} passed, {failed} failed"   # Sonuç
+              code, out = sh("bun test " + " ".join(ts_files) + " 2>&1")   # TypeScript testleri bun ile
+              m = re.search(r"(\d+) fail", out)                    # Başarısız sayısı
+              return ("pass" if code == 0 else "fail"), (m.group(0) if m else out[-300:])   # Sonuç
+
+
+          results = []                                             # Tüm commit sonuçları
+          for c in git("rev-list", "--reverse", f"{BASE}..{HEAD}").split():   # Serideki her commit (eskiden yeniye)
+              subject = git("log", "-1", "--format=%s", c).strip()   # Commit başlığı
+              if not subject.startswith("fix:"):                   # Yalnızca düzeltme commit'leri
+                  continue                                         # Diğerlerini atla
+              rust, (ts_files, ts_count) = new_rust_tests(c), new_ts_tests(c)   # Yeni testler
+              row = {"commit": c, "subject": subject, "rust_tests": rust, "ts_files": ts_files, "ts_new": ts_count}   # Sonuç satırı
+              if not rust and not ts_files:                        # Yeni test yoksa
+                  row["outcome"] = "no_new_test"                   # Ölçülemez
+                  results.append(row); continue                    # Kaydet, sonrakine geç
+              git("checkout", "-q", "--force", c)                  # Düzeltmenin olduğu commit'e geç
+              if DRY:                                              # Kuru çalışma
+                  row["reverted"] = revert_fix(c)                  # Yalnızca neyin geri alınacağını göster
+                  git("checkout", "-q", "--force", c)              # Çalışma kopyasını temizle
+                  results.append(row); print(json.dumps(row, ensure_ascii=False)); continue   # Yazdır, devam
+              row["with_fix"], row["with_fix_detail"] = run_tests(rust, ts_files)   # Düzeltmeyle: yeşil olmalı
+              row["reverted"] = revert_fix(c)                      # Düzeltmeyi geri al
+              row["without_fix"], row["without_fix_detail"] = run_tests(rust, ts_files)   # Düzeltmesiz: kırmızı beklenir
+              git("checkout", "-q", "--force", c)                  # Değişiklikleri at
+              ok = row["with_fix"] == "pass"                       # Düzeltmeyle geçti mi
+              row["outcome"] = (                                   # Tek kelimelik sonuç
+                  "red_before" if ok and row["without_fix"] == "fail" else          # Kanıtlandı: eski kodda kırmızı
+                  "needs_fix_to_compile" if ok and row["without_fix"] == "compile_error" else   # Test, düzeltmenin API'sini kullanıyor
+                  "green_before" if ok and row["without_fix"] == "pass" else        # Test eski kodda da geçiyor
+                  "inconclusive")                                  # Düzeltmeyle bile geçmedi ya da özet yok
+              results.append(row)                                  # Kaydet
+              print(row["outcome"], c[:7], subject, flush=True)    # İlerlemeyi yazdır
+          json.dump(results, open(OUT, "w"), ensure_ascii=False, indent=1)   # Sonuçları dosyaya yaz
+          PY
+          python3 -I "$RUNNER_TEMP/failbefore.py" "$BASE" "$HEAD_SHA"   # Ölçümü çalıştır
+          python3 -c "import json,collections;r=json.load(open('$OUT'));print(collections.Counter(x['outcome'] for x in r))"   # Özet sayım
+      - uses: actions/upload-artifact@v4               # Sonucu artifact olarak kaydet
+        if: always()                                      # Hata olsa bile yükle
+        with:                                             # Ayarlar
+          name: failbefore                                # Artifact adı
+          path: ${{ runner.temp }}/failbefore.json        # Dosya
