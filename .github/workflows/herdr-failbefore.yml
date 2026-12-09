@@ -1,6 +1,6 @@
 name: herdr-failbefore                                    # İş akışının adı
 
-# Her fix: commit'inin yeni testlerini iki kez çalıştırır: düzeltmeyle (yeşil olmalı) ve  # Amaç
+# (2. çalıştırma: renk kodları temizlendi) Her fix: commit'inin yeni testlerini iki kez çalıştırır: düzeltmeyle (yeşil olmalı) ve  # Amaç
 # yalnızca düzeltme geri alınmışken (kırmızı beklenir). Sonuç: failbefore.json (artifact).  # Çıktı
 on:                                                       # Ne zaman çalışacağı
   push:                                                   # Push olduğunda
@@ -60,8 +60,8 @@ jobs:                                                     # İşler
 
 
           def sh(cmd):                                             # Kabuk komutu çalıştırır, (çıkış kodu, çıktı) döndürür
-              p = subprocess.run(cmd, shell=True, capture_output=True, text=True)   # Çıktıyı yakala
-              return p.returncode, p.stdout + p.stderr             # Kod ve birleşik çıktı
+              p = subprocess.run(cmd, shell=True, capture_output=True, text=True, env={**os.environ, "CARGO_TERM_COLOR": "never", "NO_COLOR": "1"})   # Renksiz çalıştır, çıktıyı yakala
+              return p.returncode, re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", p.stdout + p.stderr)   # Kod ve renk kodları temizlenmiş çıktı
 
 
           def new_rust_tests(c):                                   # Commit'in eklediği Rust test fonksiyonlarının adları
@@ -128,7 +128,7 @@ jobs:                                                     # İşler
           def run_tests(rust, ts_files):                           # Testleri çalıştırır; (durum, ayrıntı) döndürür
               if rust:                                             # Rust testleri varsa
                   expr = " | ".join(f"test(/(^|::){n}$/)" for n in rust)   # nextest filtre ifadesi (tam ad eşleşmesi)
-                  code, out = sh(f"cargo nextest run --locked --no-fail-fast --no-tests=fail --status-level fail --final-status-level none -E '{expr}' 2>&1")   # Çalıştır
+                  code, out = sh(f"cargo nextest run --locked --color never --no-fail-fast --no-tests=fail --status-level fail --final-status-level none -E '{expr}' 2>&1")   # Çalıştır
                   if "could not compile" in out or "error[E" in out:   # Derleme hatası
                       return "compile_error", out[-1500:]          # Test, düzeltmenin eklediği API'yi kullanıyor
                   m = re.search(r"(\d+) tests? run: (\d+) passed([^\n]*)", out)   # nextest özet satırı
