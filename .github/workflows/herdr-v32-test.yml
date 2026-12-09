@@ -1,0 +1,100 @@
+name: herdr-v32-test
+
+# Verifies three new commits on top of the published herdr-fixes branch:
+# the changelog Fixed entries, agent race timing per racer, and agent eval.
+# Runs the upstream Linux lint and test recipes and an agent eval run on the
+# seed corpus. Publishes nothing.
+on:
+  push:
+    branches: [apply-fixes]
+    paths: [".github/workflows/herdr-v32-test.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUST_TOOLCHAIN_VERSION: 1.96.1
+  CARGO_PROFILE_DEV_DEBUG: "1"
+  CARGO_PROFILE_TEST_DEBUG: "1"
+  PATCH_SHA256: 17d9b2d48990d0e3d638cb91a30d5947bb2060b4179fa29de4f9760130623be3
+  BASE_TREE: d4aeaf1ee3b1d476ae7958794aa0ac08af6dbe51
+  EXPECTED_TREE: ee1a40b015dd4c37473eee0abb50fe2c8c68438e
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          fetch-depth: 0
+
+      - name: Apply the new commits onto herdr-fixes
+        run: |
+          patch="$RUNNER_TEMP/herdr3.patch"
+          cat patches32/part0 patches32/part1 patches32/part2 | base64 -d | tar -xz -C "$RUNNER_TEMP" herdr3.patch
+          echo "$PATCH_SHA256  $patch" | sha256sum -c -
+          git config user.name "Umut Büdün"
+          git config user.email "umutbudun94@users.noreply.github.com"
+          git checkout -b herdr-fixes origin/herdr-fixes
+          test "$(git rev-parse 'HEAD^{tree}')" = "$BASE_TREE"
+          git am "$patch"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$EXPECTED_TREE"
+          git log --format='%h %s' -4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # v1
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN_VERSION }}
+          components: rustfmt,clippy
+
+      - name: Install Rust tools
+        uses: taiki-e/install-action@83ac0ad63c0167e6f06796fab0fce28db1bf3db0 # v2.87.22
+        with:
+          tool: just,cargo-nextest
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.3.14
+
+      - name: Install Zig
+        uses: vercel-labs/setup-zig@83c1594f26b86da8a9a8ddd9b5ee5f3af0f96943 # v1.0.2
+        with:
+          version: 0.16.0
+
+      - name: Lint
+        run: just lint
+
+      - name: Tests (all, no fail-fast, retries mark flaky tests)
+        run: |
+          cargo nextest run --locked --no-fail-fast --retries 2 --status-level fail --final-status-level flaky --failure-output final --success-output never
+          just maintenance-test
+          just ui-hot-path-architecture-test
+          just integration-assets-test
+
+      - name: Docs contract tests
+        run: just docs-contract-test
+
+      - name: Docs translation parity
+        run: python3 scripts/docs_translation_parity.py --docs-root docs/next/website/src/content/docs
+
+      - name: agent eval on the seed corpus
+        run: |
+          cargo build --locked --quiet
+          ./target/debug/herdr agent eval tests/fixtures/detection-corpus/devin --agent devin | tee "$RUNNER_TEMP/eval.txt"
+          ./target/debug/herdr agent eval tests/fixtures/detection-corpus/devin --agent devin --json | tee "$RUNNER_TEMP/eval.json"
+          # A corpus with a wrong label must fail with status 1 and name the screen.
+          mkdir -p "$RUNNER_TEMP/bad/idle"
+          cp tests/fixtures/detection-corpus/devin/blocked/workspace-trust.txt "$RUNNER_TEMP/bad/idle/"
+          cp tests/fixtures/detection-corpus/devin/idle/finished-reply.txt "$RUNNER_TEMP/bad/idle/"
+          set +e
+          ./target/debug/herdr agent eval "$RUNNER_TEMP/bad" --agent devin > "$RUNNER_TEMP/bad.txt"
+          status=$?
+          set -e
+          cat "$RUNNER_TEMP/bad.txt"
+          test "$status" = 1
+          grep -F "idle/workspace-trust.txt: expected idle, detected blocked" "$RUNNER_TEMP/bad.txt"
+          { echo '```'; cat "$RUNNER_TEMP/eval.txt"; echo; cat "$RUNNER_TEMP/bad.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
