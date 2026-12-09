@@ -1,0 +1,119 @@
+name: odev-v36-failbefore                                 # İş akışının adı
+
+# herdr-failbefore ölçümünün (çalıştırma 48378845512) sonuçlarını rapora, Excel'e ve odev/kanit/ altına ekler.  # Amaç
+on:                                                       # Ne zaman çalışacağı
+  push:                                                   # Push olduğunda
+    branches: [apply-fixes]                               # Yalnızca apply-fixes dalına
+    paths: [".github/workflows/odev-v36-failbefore.yml"]  # Yalnızca bu dosya değiştiğinde
+  workflow_dispatch:                                      # Elle de başlatılabilir
+
+permissions:                                              # İzinler
+  contents: write                                         # Commit ve release yükleme izni
+  actions: read                                           # Artifact okuma izni
+
+env:                                                      # Değişkenler
+  FB_RUN: "48378845512"                                   # Ölçümü yapan çalışma
+  BASE_README_SHA256: c63a4f3987e173ed83763d8c4647637a3d39148e9fd67eb9c148ddb087407f44   # Raporun beklenen hâli
+  BASE_XLSX_SHA256: e87dea799c251207b6581943c0003fff5f63d6c5a023aff376afdf103308aac2     # Excel'in beklenen hâli
+
+jobs:                                                     # İşler
+  publish:                                                # Tek iş
+    runs-on: ubuntu-latest                                # Ubuntu makinesi
+    steps:                                                # Adımlar
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6  — master'ı indirir
+        with:                                             # Ayarlar
+          ref: master                                     # master dalı
+      - env:                                              # Adım değişkenleri
+          GH_TOKEN: ${{ github.token }}                   # gh CLI kimliği
+        run: |                                            # Kabuk betiği
+          set -euo pipefail                               # Hata olursa dur
+          echo "$BASE_README_SHA256  odev/README.md" | sha256sum -c -   # Rapor beklenen hâlde mi
+          echo "$BASE_XLSX_SHA256  odev/herdr-odev-duzeltmeler.xlsx" | sha256sum -c -   # Excel beklenen hâlde mi
+          gh run view "$FB_RUN" --repo "$GITHUB_REPOSITORY" --json conclusion --jq .conclusion | grep -x success   # Ölçüm başarılı bitmiş olmalı
+          gh run download "$FB_RUN" --repo "$GITHUB_REPOSITORY" -n failbefore -D "$RUNNER_TEMP/fb"   # Sonucu indir
+          mkdir -p odev/kanit                             # Kanıt klasörü
+          cp "$RUNNER_TEMP/fb/failbefore.json" odev/kanit/failbefore.json   # Ham sonucu kanıt olarak ekle
+          python3 -m venv "$RUNNER_TEMP/v"                # Ayrı Python ortamı
+          "$RUNNER_TEMP/v/bin/pip" install --quiet openpyxl==3.1.5   # openpyxl kur
+          cat > "$RUNNER_TEMP/publish_fb.py" <<'PY'
+          """failbefore.json sonuçlarını rapora (tablo) ve Excel'e (yeni sütun) ekler. Her düzenleme çapalıdır."""  # Amaç
+          import collections, copy, json, os, sys                  # Sayım, stil kopyası, JSON, ortam, argümanlar
+          import openpyxl                                          # Excel okuma/yazma
+
+          data = json.load(open(sys.argv[1]))                      # failbefore.json
+          for x in data:                                           # Sıfır test çalışan "kırmızı"ları düzelt
+              if x["outcome"] == "red_before" and str(x.get("without_fix_detail", "")).startswith("0 run"):   # Geri alma testi de kaldırmış
+                  x["outcome"] = "inconclusive"                    # Bu bir kanıt değildir; ölçülemedi say
+          RUN = os.environ["FB_RUN"]                               # Ölçümü yapan CI çalışmasının numarası
+          URL = f"https://github.com/umutbudun94/herdr/actions/runs/{RUN}"   # O çalışmanın linki
+          LABEL = {                                                # Sonuç kodlarının Türkçe karşılıkları
+              "red_before": "🔴→🟢 düzeltmesiz kırmızı, düzeltmeyle yeşil",
+              "needs_fix_to_compile": "🧱 test, düzeltmenin eklediği koda dayanıyor (düzeltmesiz derlenmez)",
+              "green_before": "⚪ düzeltmesiz de yeşil (test hatayı yakalamıyor)",
+              "inconclusive": "❔ ölçülemedi (geri alma, testi de kaldırdı)",
+              "no_new_test": "— yeni test yok (mevcut test güncellendi)",
+          }
+          SHORT = {                                                # Excel için kısa karşılıklar
+              "red_before": "Düzeltmesiz kırmızı, düzeltmeyle yeşil",
+              "needs_fix_to_compile": "Test düzeltmenin koduna dayanıyor; düzeltmesiz derlenmez",
+              "green_before": "Düzeltmesiz de yeşil",
+              "inconclusive": "Ölçülemedi (geri alma testi de kaldırdı)",
+              "no_new_test": "Yeni test yok",
+          }
+          count = collections.Counter(r["outcome"] for r in data)  # Sonuç türü başına sayı
+          total = len(data)                                        # Ölçülen fix: commit sayısı
+          assert total == 38, total                                # 37 + race = 38 fix: commit'i
+
+          # ------------------------------------------------------------------ rapor
+          p = "odev/README.md"                                     # Ana rapor
+          r = open(p).read()                                       # Oku
+          anchor = "**Test ilkesi:**"                              # Test ilkesi paragrafının başı
+          assert r.count(anchor) == 1                              # Tek olmalı
+          start = r.index(anchor)                                  # Paragrafın başladığı yer
+          end = r.index("\n\n", start)                             # Paragrafın bittiği yer
+          summary = (f"**{count['red_before']}** commit'te test düzeltmesiz kırmızı, düzeltmeyle yeşil; "
+                     f"{count['needs_fix_to_compile']} commit'te test, düzeltmenin eklediği koda dayandığı için düzeltmesiz derlenmiyor; "
+                     f"{count['green_before']} commit'te test düzeltmesiz de geçiyor (yani hatayı tek başına yakalamıyor); "
+                     f"{count['inconclusive']} commit ölçülemedi (geri alma testi de kaldırdı); "
+                     f"{count['no_new_test']} commit'te yeni test yok (mevcut test güncellendi)")   # Açık sayım cümlesi
+          para = (f"**Test ilkesi:** Her düzeltmenin testi, hatanın senaryosunu doğrudan kodlar. Bunun gerçekten hatayı yakaladığı "
+                  f"**CI'da ölçüldü** ([çalıştırma {RUN}]({URL})): her `fix:` commit'inde yeni testler önce düzeltmeyle, sonra yalnızca "
+                  f"düzeltme geri alınmışken çalıştırıldı (testler aynen kaldı; geri alınan: kural `.toml`'ları, hook betikleri ve "
+                  f"Rust dosyalarında test modülü dışındaki değişiklikler). Sonuç ({total} commit): {summary}. Ayrıntı aşağıdaki tabloda; ham sonuçlar: [`kanit/failbefore.json`](kanit/failbefore.json).")   # Yeni paragraf
+          rows = "\n".join(                                        # Tablo satırları
+              f"| [`{x['commit'][:7]}`](https://github.com/umutbudun94/herdr/commit/{x['commit']}) | {x['subject'][5:]} | "
+              f"{LABEL[x['outcome']]} | {x.get('without_fix_detail', '') if x['outcome'] == 'red_before' else ''} |"
+              for x in data)
+          table = ("\n\n<details><summary>🔬 Düzeltmesiz test sonuçları (38 commit)</summary>\n\n"
+                   "| Commit | Düzeltme | Sonuç | Düzeltmesiz test çıktısı |\n|---|---|---|---|\n" + rows + "\n\n</details>")   # Açılır tablo
+          r = r[:start] + para + table + r[end:]                   # Paragrafı değiştir, tabloyu ekle
+          open(p, "w").write(r)                                    # Yaz
+
+          # ------------------------------------------------------------------ Excel
+          f = "odev/herdr-odev-duzeltmeler.xlsx"                   # Excel dosyası
+          wb = openpyxl.load_workbook(f)                           # Aç
+          ws = wb["Düzeltmeler"]                                   # Düzeltmeler sayfası
+          assert ws.cell(1, 10).value == "Commit" and ws.cell(1, 12).value is None   # Sütun düzenini doğrula
+          col = 12                                                 # Yeni sütun
+          ws.cell(1, col, "Düzeltmesiz test (CI)")._style = copy.copy(ws.cell(1, 11)._style)   # Başlık, aynı stil
+          ws.column_dimensions["L"].width = 38                     # Sütun genişliği
+          by_subject = {x["subject"]: x for x in data}             # Başlığa göre sonuç
+          hit = 0                                                  # Eşleşen satır sayısı
+          for row in range(2, ws.max_row + 1):                     # Her düzeltme satırı
+              subjects = str(ws.cell(row, 10).value or "").split(" / ")   # Satırın commit başlık(lar)ı; bazı satırlarda iki commit var
+              found = [by_subject[s] for s in subjects if s in by_subject]   # Eşleşen sonuçlar
+              text = " / ".join(dict.fromkeys(SHORT[x["outcome"]] for x in found)) if found else "— (fix: commit'i değil)"   # Tekrarsız birleştir
+              ws.cell(row, col, text)._style = copy.copy(ws.cell(row, 11)._style)   # Değeri yaz
+              hit += bool(found)                                   # Sayacı artır
+          print("excel rows matched", hit, "of", ws.max_row - 1)   # Sonucu yaz
+          assert hit == 38, hit                                    # 41 satırın 38'i fix: commit'idir (docs + 2 test satırı değil)
+          wb.save(f)                                               # Kaydet
+          print(dict(count))                                       # Sayımı yaz
+          PY
+          "$RUNNER_TEMP/v/bin/python" -I "$RUNNER_TEMP/publish_fb.py" odev/kanit/failbefore.json   # Rapor ve Excel'i güncelle
+          git config user.name "github-actions[bot]"      # Bot adı
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"   # Bot e-postası
+          git add odev                                    # Değişiklikleri ekle
+          git commit -m "docs: measure every fix test without its fix and record the results"   # Commit
+          git push origin HEAD:master                     # master'a it
+          gh release upload herdr-fixes-v19 odev/herdr-odev-duzeltmeler.xlsx --repo "$GITHUB_REPOSITORY" --clobber   # v19'daki Excel'i güncelle
