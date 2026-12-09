@@ -1,0 +1,704 @@
+[
+ {
+  "commit": "61bcd697f9ee8e551ebda060c2e3ba0e7b829a87",
+  "subject": "fix: report claude sessions on python without time.time_ns",
+  "rust_tests": [
+   "claude_session_hook_reports_on_python_without_time_ns"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\n\u001b[1m\u001b[92m   Compiling\u001b[0m nu-ansi-term v0.50.3\n\u001b[1m\u001b[92m   Compiling\u001b[0m slab v0.4.12\n\u001b[1m\u001b[92m   Compiling\u001b[0m downcast-rs v1.2.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m portable-pty v0.9.0 (/home/runner/work/herdr/herdr/vendor/portable-pty)\n\u001b[1m\u001b[92m   Compiling\u001b[0m futures-util v0.3.34\n\u001b[1m\u001b[92m   Compiling\u001b[0m tracing-subscriber v0.3.23\n\u001b[1m\u001b[92m   Compiling\u001b[0m interprocess v2.4.4\n\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m zbus v5.19.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m schemars v1.2.2\n\u001b[1m\u001b[92m   Compiling\u001b[0m bincode v2.0.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m sha2 v0.10.9\n\u001b[1m\u001b[92m   Compiling\u001b[0m ratatui v0.30.0\n\u001b[1m\u001b[92m   Compiling\u001b[0m clap_complete v4.6.11\n\u001b[1m\u001b[92m   Compiling\u001b[0m ctrlc v3.5.2\n\u001b[1m\u001b[92m   Compiling\u001b[0m toml v0.8.23\n\u001b[1m\u001b[92m   Compiling\u001b[0m jsonc-parser v0.33.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m regex v1.13.1\n\u001b[1m\u001b[92m   Compiling\u001b[0m serde_ignored v0.1.14\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 4m 07s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m8770c1e2-0105-4468-b38e-193cb4ef6818\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4166\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.044s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4166\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "src/integration/assets/claude/herdr-agent-state.ps1",
+   "src/integration/assets/claude/herdr-agent-state.sh",
+   "src/integration/mod.rs (1/1 hunk)"
+  ],
+  "without_fix": "no_summary",
+  "without_fix_detail": "in <module>\n    AttributeError: module 'time' has no attribute 'time_ns'. Did you mean: 'timezone'?\n    Error in sys.excepthook:\n    Traceback (most recent call last):\n      File \"/usr/lib/python3/dist-packages/apport_python_hook.py\", line 238, in partial_apport_excepthook\n        return apport_excepthook(binary, exc_type, exc_obj, exc_tb)\n      File \"/usr/lib/python3/dist-packages/apport_python_hook.py\", line 72, in apport_excepthook\n        import apport.report\n      File \"/usr/lib/python3/dist-packages/apport/report.py\", line 24, in <module>\n        import logging\n      File \"/usr/lib/python3.14/logging/__init__.py\", line 59, in <module>\n        _startTime = time.time_ns()\n                     ^^^^^^^^^^^^\n    AttributeError: module 'time' has no attribute 'time_ns'. Did you mean: 'timezone'?\n\n    Original exception was:\n    Traceback (most recent call last):\n      File \"<string>\", line 3, in <module>\n        exec(compile(sys.stdin.read(), \"<stdin>\", \"exec\"), {\"__name__\": \"__main__\"})\n        ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n      File \"<stdin>\", line 35, in <module>\n    AttributeError: module 'time' has no attribute 'time_ns'. Did you mean: 'timezone'?\n\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\u001b[0m\n\n────────────\n\u001b[31;1m     Summary\u001b[0m [   0.074s] \u001b[1m1\u001b[0m test run: \u001b[1m0\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m1\u001b[0m \u001b[31;1mfailed\u001b[0m, \u001b[1m4166\u001b[0m \u001b[33;1mskipped\u001b[0m\n\u001b[31;1merror\u001b[0m: test run failed\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "7b21afffcb3d0f42ce64caacf16d9ee2859e8ab0",
+  "subject": "fix: edit commented config section headers in place",
+  "rust_tests": [
+   "upsert_section_bool_edits_header_with_trailing_comment",
+   "upsert_section_value_edits_header_with_inner_spaces",
+   "upsert_section_bool_stops_at_next_commented_header",
+   "upsert_section_bool_ignores_hash_inside_quoted_header",
+   "remove_section_key_handles_commented_header",
+   "upsert_top_level_bool_skips_keys_under_commented_first_header",
+   "remove_keybinding_config_sections_removes_commented_keys_header"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 17s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m4a1ac21e-8b94-47b4-ba64-650b8525a936\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m7\u001b[0m tests across \u001b[1m19\u001b[0m binaries (\u001b[1m4167\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.020s] \u001b[1m7\u001b[0m tests run: \u001b[1m7\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4167\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "src/config/io.rs (7/8 hunk)"
+  ],
+  "without_fix": "no_summary",
+  "without_fix_detail": "\u001b[31;1massertion `left == right` failed\u001b[0m\n      left: \"[ ui.toast ]\\ndelivery = \\\"system\\\"\\n\\n[ui.toast]\\ndelivery = \\\"herdr\\\"\\n\"\n     right: \"[ ui.toast ]\\ndelivery = \\\"herdr\\\"\\n\"\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\u001b[0m\n\n\u001b[31;1m        FAIL\u001b[0m [   0.008s] (7/7) \u001b[35;1mherdr::bin/herdr\u001b[0m \u001b[36mconfig::io::tests\u001b[0m\u001b[36m::\u001b[0m\u001b[34;1mupsert_top_level_bool_skips_keys_under_commented_first_header\u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstdout\u001b[0m \u001b[31;1m───\u001b[0m\n\n    running 1 test\n    test config::io::tests::upsert_top_level_bool_skips_keys_under_commented_first_header ... FAILED\n\n    failures:\n\n    failures:\n        config::io::tests::upsert_top_level_bool_skips_keys_under_commented_first_header\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3783 filtered out; finished in 0.00s\n    \u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstderr\u001b[0m \u001b[31;1m───\u001b[0m\n\n    \u001b[0m\u001b[31;1mthread 'config::io::tests::upsert_top_level_bool_skips_keys_under_commented_first_header' (6969) panicked at src/config/io.rs:820:9:\u001b[0m\n    \u001b[31;1massertion `left == right` failed\u001b[0m\n      left: \"[ui] # display\\nonboarding = false\\n\"\n     right: \"onboarding = false\\n[ui] # display\\nonboarding = true\\n\"\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\u001b[0m\n\n────────────\n\u001b[31;1m     Summary\u001b[0m [   0.021s] \u001b[1m7\u001b[0m tests run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m6\u001b[0m \u001b[31;1mfailed\u001b[0m, \u001b[1m4167\u001b[0m \u001b[33;1mskipped\u001b[0m\n\u001b[31;1merror\u001b[0m: test run failed\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "1f3b3c0a985f4cb97253522d3066199ca5d222eb",
+  "subject": "fix: keep empty arguments in linux process argv",
+  "rust_tests": [
+   "parse_proc_cmdline_keeps_empty_arguments",
+   "parse_proc_cmdline_handles_terminators_and_empty_input",
+   "process_argv_reports_empty_arguments_of_a_live_process"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 17s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m0f659d58-e5a5-4e0b-8e36-352a40d1ddf2\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m3\u001b[0m tests across \u001b[1m19\u001b[0m binaries (\u001b[1m4174\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.224s] \u001b[1m3\u001b[0m tests run: \u001b[1m3\u001b[0m \u001b[32;1mpassed\u001b[0m (\u001b[1m1\u001b[0m \u001b[33;1mleaky\u001b[0m), \u001b[1m4174\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "src/platform/linux.rs (1/2 hunk)"
+  ],
+  "without_fix": "compile_error",
+  "without_fix_detail": ");\n     \u001b[1m\u001b[94m|\u001b[0m                    \u001b[1m\u001b[91m^^^^^^^^^^^^^^^^^^\u001b[0m \u001b[1m\u001b[91mnot found in this scope\u001b[0m\n\n\u001b[1m\u001b[91merror[E0425]\u001b[0m\u001b[1m: cannot find function `parse_proc_cmdline` in this scope\u001b[0m\n    \u001b[1m\u001b[94m--> \u001b[0msrc/platform/linux.rs:2268:20\n     \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m2268\u001b[0m \u001b[1m\u001b[94m|\u001b[0m         assert_eq!(parse_proc_cmdline(b\"\\0\"), None);\n     \u001b[1m\u001b[94m|\u001b[0m                    \u001b[1m\u001b[91m^^^^^^^^^^^^^^^^^^\u001b[0m \u001b[1m\u001b[91mnot found in this scope\u001b[0m\n\n\u001b[1m\u001b[91merror[E0425]\u001b[0m\u001b[1m: cannot find function `parse_proc_cmdline` in this scope\u001b[0m\n    \u001b[1m\u001b[94m--> \u001b[0msrc/platform/linux.rs:2269:20\n     \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m2269\u001b[0m \u001b[1m\u001b[94m|\u001b[0m         assert_eq!(parse_proc_cmdline(b\"\\0\\0\"), None);\n     \u001b[1m\u001b[94m|\u001b[0m                    \u001b[1m\u001b[91m^^^^^^^^^^^^^^^^^^\u001b[0m \u001b[1m\u001b[91mnot found in this scope\u001b[0m\n\n\u001b[1mFor more information about this error, try `rustc --explain E0425`.\u001b[0m\n\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[91merror\u001b[0m: could not compile `herdr` (bin \"herdr\" test) due to 6 previous errors\n\u001b[1m\u001b[33mwarning\u001b[0m: build failed, waiting for other jobs to finish...\n\u001b[31;1merror\u001b[0m: command `\u001b[1m/home/runner/.rustup/toolchains/1.96.1-x86_64-unknown-linux-gnu/bin/cargo '--color=always' test --no-run --message-format json-render-diagnostics --locked\u001b[0m` exited with code \u001b[1m101\u001b[0m\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "04de4873110f54ac9c7c7db2612db151093d91d5",
+  "subject": "fix: merge codex hooks flag into quoted features table",
+  "rust_tests": [
+   "codex_config_merges_hooks_into_quoted_features_table",
+   "codex_config_treats_quoted_hooks_key_as_hooks",
+   "codex_config_ignores_nested_or_lookalike_features_tables"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 19s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m7622f12b-f3a6-415b-b75b-afe46ef2009b\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m3\u001b[0m tests across \u001b[1m19\u001b[0m binaries (\u001b[1m4177\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.013s] \u001b[1m3\u001b[0m tests run: \u001b[1m3\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4177\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "src/integration/config_edit.rs (3/3 hunk)"
+  ],
+  "without_fix": "no_summary",
+  "without_fix_detail": "sertion `left == right` failed\u001b[0m\n      left: \"\\\"model\\\" = \\\"gpt-5\\\"\\n\\n[\\\"features\\\"]\\n\\n[\\\"tui\\\"]\\ntheme = \\\"dark\\\"\\n\\n[features]\\nhooks = true\\n\"\n     right: \"\\\"model\\\" = \\\"gpt-5\\\"\\n\\n[\\\"features\\\"]\\nhooks = true\\n\\n[\\\"tui\\\"]\\ntheme = \\\"dark\\\"\\n\"\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\u001b[0m\n\n\u001b[31;1m        FAIL\u001b[0m [   0.009s] (3/3) \u001b[35;1mherdr::bin/herdr\u001b[0m \u001b[36mintegration::tests\u001b[0m\u001b[36m::\u001b[0m\u001b[34;1mcodex_config_treats_quoted_hooks_key_as_hooks\u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstdout\u001b[0m \u001b[31;1m───\u001b[0m\n\n    running 1 test\n    test integration::tests::codex_config_treats_quoted_hooks_key_as_hooks ... FAILED\n\n    failures:\n\n    failures:\n        integration::tests::codex_config_treats_quoted_hooks_key_as_hooks\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3789 filtered out; finished in 0.00s\n    \u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstderr\u001b[0m \u001b[31;1m───\u001b[0m\n\n    \u001b[0m\u001b[31;1mthread 'integration::tests::codex_config_treats_quoted_hooks_key_as_hooks' (8212) panicked at src/integration/tests.rs:1558:5:\u001b[0m\n    \u001b[31;1massertion `left == right` failed\u001b[0m\n      left: \"[features]\\nhooks = true\\n\\\"hooks\\\" = true\\n\"\n     right: \"[features]\\n\\\"hooks\\\" = true\\n\"\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\u001b[0m\n\n────────────\n\u001b[31;1m     Summary\u001b[0m [   0.013s] \u001b[1m3\u001b[0m tests run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m2\u001b[0m \u001b[31;1mfailed\u001b[0m, \u001b[1m4177\u001b[0m \u001b[33;1mskipped\u001b[0m\n\u001b[31;1merror\u001b[0m: test run failed\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "b9d97fdbbb77768c82d8bc3c1d890fe7548abb9a",
+  "subject": "fix: treat unquoted bash hook commands as herdr-owned",
+  "rust_tests": [
+   "install_codex_replaces_unquoted_legacy_session_hook",
+   "hook_command_variants_include_unquoted_bash_form_only_for_shell_safe_paths"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 19s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m6aff1472-19ab-4b5a-b89d-a0544e1e69a9\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m2\u001b[0m tests across \u001b[1m19\u001b[0m binaries (\u001b[1m4180\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.015s] \u001b[1m2\u001b[0m tests run: \u001b[1m2\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4180\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "src/integration/command.rs (1/1 hunk)",
+   "src/integration/config_edit.rs (2/2 hunk)"
+  ],
+  "without_fix": "no_summary",
+  "without_fix_detail": "to display a backtrace\u001b[0m\n\n\u001b[31;1m        FAIL\u001b[0m [   0.010s] (2/2) \u001b[35;1mherdr::bin/herdr\u001b[0m \u001b[36mintegration::tests\u001b[0m\u001b[36m::\u001b[0m\u001b[34;1minstall_codex_replaces_unquoted_legacy_session_hook\u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstdout\u001b[0m \u001b[31;1m───\u001b[0m\n\n    running 1 test\n    test integration::tests::install_codex_replaces_unquoted_legacy_session_hook ... FAILED\n\n    failures:\n\n    failures:\n        integration::tests::install_codex_replaces_unquoted_legacy_session_hook\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3791 filtered out; finished in 0.00s\n    \u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstderr\u001b[0m \u001b[31;1m───\u001b[0m\n\n    \u001b[0m\u001b[31;1mthread 'integration::tests::install_codex_replaces_unquoted_legacy_session_hook' (8540) panicked at src/integration/tests.rs:1577:5:\u001b[0m\n    \u001b[31;1massertion `left == right` failed\u001b[0m\n      left: [\"printf keep\", \"bash /tmp/herdr-integration-install-test-8539-1796837781853549575/home/.codex/herdr-agent-state.sh session\", \"bash '/tmp/herdr-integration-install-test-8539-1796837781853549575/home/.codex/herdr-agent-state.sh' session\"]\n     right: [\"printf keep\", \"bash '/tmp/herdr-integration-install-test-8539-1796837781853549575/home/.codex/herdr-agent-state.sh' session\"]\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\u001b[0m\n\n────────────\n\u001b[31;1m     Summary\u001b[0m [   0.015s] \u001b[1m2\u001b[0m tests run: \u001b[1m0\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m2\u001b[0m \u001b[31;1mfailed\u001b[0m, \u001b[1m4180\u001b[0m \u001b[33;1mskipped\u001b[0m\n\u001b[31;1merror\u001b[0m: test run failed\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "4aea7542c354f560174f3771d3c6f707f5a45427",
+  "subject": "fix: run every python hook on python without time.time_ns",
+  "rust_tests": [
+   "bundled_unix_hooks_fall_back_when_time_ns_is_missing"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 19s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1maa7d356d-38c6-473c-8065-c2d0139762ff\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4185\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.011s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4185\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "src/integration/assets/antigravity_cli/herdr-agent-state.ps1",
+   "src/integration/assets/antigravity_cli/herdr-agent-state.sh",
+   "src/integration/assets/codex/herdr-agent-state.ps1",
+   "src/integration/assets/codex/herdr-agent-state.sh",
+   "src/integration/assets/copilot/herdr-agent-state.ps1",
+   "src/integration/assets/copilot/herdr-agent-state.sh",
+   "src/integration/assets/cursor/herdr-agent-state.ps1",
+   "src/integration/assets/cursor/herdr-agent-state.sh",
+   "src/integration/assets/devin/herdr-agent-state.ps1",
+   "src/integration/assets/devin/herdr-agent-state.sh",
+   "src/integration/assets/droid/herdr-agent-state.ps1",
+   "src/integration/assets/droid/herdr-agent-state.sh",
+   "src/integration/assets/grok/herdr-agent-state.ps1",
+   "src/integration/assets/grok/herdr-agent-state.sh",
+   "src/integration/assets/kimi/herdr-agent-state.ps1",
+   "src/integration/assets/kimi/herdr-agent-state.sh",
+   "src/integration/assets/letta/herdr-agent-session.ps1",
+   "src/integration/assets/letta/herdr-agent-session.sh",
+   "src/integration/assets/mastracode/herdr-agent-state.ps1",
+   "src/integration/assets/mastracode/herdr-agent-state.sh",
+   "src/integration/assets/qodercli/herdr-agent-state.ps1",
+   "src/integration/assets/qodercli/herdr-agent-state.sh",
+   "src/integration/assets/qwen/herdr-agent-session.ps1",
+   "src/integration/assets/qwen/herdr-agent-session.sh",
+   "src/integration/mod.rs (12/12 hunk)"
+  ],
+  "without_fix": "no_summary",
+  "without_fix_detail": "ing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 19s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1mdc64781c-839d-4dac-84e5-aecf3bca3924\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4185\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n\u001b[31;1m        FAIL\u001b[0m [   0.007s] (1/1) \u001b[35;1mherdr::bin/herdr\u001b[0m \u001b[36mintegration::tests\u001b[0m\u001b[36m::\u001b[0m\u001b[34;1mbundled_unix_hooks_fall_back_when_time_ns_is_missing\u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstdout\u001b[0m \u001b[31;1m───\u001b[0m\n\n    running 1 test\n    test integration::tests::bundled_unix_hooks_fall_back_when_time_ns_is_missing ... FAILED\n\n    failures:\n\n    failures:\n        integration::tests::bundled_unix_hooks_fall_back_when_time_ns_is_missing\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3795 filtered out; finished in 0.00s\n    \u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstderr\u001b[0m \u001b[31;1m───\u001b[0m\n\n    \u001b[0m\u001b[31;1mthread 'integration::tests::bundled_unix_hooks_fall_back_when_time_ns_is_missing' (9061) panicked at src/integration/tests.rs:4464:9:\u001b[0m\n    \u001b[31;1mantigravity_cli hook lost its time_ns fallback\u001b[0m\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\u001b[0m\n\n────────────\n\u001b[31;1m     Summary\u001b[0m [   0.012s] \u001b[1m1\u001b[0m test run: \u001b[1m0\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m1\u001b[0m \u001b[31;1mfailed\u001b[0m, \u001b[1m4185\u001b[0m \u001b[33;1mskipped\u001b[0m\n\u001b[31;1merror\u001b[0m: test run failed\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "716859e0b9459f9e8856af7d10e64f0e45fcda15",
+  "subject": "fix: exit non-zero when server reload-config fails",
+  "rust_tests": [
+   "reload_config_exit_code_fails_when_the_reload_failed"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 20s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m18720c15-5584-4448-8b77-33cde63831fd\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4186\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.011s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4186\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "src/cli/server.rs (1/2 hunk)"
+  ],
+  "without_fix": "compile_error",
+  "without_fix_detail": "  \u001b[1m\u001b[91m^^^^^^^^^^^^^^^^^^^^^^^\u001b[0m \u001b[1m\u001b[91mnot found in this scope\u001b[0m\n\n\u001b[1m\u001b[91merror[E0425]\u001b[0m\u001b[1m: cannot find function `reload_config_exit_code` in this scope\u001b[0m\n   \u001b[1m\u001b[94m--> \u001b[0msrc/cli/server.rs:287:24\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m287\u001b[0m \u001b[1m\u001b[94m|\u001b[0m             assert_eq!(reload_config_exit_code(0, &response), 0, \"{status}\");\n    \u001b[1m\u001b[94m|\u001b[0m                        \u001b[1m\u001b[91m^^^^^^^^^^^^^^^^^^^^^^^\u001b[0m \u001b[1m\u001b[91mnot found in this scope\u001b[0m\n\n\u001b[1m\u001b[91merror[E0425]\u001b[0m\u001b[1m: cannot find function `reload_config_exit_code` in this scope\u001b[0m\n   \u001b[1m\u001b[94m--> \u001b[0msrc/cli/server.rs:291:20\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m291\u001b[0m \u001b[1m\u001b[94m|\u001b[0m         assert_eq!(reload_config_exit_code(1, &error), 1);\n    \u001b[1m\u001b[94m|\u001b[0m                    \u001b[1m\u001b[91m^^^^^^^^^^^^^^^^^^^^^^^\u001b[0m \u001b[1m\u001b[91mnot found in this scope\u001b[0m\n\n\u001b[1mFor more information about this error, try `rustc --explain E0425`.\u001b[0m\n\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[91merror\u001b[0m: could not compile `herdr` (bin \"herdr\" test) due to 3 previous errors\n\u001b[1m\u001b[33mwarning\u001b[0m: build failed, waiting for other jobs to finish...\n\u001b[31;1merror\u001b[0m: command `\u001b[1m/home/runner/.rustup/toolchains/1.96.1-x86_64-unknown-linux-gnu/bin/cargo '--color=always' test --no-run --message-format json-render-diagnostics --locked\u001b[0m` exited with code \u001b[1m101\u001b[0m\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "7ae90daf22cc8049e26f9797b2e771f6324703fe",
+  "subject": "fix: report an unusable default_shell in config check",
+  "rust_tests": [
+   "default_shell_diagnostic_reports_missing_shells_only"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 17s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1mad9fcd71-88b2-4b01-b3ae-39e204fa7682\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4187\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.012s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4187\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "src/cli.rs (1/1 hunk)",
+   "src/config.rs (2/2 hunk)"
+  ],
+  "without_fix": "no_summary",
+  "without_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 19s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1mfadee4be-5976-4463-b6fa-33643fdd13bb\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m0\u001b[0m tests across \u001b[1m19\u001b[0m binaries (\u001b[1m4187\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[33;1m     Summary\u001b[0m [   0.004s] \u001b[1m0\u001b[0m tests run: \u001b[1m0\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4187\u001b[0m \u001b[33;1mskipped\u001b[0m\n\u001b[31;1merror\u001b[0m: no tests to run\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "2c2cca5396af50f2a537fd2b8f23e0e5012ad2fd",
+  "subject": "fix: report opencode tool calls and prune its child session map",
+  "rust_tests": [],
+  "ts_files": [
+   "src/integration/assets/opencode/herdr-agent-state.test.ts"
+  ],
+  "ts_new": 4,
+  "with_fix": "pass",
+  "with_fix_detail": "0 fail",
+  "reverted": [
+   "src/integration/assets/opencode/herdr-agent-state.js",
+   "src/integration/assets/opencode/herdr-tui-session.js",
+   "src/integration/assets/opencode/tui.js",
+   "src/integration/mod.rs (1/1 hunk)"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "3 fail",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "26b674faa423362c96db963838f2492db5bf4ba2",
+  "subject": "fix: keep a managed agent ready after agent rename --clear",
+  "rust_tests": [
+   "clearing_display_name_keeps_a_ready_managed_agent"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 17s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m32a501ee-b826-46f3-a98d-5314573700be\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4188\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.012s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4188\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "src/app/agents.rs (1/1 hunk)",
+   "src/terminal/state.rs (1/2 hunk)"
+  ],
+  "without_fix": "compile_error",
+  "without_fix_detail": "`clear_agent_display_name` found for struct `terminal::state::TerminalState` in the current scope\u001b[0m\n    \u001b[1m\u001b[94m--> \u001b[0msrc/terminal/state.rs:2815:18\n     \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m 129\u001b[0m \u001b[1m\u001b[94m|\u001b[0m pub struct TerminalState {\n     \u001b[1m\u001b[94m|\u001b[0m \u001b[1m\u001b[94m------------------------\u001b[0m \u001b[1m\u001b[94mmethod `clear_agent_display_name` not found for this struct\u001b[0m\n\u001b[1m\u001b[94m...\u001b[0m\n\u001b[1m\u001b[94m2815\u001b[0m \u001b[1m\u001b[94m|\u001b[0m         terminal.clear_agent_display_name();\n     \u001b[1m\u001b[94m|\u001b[0m                  \u001b[1m\u001b[91m^^^^^^^^^^^^^^^^^^^^^^^^\u001b[0m\n     \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[96mhelp\u001b[0m: there is a method `clear_agent_name` with a similar name\n     \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m2815\u001b[0m \u001b[91m- \u001b[0m        terminal.\u001b[91mclear_agent_display_name\u001b[0m();\n\u001b[1m\u001b[94m2815\u001b[0m \u001b[92m+ \u001b[0m        terminal.\u001b[92mclear_agent_name\u001b[0m();\n     \u001b[1m\u001b[94m|\u001b[0m\n\n\u001b[1mFor more information about this error, try `rustc --explain E0599`.\u001b[0m\n\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[91merror\u001b[0m: could not compile `herdr` (bin \"herdr\" test) due to 1 previous error\n\u001b[1m\u001b[33mwarning\u001b[0m: build failed, waiting for other jobs to finish...\n\u001b[31;1merror\u001b[0m: command `\u001b[1m/home/runner/.rustup/toolchains/1.96.1-x86_64-unknown-linux-gnu/bin/cargo '--color=always' test --no-run --message-format json-render-diagnostics --locked\u001b[0m` exited with code \u001b[1m101\u001b[0m\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "dbf587c460e54ffd47ab67cab6c90b2abf0ddbf1",
+  "subject": "fix: emit workspace.closed when the last pane exits",
+  "rust_tests": [
+   "last_pane_exit_emits_pane_and_workspace_closed",
+   "pane_exit_in_surviving_workspace_emits_no_close_events"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 19s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1mdef668fa-f3d9-48dd-8875-56b814bc4676\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m2\u001b[0m tests across \u001b[1m19\u001b[0m binaries (\u001b[1m4189\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.015s] \u001b[1m2\u001b[0m tests run: \u001b[1m2\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4189\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "src/app/api.rs (2/3 hunk)"
+  ],
+  "without_fix": "no_summary",
+  "without_fix_detail": "m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 19s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m170702eb-136b-4a91-9c8e-9303203fd4b8\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m2\u001b[0m tests across \u001b[1m19\u001b[0m binaries (\u001b[1m4189\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n\u001b[31;1m        FAIL\u001b[0m [   0.011s] (2/2) \u001b[35;1mherdr::bin/herdr\u001b[0m \u001b[36mapp::api::tests\u001b[0m\u001b[36m::\u001b[0m\u001b[34;1mlast_pane_exit_emits_pane_and_workspace_closed\u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstdout\u001b[0m \u001b[31;1m───\u001b[0m\n\n    running 1 test\n    test app::api::tests::last_pane_exit_emits_pane_and_workspace_closed ... FAILED\n\n    failures:\n\n    failures:\n        app::api::tests::last_pane_exit_emits_pane_and_workspace_closed\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3800 filtered out; finished in 0.00s\n    \u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstderr\u001b[0m \u001b[31;1m───\u001b[0m\n\n    \u001b[0m\u001b[31;1mthread 'app::api::tests::last_pane_exit_emits_pane_and_workspace_closed' (10362) panicked at src/app/api.rs:2108:9:\u001b[0m\n    \u001b[31;1massertion `left == right` failed\u001b[0m\n      left: [PaneExited]\n     right: [PaneExited, PaneClosed, WorkspaceClosed]\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\u001b[0m\n\n────────────\n\u001b[31;1m     Summary\u001b[0m [   0.015s] \u001b[1m2\u001b[0m tests run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m1\u001b[0m \u001b[31;1mfailed\u001b[0m, \u001b[1m4189\u001b[0m \u001b[33;1mskipped\u001b[0m\n\u001b[31;1merror\u001b[0m: test run failed\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "8980de6278d874fe358ff63f455041375089ba5b",
+  "subject": "fix: don't end an alternate-screen read at the first slow redraw",
+  "rust_tests": [
+   "slow_redraw_after_the_step_timeout_continues_the_climb",
+   "silent_top_completes_after_the_settle_window"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 18s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m50975ae2-4ce7-4eb8-a038-249af0e273f7\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m2\u001b[0m tests across \u001b[1m19\u001b[0m binaries (\u001b[1m4191\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.013s] \u001b[1m2\u001b[0m tests run: \u001b[1m2\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4191\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "src/server/alt_screen_read.rs (6/7 hunk)"
+  ],
+  "without_fix": "compile_error",
+  "without_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[91merror[E0425]\u001b[0m\u001b[1m: cannot find value `MIN_TOP_SETTLE` in this scope\u001b[0m\n    \u001b[1m\u001b[94m--> \u001b[0msrc/server/alt_screen_read.rs:1088:55\n     \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m1088\u001b[0m \u001b[1m\u001b[94m|\u001b[0m         let top_at = harvest_started + STEP_TIMEOUT + MIN_TOP_SETTLE;\n     \u001b[1m\u001b[94m|\u001b[0m                                                       \u001b[1m\u001b[91m^^^^^^^^^^^^^^\u001b[0m \u001b[1m\u001b[91mnot found in this scope\u001b[0m\n\n\u001b[1mFor more information about this error, try `rustc --explain E0425`.\u001b[0m\n\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[91merror\u001b[0m: could not compile `herdr` (bin \"herdr\" test) due to 1 previous error\n\u001b[1m\u001b[33mwarning\u001b[0m: build failed, waiting for other jobs to finish...\n\u001b[31;1merror\u001b[0m: command `\u001b[1m/home/runner/.rustup/toolchains/1.96.1-x86_64-unknown-linux-gnu/bin/cargo '--color=always' test --no-run --message-format json-render-diagnostics --locked\u001b[0m` exited with code \u001b[1m101\u001b[0m\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "c7db65869bb09967c07000189180e4b65525b76c",
+  "subject": "fix: stop a closing pane from holding up other requests",
+  "rust_tests": [
+   "background_shutdown_returns_before_a_stubborn_process_exits"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 18s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1maa39f03f-7a7f-438b-b7d8-cf7f51bc4672\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4193\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   1.000s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4193\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "src/app/mod.rs (2/2 hunk)",
+   "src/app/runtime.rs (1/1 hunk)",
+   "src/pane.rs (1/2 hunk)",
+   "src/server/headless.rs (1/1 hunk)",
+   "src/terminal/runtime.rs (1/1 hunk)"
+  ],
+  "without_fix": "compile_error",
+  "without_fix_detail": "n external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[91merror[E0599]\u001b[0m\u001b[1m: no method named `shutdown_in_background` found for struct `pane::PaneRuntime` in the current scope\u001b[0m\n    \u001b[1m\u001b[94m--> \u001b[0msrc/pane.rs:4670:32\n     \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m1559\u001b[0m \u001b[1m\u001b[94m|\u001b[0m pub struct PaneRuntime {\n     \u001b[1m\u001b[94m|\u001b[0m \u001b[1m\u001b[94m----------------------\u001b[0m \u001b[1m\u001b[94mmethod `shutdown_in_background` not found for this struct\u001b[0m\n\u001b[1m\u001b[94m...\u001b[0m\n\u001b[1m\u001b[94m4670\u001b[0m \u001b[1m\u001b[94m|\u001b[0m         let shutdown = runtime.shutdown_in_background();\n     \u001b[1m\u001b[94m|\u001b[0m                                \u001b[1m\u001b[91m^^^^^^^^^^^^^^^^^^^^^^\u001b[0m \u001b[1m\u001b[91mmethod not found in `pane::PaneRuntime`\u001b[0m\n\n\u001b[1mFor more information about this error, try `rustc --explain E0599`.\u001b[0m\n\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[91merror\u001b[0m: could not compile `herdr` (bin \"herdr\" test) due to 1 previous error\n\u001b[1m\u001b[33mwarning\u001b[0m: build failed, waiting for other jobs to finish...\n\u001b[31;1merror\u001b[0m: command `\u001b[1m/home/runner/.rustup/toolchains/1.96.1-x86_64-unknown-linux-gnu/bin/cargo '--color=always' test --no-run --message-format json-render-diagnostics --locked\u001b[0m` exited with code \u001b[1m101\u001b[0m\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "f45afd1df35ffb52675efad5f7f064877a8ab8a5",
+  "subject": "fix: wake the idle server on client connections instead of polling",
+  "rust_tests": [
+   "idle_listener_wakes_on_a_connection_instead_of_polling"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 20s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m1973566f-db2d-47a7-b922-88b1e63ba9ae\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4194\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.513s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4194\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "Cargo.toml",
+   "src/server/client_accept.rs (2/2 hunk)",
+   "src/server/headless.rs (8/8 hunk)"
+  ],
+  "without_fix": "compile_error",
+  "without_fix_detail": "struct fields are already assigned\n\n\u001b[1m\u001b[91merror[E0425]\u001b[0m\u001b[1m: cannot find function `client_listener_readable` in this scope\u001b[0m\n    \u001b[1m\u001b[94m--> \u001b[0msrc/server/headless/tests/mod.rs:8455:9\n     \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m8455\u001b[0m \u001b[1m\u001b[94m|\u001b[0m         client_listener_readable(&listener, true),\n     \u001b[1m\u001b[94m|\u001b[0m         \u001b[1m\u001b[91m^^^^^^^^^^^^^^^^^^^^^^^^\u001b[0m \u001b[1m\u001b[91mnot found in this scope\u001b[0m\n\n\u001b[1m\u001b[91merror[E0425]\u001b[0m\u001b[1m: cannot find function `client_listener_readable` in this scope\u001b[0m\n    \u001b[1m\u001b[94m--> \u001b[0msrc/server/headless/tests/mod.rs:8464:9\n     \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m8464\u001b[0m \u001b[1m\u001b[94m|\u001b[0m         client_listener_readable(&listener, true),\n     \u001b[1m\u001b[94m|\u001b[0m         \u001b[1m\u001b[91m^^^^^^^^^^^^^^^^^^^^^^^^\u001b[0m \u001b[1m\u001b[91mnot found in this scope\u001b[0m\n\n\u001b[1mSome errors have detailed explanations: E0425, E0560.\u001b[0m\n\u001b[1mFor more information about an error, try `rustc --explain E0425`.\u001b[0m\n\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[91merror\u001b[0m: could not compile `herdr` (bin \"herdr\" test) due to 3 previous errors\n\u001b[1m\u001b[33mwarning\u001b[0m: build failed, waiting for other jobs to finish...\n\u001b[31;1merror\u001b[0m: command `\u001b[1m/home/runner/.rustup/toolchains/1.96.1-x86_64-unknown-linux-gnu/bin/cargo '--color=always' test --no-run --message-format json-render-diagnostics --locked\u001b[0m` exited with code \u001b[1m101\u001b[0m\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "ccdeffa72ab1cf60682ced0da93c0ea9b081d7b8",
+  "subject": "fix: sweep ssh dirs and sockets left by exited remote CLI calls",
+  "rust_tests": [
+   "remote_ssh_entry_names_parse_to_their_pid",
+   "sweep_removes_only_entries_of_exited_processes"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 18s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m6a33b59b-f4c3-43e4-9e9a-b28c3610b4b8\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m2\u001b[0m tests across \u001b[1m19\u001b[0m binaries (\u001b[1m4195\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.011s] \u001b[1m2\u001b[0m tests run: \u001b[1m2\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4195\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "src/platform/unix_common.rs (2/3 hunk)"
+  ],
+  "without_fix": "compile_error",
+  "without_fix_detail": "^^^\u001b[0m \u001b[1m\u001b[91mnot found in this scope\u001b[0m\n\n\u001b[1m\u001b[91merror[E0425]\u001b[0m\u001b[1m: cannot find function `remote_ssh_entry_owner_pid` in this scope\u001b[0m\n   \u001b[1m\u001b[94m--> \u001b[0msrc/platform/unix_common.rs:879:24\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m879\u001b[0m \u001b[1m\u001b[94m|\u001b[0m             assert_eq!(remote_ssh_entry_owner_pid(name), None, \"{name}\");\n    \u001b[1m\u001b[94m|\u001b[0m                        \u001b[1m\u001b[91m^^^^^^^^^^^^^^^^^^^^^^^^^^\u001b[0m \u001b[1m\u001b[91mnot found in this scope\u001b[0m\n\n\u001b[1m\u001b[91merror[E0425]\u001b[0m\u001b[1m: cannot find function `sweep_stale_remote_ssh_entries` in this scope\u001b[0m\n   \u001b[1m\u001b[94m--> \u001b[0msrc/platform/unix_common.rs:911:9\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m911\u001b[0m \u001b[1m\u001b[94m|\u001b[0m         sweep_stale_remote_ssh_entries(&base, |pid| pid == 1002);\n    \u001b[1m\u001b[94m|\u001b[0m         \u001b[1m\u001b[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\u001b[0m \u001b[1m\u001b[91mnot found in this scope\u001b[0m\n\n\u001b[1mFor more information about this error, try `rustc --explain E0425`.\u001b[0m\n\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[91merror\u001b[0m: could not compile `herdr` (bin \"herdr\" test) due to 7 previous errors\n\u001b[1m\u001b[33mwarning\u001b[0m: build failed, waiting for other jobs to finish...\n\u001b[31;1merror\u001b[0m: command `\u001b[1m/home/runner/.rustup/toolchains/1.96.1-x86_64-unknown-linux-gnu/bin/cargo '--color=always' test --no-run --message-format json-render-diagnostics --locked\u001b[0m` exited with code \u001b[1m101\u001b[0m\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "40efbbe700c68688059f242beec050319c6049c0",
+  "subject": "fix: detect devin's workspace trust prompt as blocked",
+  "rust_tests": [
+   "devin_workspace_trust_prompt_is_blocked"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 19s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1mce153e0b-662a-4683-b23d-5ee9fd4f7506\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4197\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.335s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4197\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "distribution/agent-detection/devin.toml",
+   "src/detect/manifests/devin.toml"
+  ],
+  "without_fix": "no_summary",
+  "without_fix_detail": "b/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 18s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1mf78ceacc-1be5-4366-be99-d7a8f79ef62e\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4197\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n\u001b[31;1m        FAIL\u001b[0m [   0.326s] (1/1) \u001b[35;1mherdr::bin/herdr\u001b[0m \u001b[36mdetect::tests\u001b[0m\u001b[36m::\u001b[0m\u001b[34;1mdevin_workspace_trust_prompt_is_blocked\u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstdout\u001b[0m \u001b[31;1m───\u001b[0m\n\n    running 1 test\n    test detect::tests::devin_workspace_trust_prompt_is_blocked ... FAILED\n\n    failures:\n\n    failures:\n        detect::tests::devin_workspace_trust_prompt_is_blocked\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3807 filtered out; finished in 0.32s\n    \u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstderr\u001b[0m \u001b[31;1m───\u001b[0m\n\n    \u001b[0m\u001b[31;1mthread 'detect::tests::devin_workspace_trust_prompt_is_blocked' (11715) panicked at src/detect/mod.rs:2074:9:\u001b[0m\n    \u001b[31;1massertion `left == right` failed\u001b[0m\n      left: Idle\n     right: Blocked\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\u001b[0m\n\n────────────\n\u001b[31;1m     Summary\u001b[0m [   0.331s] \u001b[1m1\u001b[0m test run: \u001b[1m0\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m1\u001b[0m \u001b[31;1mfailed\u001b[0m, \u001b[1m4197\u001b[0m \u001b[33;1mskipped\u001b[0m\n\u001b[31;1merror\u001b[0m: test run failed\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "daae371c2d0981baea491b58ea55a02e2cca240b",
+  "subject": "fix: trim machine labels on rename and refuse taken labels",
+  "rust_tests": [
+   "rename_trims_the_label_and_rejects_one_another_machine_uses"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 17s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1mb99a57bd-3af4-4e51-97e4-7b6449d1327a\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4198\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.011s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4198\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "src/client/endpoint/catalog.rs (1/2 hunk)"
+  ],
+  "without_fix": "no_summary",
+  "without_fix_detail": " [unoptimized + debuginfo] target(s) in 1m 19s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m796b6575-a08a-4e85-862a-65f96a35e25f\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4198\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n\u001b[31;1m        FAIL\u001b[0m [   0.007s] (1/1) \u001b[35;1mherdr::bin/herdr\u001b[0m \u001b[36mclient::endpoint::catalog::tests\u001b[0m\u001b[36m::\u001b[0m\u001b[34;1mrename_trims_the_label_and_rejects_one_another_machine_uses\u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstdout\u001b[0m \u001b[31;1m───\u001b[0m\n\n    running 1 test\n    test client::endpoint::catalog::tests::rename_trims_the_label_and_rejects_one_another_machine_uses ... FAILED\n\n    failures:\n\n    failures:\n        client::endpoint::catalog::tests::rename_trims_the_label_and_rejects_one_another_machine_uses\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3808 filtered out; finished in 0.00s\n    \u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstderr\u001b[0m \u001b[31;1m───\u001b[0m\n\n    \u001b[0m\u001b[31;1mthread 'client::endpoint::catalog::tests::rename_trims_the_label_and_rejects_one_another_machine_uses' (12029) panicked at src/client/endpoint/catalog.rs:426:9:\u001b[0m\n    \u001b[31;1massertion `left == right` failed\u001b[0m\n      left: \"  Release \\t\"\n     right: \"Release\"\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\u001b[0m\n\n────────────\n\u001b[31;1m     Summary\u001b[0m [   0.012s] \u001b[1m1\u001b[0m test run: \u001b[1m0\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m1\u001b[0m \u001b[31;1mfailed\u001b[0m, \u001b[1m4198\u001b[0m \u001b[33;1mskipped\u001b[0m\n\u001b[31;1merror\u001b[0m: test run failed\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "632451bdc064be9ba15428e5552c3025aad29b07",
+  "subject": "fix: report codex pickers that end in esc to go back as blocked",
+  "rust_tests": [
+   "codex_model_picker_that_goes_back_is_blocked"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 20s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1mbf9b3dad-2ecd-4d44-916c-630e0d8be8ab\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4199\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.339s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4199\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "distribution/agent-detection/codex.toml",
+   "src/detect/manifests/codex.toml"
+  ],
+  "without_fix": "no_summary",
+  "without_fix_detail": "ORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 20s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1mc533871c-4f81-4b68-a0e5-b842285221cf\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4199\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n\u001b[31;1m        FAIL\u001b[0m [   0.333s] (1/1) \u001b[35;1mherdr::bin/herdr\u001b[0m \u001b[36mdetect::tests\u001b[0m\u001b[36m::\u001b[0m\u001b[34;1mcodex_model_picker_that_goes_back_is_blocked\u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstdout\u001b[0m \u001b[31;1m───\u001b[0m\n\n    running 1 test\n    test detect::tests::codex_model_picker_that_goes_back_is_blocked ... FAILED\n\n    failures:\n\n    failures:\n        detect::tests::codex_model_picker_that_goes_back_is_blocked\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3809 filtered out; finished in 0.33s\n    \u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstderr\u001b[0m \u001b[31;1m───\u001b[0m\n\n    \u001b[0m\u001b[31;1mthread 'detect::tests::codex_model_picker_that_goes_back_is_blocked' (12365) panicked at src/detect/mod.rs:2074:9:\u001b[0m\n    \u001b[31;1massertion `left == right` failed\u001b[0m\n      left: Idle\n     right: Blocked\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\u001b[0m\n\n────────────\n\u001b[31;1m     Summary\u001b[0m [   0.338s] \u001b[1m1\u001b[0m test run: \u001b[1m0\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m1\u001b[0m \u001b[31;1mfailed\u001b[0m, \u001b[1m4199\u001b[0m \u001b[33;1mskipped\u001b[0m\n\u001b[31;1merror\u001b[0m: test run failed\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "e01cc28818574bcd673066b56d9d171f69355c4f",
+  "subject": "fix: recognize the current devin thinking, queued and question footers",
+  "rust_tests": [
+   "devin_current_footers_report_working_and_blocked"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 18s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m7e50636b-5e4b-4ef4-b5ae-ea3ce26754ae\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4200\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.334s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4200\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "distribution/agent-detection/devin.toml",
+   "src/detect/manifests/devin.toml"
+  ],
+  "without_fix": "no_summary",
+  "without_fix_detail": "BUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 19s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m7fa59716-7b03-42ec-9ccf-dc2966ef1399\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4200\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n\u001b[31;1m        FAIL\u001b[0m [   0.331s] (1/1) \u001b[35;1mherdr::bin/herdr\u001b[0m \u001b[36mdetect::tests\u001b[0m\u001b[36m::\u001b[0m\u001b[34;1mdevin_current_footers_report_working_and_blocked\u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstdout\u001b[0m \u001b[31;1m───\u001b[0m\n\n    running 1 test\n    test detect::tests::devin_current_footers_report_working_and_blocked ... FAILED\n\n    failures:\n\n    failures:\n        detect::tests::devin_current_footers_report_working_and_blocked\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3810 filtered out; finished in 0.32s\n    \u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstderr\u001b[0m \u001b[31;1m───\u001b[0m\n\n    \u001b[0m\u001b[31;1mthread 'detect::tests::devin_current_footers_report_working_and_blocked' (12695) panicked at src/detect/mod.rs:2088:9:\u001b[0m\n    \u001b[31;1massertion `left == right` failed\u001b[0m\n      left: Idle\n     right: Working\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\u001b[0m\n\n────────────\n\u001b[31;1m     Summary\u001b[0m [   0.336s] \u001b[1m1\u001b[0m test run: \u001b[1m0\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m1\u001b[0m \u001b[31;1mfailed\u001b[0m, \u001b[1m4200\u001b[0m \u001b[33;1mskipped\u001b[0m\n\u001b[31;1merror\u001b[0m: test run failed\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "afe9e4123bc847bcafd8144bf04d8de06b22e688",
+  "subject": "fix: read muse panes at the ❯ prompt as idle",
+  "rust_tests": [
+   "muse_prompt_reads_idle_with_either_prompt_glyph"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 19s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m5acf65c4-14a5-4b18-85e7-666332b96539\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4201\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.334s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4201\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "distribution/agent-detection/muse.toml",
+   "src/detect/manifests/muse.toml"
+  ],
+  "without_fix": "no_summary",
+  "without_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 17s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1mfd882113-3ef7-4956-b784-ee7ee2d6ed59\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4201\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.336s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4201\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "da79ff0f3ca36eff2e77ec69b19f7ca340dbf4a8",
+  "subject": "fix: keep claude permission dialogs blocked below a stray rule",
+  "rust_tests": [
+   "claude_permission_dialog_stays_blocked_below_a_stray_rule"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 20s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1mc6d72aa2-c3fe-47b8-b2ca-c690df6551bf\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4202\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.337s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4202\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "distribution/agent-detection/claude.toml",
+   "src/detect/manifests/claude.toml"
+  ],
+  "without_fix": "no_summary",
+  "without_fix_detail": "m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 20s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1mcd498c66-6ccf-4620-a491-4174266cac21\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4202\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n\u001b[31;1m        FAIL\u001b[0m [   0.331s] (1/1) \u001b[35;1mherdr::bin/herdr\u001b[0m \u001b[36mdetect::tests\u001b[0m\u001b[36m::\u001b[0m\u001b[34;1mclaude_permission_dialog_stays_blocked_below_a_stray_rule\u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstdout\u001b[0m \u001b[31;1m───\u001b[0m\n\n    running 1 test\n    test detect::tests::claude_permission_dialog_stays_blocked_below_a_stray_rule ... FAILED\n\n    failures:\n\n    failures:\n        detect::tests::claude_permission_dialog_stays_blocked_below_a_stray_rule\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3812 filtered out; finished in 0.32s\n    \u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstderr\u001b[0m \u001b[31;1m───\u001b[0m\n\n    \u001b[0m\u001b[31;1mthread 'detect::tests::claude_permission_dialog_stays_blocked_below_a_stray_rule' (13443) panicked at src/detect/mod.rs:2072:9:\u001b[0m\n    \u001b[31;1massertion `left == right` failed\u001b[0m\n      left: Idle\n     right: Blocked\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\u001b[0m\n\n────────────\n\u001b[31;1m     Summary\u001b[0m [   0.336s] \u001b[1m1\u001b[0m test run: \u001b[1m0\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m1\u001b[0m \u001b[31;1mfailed\u001b[0m, \u001b[1m4202\u001b[0m \u001b[33;1mskipped\u001b[0m\n\u001b[31;1merror\u001b[0m: test run failed\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "3bb042e9b2c4e92fe87fe7d5509392c795143cf5",
+  "subject": "fix: let agent prompt reach a reported agent under another binary name",
+  "rust_tests": [
+   "a_renamed_agent_the_hook_reported_counts_as_hosted",
+   "the_shell_back_in_the_foreground_does_not_count_as_the_agent",
+   "an_unrecognised_job_without_a_matching_report_is_not_the_agent",
+   "a_recognised_agent_must_still_be_the_expected_one"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 18s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m80a5eb46-52c3-48ac-a51c-69114632e1a9\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m4\u001b[0m tests across \u001b[1m19\u001b[0m binaries (\u001b[1m4203\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.012s] \u001b[1m4\u001b[0m tests run: \u001b[1m4\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4203\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "src/app/agents.rs (1/1 hunk)",
+   "src/app/api/agents.rs (2/2 hunk)",
+   "src/terminal/state.rs (1/1 hunk)"
+  ],
+  "without_fix": "no_summary",
+  "without_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 19s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m59b76de9-bb38-4cb1-8717-c3897bec5bd0\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m0\u001b[0m tests across \u001b[1m19\u001b[0m binaries (\u001b[1m4203\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[33;1m     Summary\u001b[0m [   0.004s] \u001b[1m0\u001b[0m tests run: \u001b[1m0\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4203\u001b[0m \u001b[33;1mskipped\u001b[0m\n\u001b[31;1merror\u001b[0m: no tests to run\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "d67b5da1fe63870310eeb64f0ea96e82452f21bd",
+  "subject": "fix: accept brush and other POSIX shells as available pane shells",
+  "rust_tests": [],
+  "ts_files": [],
+  "ts_new": 0,
+  "outcome": "no_new_test"
+ },
+ {
+  "commit": "c2b48276c102e6a1e2c1b4bd9e6e337fd258f737",
+  "subject": "fix: skip a paplay that is pacat when playing linux sounds",
+  "rust_tests": [
+   "paplay_linked_to_pacat_is_recognised"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 18s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1ma281dfc3-27ba-4d56-b404-29fa3ddefe24\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4207\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.011s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4207\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "src/sound.rs (2/3 hunk)"
+  ],
+  "without_fix": "compile_error",
+  "without_fix_detail": "ub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[91merror[E0425]\u001b[0m\u001b[1m: cannot find function `resolves_to_pacat` in this scope\u001b[0m\n   \u001b[1m\u001b[94m--> \u001b[0msrc/sound.rs:399:17\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m399\u001b[0m \u001b[1m\u001b[94m|\u001b[0m         assert!(resolves_to_pacat(&linked));\n    \u001b[1m\u001b[94m|\u001b[0m                 \u001b[1m\u001b[91m^^^^^^^^^^^^^^^^^\u001b[0m \u001b[1m\u001b[91mnot found in this scope\u001b[0m\n\n\u001b[1m\u001b[91merror[E0425]\u001b[0m\u001b[1m: cannot find function `resolves_to_pacat` in this scope\u001b[0m\n   \u001b[1m\u001b[94m--> \u001b[0msrc/sound.rs:400:18\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m400\u001b[0m \u001b[1m\u001b[94m|\u001b[0m         assert!(!resolves_to_pacat(&real));\n    \u001b[1m\u001b[94m|\u001b[0m                  \u001b[1m\u001b[91m^^^^^^^^^^^^^^^^^\u001b[0m \u001b[1m\u001b[91mnot found in this scope\u001b[0m\n\n\u001b[1mFor more information about this error, try `rustc --explain E0425`.\u001b[0m\n\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[91merror\u001b[0m: could not compile `herdr` (bin \"herdr\" test) due to 2 previous errors\n\u001b[1m\u001b[33mwarning\u001b[0m: build failed, waiting for other jobs to finish...\n\u001b[31;1merror\u001b[0m: command `\u001b[1m/home/runner/.rustup/toolchains/1.96.1-x86_64-unknown-linux-gnu/bin/cargo '--color=always' test --no-run --message-format json-render-diagnostics --locked\u001b[0m` exited with code \u001b[1m101\u001b[0m\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "2e7376e5ec1e0b15965cf441c1ac8d8ce983b340",
+  "subject": "fix: keep an agent's name when its first turn outlasts agent start",
+  "rust_tests": [
+   "managed_agent_working_past_the_start_timeout_keeps_its_name"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 18s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1mbcee3dce-1014-4a6b-aff8-9164c68a98b9\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4208\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.011s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4208\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "src/terminal/state.rs (1/2 hunk)"
+  ],
+  "without_fix": "no_summary",
+  "without_fix_detail": "herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 17s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1me2627dd7-5f88-422a-90dc-81b5c7624cdd\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4208\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n\u001b[31;1m        FAIL\u001b[0m [   0.007s] (1/1) \u001b[35;1mherdr::bin/herdr\u001b[0m \u001b[36mterminal::state::tests\u001b[0m\u001b[36m::\u001b[0m\u001b[34;1mmanaged_agent_working_past_the_start_timeout_keeps_its_name\u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstdout\u001b[0m \u001b[31;1m───\u001b[0m\n\n    running 1 test\n    test terminal::state::tests::managed_agent_working_past_the_start_timeout_keeps_its_name ... FAILED\n\n    failures:\n\n    failures:\n        terminal::state::tests::managed_agent_working_past_the_start_timeout_keeps_its_name\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3818 filtered out; finished in 0.00s\n    \u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstderr\u001b[0m \u001b[31;1m───\u001b[0m\n\n    \u001b[0m\u001b[31;1mthread 'terminal::state::tests::managed_agent_working_past_the_start_timeout_keeps_its_name' (14341) panicked at src/terminal/state.rs:2939:9:\u001b[0m\n    \u001b[31;1massertion `left == right` failed\u001b[0m\n      left: None\n     right: Some(\"worker\")\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\u001b[0m\n\n────────────\n\u001b[31;1m     Summary\u001b[0m [   0.011s] \u001b[1m1\u001b[0m test run: \u001b[1m0\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m1\u001b[0m \u001b[31;1mfailed\u001b[0m, \u001b[1m4208\u001b[0m \u001b[33;1mskipped\u001b[0m\n\u001b[31;1merror\u001b[0m: test run failed\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "ef7130016f29f55b478dd3445aa9a815c827da41",
+  "subject": "fix: restore a resumed agent in the directory it ran in",
+  "rust_tests": [
+   "restore_cwd_prefers_a_running_agents_directory"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 18s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m30d3b9f7-5d46-4ecf-b4cc-ef7543d666a5\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4209\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.010s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4209\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "src/persist/snapshot.rs (2/3 hunk)"
+  ],
+  "without_fix": "compile_error",
+  "without_fix_detail": "e())), agent);\n     \u001b[1m\u001b[94m|\u001b[0m                    \u001b[1m\u001b[91m^^^^^^^^^^^\u001b[0m \u001b[1m\u001b[91mnot found in this scope\u001b[0m\n\n\u001b[1m\u001b[91merror[E0425]\u001b[0m\u001b[1m: cannot find function `restore_cwd` in this scope\u001b[0m\n    \u001b[1m\u001b[94m--> \u001b[0msrc/persist/snapshot.rs:1400:20\n     \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m1400\u001b[0m \u001b[1m\u001b[94m|\u001b[0m         assert_eq!(restore_cwd(shell.clone(), None), shell);\n     \u001b[1m\u001b[94m|\u001b[0m                    \u001b[1m\u001b[91m^^^^^^^^^^^\u001b[0m \u001b[1m\u001b[91mnot found in this scope\u001b[0m\n\n\u001b[1m\u001b[91merror[E0425]\u001b[0m\u001b[1m: cannot find function `restore_cwd` in this scope\u001b[0m\n    \u001b[1m\u001b[94m--> \u001b[0msrc/persist/snapshot.rs:1402:13\n     \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m1402\u001b[0m \u001b[1m\u001b[94m|\u001b[0m             restore_cwd(shell.clone(), Some(PathBuf::from(\"relative\"))),\n     \u001b[1m\u001b[94m|\u001b[0m             \u001b[1m\u001b[91m^^^^^^^^^^^\u001b[0m \u001b[1m\u001b[91mnot found in this scope\u001b[0m\n\n\u001b[1mFor more information about this error, try `rustc --explain E0425`.\u001b[0m\n\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[91merror\u001b[0m: could not compile `herdr` (bin \"herdr\" test) due to 3 previous errors\n\u001b[1m\u001b[33mwarning\u001b[0m: build failed, waiting for other jobs to finish...\n\u001b[31;1merror\u001b[0m: command `\u001b[1m/home/runner/.rustup/toolchains/1.96.1-x86_64-unknown-linux-gnu/bin/cargo '--color=always' test --no-run --message-format json-render-diagnostics --locked\u001b[0m` exited with code \u001b[1m101\u001b[0m\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "1b886ccd7cd0b157ce901e62dc0f95d410a5d0e7",
+  "subject": "fix: report claude and codex first-run screens as blocked",
+  "rust_tests": [
+   "first_run_screens_are_blocked"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 17s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1meefa271b-284e-4f96-9e9c-66b360a763cc\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4210\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.337s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4210\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "distribution/agent-detection/claude.toml",
+   "distribution/agent-detection/codex.toml",
+   "src/detect/manifests/claude.toml",
+   "src/detect/manifests/codex.toml"
+  ],
+  "without_fix": "no_summary",
+  "without_fix_detail": "r whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 17s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1mcd5a4e1f-db16-4652-9524-80b07f1cffa3\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4210\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n\u001b[31;1m        FAIL\u001b[0m [   0.329s] (1/1) \u001b[35;1mherdr::bin/herdr\u001b[0m \u001b[36mdetect::tests\u001b[0m\u001b[36m::\u001b[0m\u001b[34;1mfirst_run_screens_are_blocked\u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstdout\u001b[0m \u001b[31;1m───\u001b[0m\n\n    running 1 test\n    test detect::tests::first_run_screens_are_blocked ... FAILED\n\n    failures:\n\n    failures:\n        detect::tests::first_run_screens_are_blocked\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3820 filtered out; finished in 0.32s\n    \u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstderr\u001b[0m \u001b[31;1m───\u001b[0m\n\n    \u001b[0m\u001b[31;1mthread 'detect::tests::first_run_screens_are_blocked' (14950) panicked at src/detect/mod.rs:2067:9:\u001b[0m\n    \u001b[31;1massertion `left == right` failed\u001b[0m\n      left: Idle\n     right: Blocked\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\u001b[0m\n\n────────────\n\u001b[31;1m     Summary\u001b[0m [   0.334s] \u001b[1m1\u001b[0m test run: \u001b[1m0\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m1\u001b[0m \u001b[31;1mfailed\u001b[0m, \u001b[1m4210\u001b[0m \u001b[33;1mskipped\u001b[0m\n\u001b[31;1merror\u001b[0m: test run failed\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "74d2a33b1c3d5fb9cf318348d20290c0fdc1ed0a",
+  "subject": "fix: let a devin session switched in-process replace the stored one",
+  "rust_tests": [
+   "devin_session_switched_inside_the_process_replaces_the_stored_one"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 18s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m9211300f-5cf3-49b1-bb44-053da4f59877\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4211\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.011s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4211\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "src/terminal/state.rs (1/2 hunk)"
+  ],
+  "without_fix": "no_summary",
+  "without_fix_detail": "inished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 16s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m10f76099-9af3-44a3-9070-f52793c73cf6\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4211\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n\u001b[31;1m        FAIL\u001b[0m [   0.007s] (1/1) \u001b[35;1mherdr::bin/herdr\u001b[0m \u001b[36mterminal::state::tests\u001b[0m\u001b[36m::\u001b[0m\u001b[34;1mdevin_session_switched_inside_the_process_replaces_the_stored_one\u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstdout\u001b[0m \u001b[31;1m───\u001b[0m\n\n    running 1 test\n    test terminal::state::tests::devin_session_switched_inside_the_process_replaces_the_stored_one ... FAILED\n\n    failures:\n\n    failures:\n        terminal::state::tests::devin_session_switched_inside_the_process_replaces_the_stored_one\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3821 filtered out; finished in 0.00s\n    \u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstderr\u001b[0m \u001b[31;1m───\u001b[0m\n\n    \u001b[0m\u001b[31;1mthread 'terminal::state::tests::devin_session_switched_inside_the_process_replaces_the_stored_one' (15262) panicked at src/terminal/state.rs:3185:9:\u001b[0m\n    \u001b[31;1massertion failed: replaced.is_some_and(|mutation| mutation.session_ref_changed)\u001b[0m\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\u001b[0m\n\n────────────\n\u001b[31;1m     Summary\u001b[0m [   0.012s] \u001b[1m1\u001b[0m test run: \u001b[1m0\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m1\u001b[0m \u001b[31;1mfailed\u001b[0m, \u001b[1m4211\u001b[0m \u001b[33;1mskipped\u001b[0m\n\u001b[31;1merror\u001b[0m: test run failed\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "13d07fb3db7c71fea8b5a3497ea2b135e012d303",
+  "subject": "fix: reveal the focused workspace's agents after a workspace switch",
+  "rust_tests": [
+   "workspace_agent_index_prefers_the_active_tab_of_the_target_workspace"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 18s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1me3c8558d-9451-4fcf-af6b-c67bc076c610\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4212\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.010s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4212\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "src/client/shell/actions.rs (2/2 hunk)",
+   "src/client/shell/state.rs (2/2 hunk)"
+  ],
+  "without_fix": "compile_error",
+  "without_fix_detail": "e_agent_index` in module `super::super::state`\u001b[0m\n    \u001b[1m\u001b[94m--> \u001b[0msrc/client/shell/tests/endpoints.rs:3057:30\n     \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m3057\u001b[0m \u001b[1m\u001b[94m|\u001b[0m         super::super::state::workspace_agent_index(&projected, &order, \"ws_2\"),\n     \u001b[1m\u001b[94m|\u001b[0m                              \u001b[1m\u001b[91m^^^^^^^^^^^^^^^^^^^^^\u001b[0m \u001b[1m\u001b[91mnot found in `super::super::state`\u001b[0m\n\n\u001b[1m\u001b[91merror[E0425]\u001b[0m\u001b[1m: cannot find function `workspace_agent_index` in module `super::super::state`\u001b[0m\n    \u001b[1m\u001b[94m--> \u001b[0msrc/client/shell/tests/endpoints.rs:3061:30\n     \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m3061\u001b[0m \u001b[1m\u001b[94m|\u001b[0m         super::super::state::workspace_agent_index(&projected, &order, \"ws_none\"),\n     \u001b[1m\u001b[94m|\u001b[0m                              \u001b[1m\u001b[91m^^^^^^^^^^^^^^^^^^^^^\u001b[0m \u001b[1m\u001b[91mnot found in `super::super::state`\u001b[0m\n\n\u001b[1mFor more information about this error, try `rustc --explain E0425`.\u001b[0m\n\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[91merror\u001b[0m: could not compile `herdr` (bin \"herdr\" test) due to 3 previous errors\n\u001b[1m\u001b[33mwarning\u001b[0m: build failed, waiting for other jobs to finish...\n\u001b[31;1merror\u001b[0m: command `\u001b[1m/home/runner/.rustup/toolchains/1.96.1-x86_64-unknown-linux-gnu/bin/cargo '--color=always' test --no-run --message-format json-render-diagnostics --locked\u001b[0m` exited with code \u001b[1m101\u001b[0m\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "c939955ef52b318cbb7b646710e5f96937951b88",
+  "subject": "fix: send kitty keyboard stack changes only to hosts that support them",
+  "rust_tests": [],
+  "ts_files": [],
+  "ts_new": 0,
+  "outcome": "no_new_test"
+ },
+ {
+  "commit": "239a260c72129b83a2f4d1819753abe84620b385",
+  "subject": "fix: block agy file create and edit permission dialogs",
+  "rust_tests": [
+   "agy_permission_dialogs_are_blocked"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 18s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m7d0e9ed8-618b-4620-9bee-b7fa4e8f823a\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4213\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.334s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4213\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "distribution/agent-detection/antigravity.toml",
+   "src/detect/manifests/antigravity.toml"
+  ],
+  "without_fix": "no_summary",
+  "without_fix_detail": "ofile [unoptimized + debuginfo] target(s) in 1m 19s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m80b7a653-f57d-43ff-8533-86c60e125772\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4213\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n\u001b[31;1m        FAIL\u001b[0m [   0.333s] (1/1) \u001b[35;1mherdr::bin/herdr\u001b[0m \u001b[36mdetect::tests\u001b[0m\u001b[36m::\u001b[0m\u001b[34;1magy_permission_dialogs_are_blocked\u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstdout\u001b[0m \u001b[31;1m───\u001b[0m\n\n    running 1 test\n    test detect::tests::agy_permission_dialogs_are_blocked ... FAILED\n\n    failures:\n\n    failures:\n        detect::tests::agy_permission_dialogs_are_blocked\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3823 filtered out; finished in 0.33s\n    \u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstderr\u001b[0m \u001b[31;1m───\u001b[0m\n\n    \u001b[0m\u001b[31;1mthread 'detect::tests::agy_permission_dialogs_are_blocked' (15841) panicked at src/detect/mod.rs:2191:13:\u001b[0m\n    \u001b[31;1massertion `left == right` failed: Allow creation of this file?\u001b[0m\n\n    > 1. Yes, allow creation\n      2. No, deny creation\n\n      ↑/↓ Navigate · f full diff\n    esc to cancel                                Gemini 4 Neon · medium\n\n      left: Idle\n     right: Blocked\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\u001b[0m\n\n────────────\n\u001b[31;1m     Summary\u001b[0m [   0.338s] \u001b[1m1\u001b[0m test run: \u001b[1m0\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m1\u001b[0m \u001b[31;1mfailed\u001b[0m, \u001b[1m4213\u001b[0m \u001b[33;1mskipped\u001b[0m\n\u001b[31;1merror\u001b[0m: test run failed\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "74f9947cfa568b1a9bb7132abe4f3435ab5af452",
+  "subject": "fix: block kimi folder trust and grok sign-in screens",
+  "rust_tests": [
+   "kimi_folder_trust_prompt_is_blocked",
+   "grok_sign_in_screen_is_blocked"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 18s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1mfa58633b-a005-4384-8afe-35a722a8736e\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m2\u001b[0m tests across \u001b[1m19\u001b[0m binaries (\u001b[1m4214\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.346s] \u001b[1m2\u001b[0m tests run: \u001b[1m2\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4214\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "distribution/agent-detection/grok.toml",
+   "distribution/agent-detection/kimi.toml",
+   "src/detect/manifests/grok.toml",
+   "src/detect/manifests/kimi.toml"
+  ],
+  "without_fix": "no_summary",
+  "without_fix_detail": "25 filtered out; finished in 0.33s\n    \u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstderr\u001b[0m \u001b[31;1m───\u001b[0m\n\n    \u001b[0m\u001b[31;1mthread 'detect::tests::kimi_folder_trust_prompt_is_blocked' (16191) panicked at src/detect/mod.rs:2206:13:\u001b[0m\n    \u001b[31;1massertion `left == right` failed: ───\u001b[0m\n     Trust this folder?\n\n     ~/project\n\n      ❯ Don't trust\n        Trust and continue\n    ───\n\n      left: Idle\n     right: Blocked\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\u001b[0m\n\n\u001b[31;1m        FAIL\u001b[0m [   0.336s] (2/2) \u001b[35;1mherdr::bin/herdr\u001b[0m \u001b[36mdetect::tests\u001b[0m\u001b[36m::\u001b[0m\u001b[34;1mgrok_sign_in_screen_is_blocked\u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstdout\u001b[0m \u001b[31;1m───\u001b[0m\n\n    running 1 test\n    test detect::tests::grok_sign_in_screen_is_blocked ... FAILED\n\n    failures:\n\n    failures:\n        detect::tests::grok_sign_in_screen_is_blocked\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3825 filtered out; finished in 0.33s\n    \u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstderr\u001b[0m \u001b[31;1m───\u001b[0m\n\n    \u001b[0m\u001b[31;1mthread 'detect::tests::grok_sign_in_screen_is_blocked' (16192) panicked at src/detect/mod.rs:2218:9:\u001b[0m\n    \u001b[31;1massertion `left == right` failed\u001b[0m\n      left: Idle\n     right: Blocked\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\u001b[0m\n\n────────────\n\u001b[31;1m     Summary\u001b[0m [   0.340s] \u001b[1m2\u001b[0m tests run: \u001b[1m0\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m2\u001b[0m \u001b[31;1mfailed\u001b[0m, \u001b[1m4214\u001b[0m \u001b[33;1mskipped\u001b[0m\n\u001b[31;1merror\u001b[0m: test run failed\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "2bd160e5a4adbbabcdb761ce7e925574d1f97d40",
+  "subject": "fix: report omp as working while it compacts the context",
+  "rust_tests": [],
+  "ts_files": [
+   "src/integration/assets/herdr-agent-state.test.ts"
+  ],
+  "ts_new": 2,
+  "with_fix": "pass",
+  "with_fix_detail": "0 fail",
+  "reverted": [
+   "src/integration/assets/omp/herdr-agent-state.ts",
+   "src/integration/mod.rs (1/1 hunk)"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "1 fail",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "151a88581262e31b99e108cfaf84bc8b62aff547",
+  "subject": "fix: identify qoder's versioned cli binaries",
+  "rust_tests": [
+   "qoder_versioned_binaries_are_identified"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 20s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1mc6e4c3c1-44bf-4953-bd3c-52da05c2b2c8\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4216\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.011s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4216\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "src/detect/mod.rs (2/3 hunk)"
+  ],
+  "without_fix": "no_summary",
+  "without_fix_detail": "ONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 20s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1ma3895c5c-4f0e-4b7c-ac3a-3f6dc9d41487\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4216\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n\u001b[31;1m        FAIL\u001b[0m [   0.007s] (1/1) \u001b[35;1mherdr::bin/herdr\u001b[0m \u001b[36mdetect::tests\u001b[0m\u001b[36m::\u001b[0m\u001b[34;1mqoder_versioned_binaries_are_identified\u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstdout\u001b[0m \u001b[31;1m───\u001b[0m\n\n    running 1 test\n    test detect::tests::qoder_versioned_binaries_are_identified ... FAILED\n\n    failures:\n\n    failures:\n        detect::tests::qoder_versioned_binaries_are_identified\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3826 filtered out; finished in 0.00s\n    \u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstderr\u001b[0m \u001b[31;1m───\u001b[0m\n\n    \u001b[0m\u001b[31;1mthread 'detect::tests::qoder_versioned_binaries_are_identified' (16560) panicked at src/detect/mod.rs:2229:13:\u001b[0m\n    \u001b[31;1massertion `left == right` failed: qoderclicn-1.1.85.exe\u001b[0m\n      left: None\n     right: Some(Qodercli)\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\u001b[0m\n\n────────────\n\u001b[31;1m     Summary\u001b[0m [   0.011s] \u001b[1m1\u001b[0m test run: \u001b[1m0\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m1\u001b[0m \u001b[31;1mfailed\u001b[0m, \u001b[1m4216\u001b[0m \u001b[33;1mskipped\u001b[0m\n\u001b[31;1merror\u001b[0m: test run failed\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "515a041f4d5c7f23a53775052c502c840ebf726d",
+  "subject": "fix: block claude permission dialogs in named sessions",
+  "rust_tests": [
+   "claude_named_session_permission_dialog_is_blocked"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 18s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1mc4a61b0a-750d-4ea2-8b8e-5a60e07aa0fb\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4217\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.442s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4217\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "distribution/agent-detection/claude.toml",
+   "src/detect/manifests/claude.toml"
+  ],
+  "without_fix": "no_summary",
+  "without_fix_detail": "NG.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 17s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m9cd3ebe7-5a07-4bf6-a251-19a1c758285a\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4217\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n\u001b[31;1m        FAIL\u001b[0m [   0.332s] (1/1) \u001b[35;1mherdr::bin/herdr\u001b[0m \u001b[36mdetect::tests\u001b[0m\u001b[36m::\u001b[0m\u001b[34;1mclaude_named_session_permission_dialog_is_blocked\u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstdout\u001b[0m \u001b[31;1m───\u001b[0m\n\n    running 1 test\n    test detect::tests::claude_named_session_permission_dialog_is_blocked ... FAILED\n\n    failures:\n\n    failures:\n        detect::tests::claude_named_session_permission_dialog_is_blocked\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3827 filtered out; finished in 0.33s\n    \u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstderr\u001b[0m \u001b[31;1m───\u001b[0m\n\n    \u001b[0m\u001b[31;1mthread 'detect::tests::claude_named_session_permission_dialog_is_blocked' (16974) panicked at src/detect/mod.rs:2259:9:\u001b[0m\n    \u001b[31;1massertion `left == right` failed\u001b[0m\n      left: Idle\n     right: Blocked\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\u001b[0m\n\n────────────\n\u001b[31;1m     Summary\u001b[0m [   0.337s] \u001b[1m1\u001b[0m test run: \u001b[1m0\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m1\u001b[0m \u001b[31;1mfailed\u001b[0m, \u001b[1m4217\u001b[0m \u001b[33;1mskipped\u001b[0m\n\u001b[31;1merror\u001b[0m: test run failed\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "c65bf54791a2a1f5fa357795dd586b9b55aea6a6",
+  "subject": "fix: find claude's prompt box under a truncated session name",
+  "rust_tests": [
+   "truncated_title_border_still_opens_the_prompt_box"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 19s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1mb2bed927-a870-419f-8372-d85e88e7843d\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4218\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.011s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4218\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "src/detect/manifest.rs (2/2 hunk)"
+  ],
+  "without_fix": "no_summary",
+  "without_fix_detail": "runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 18s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m6bec2a79-865f-49d2-8547-09427c295c79\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4218\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n\u001b[31;1m        FAIL\u001b[0m [   0.006s] (1/1) \u001b[35;1mherdr::bin/herdr\u001b[0m \u001b[36mdetect::manifest::tests\u001b[0m\u001b[36m::\u001b[0m\u001b[34;1mtruncated_title_border_still_opens_the_prompt_box\u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstdout\u001b[0m \u001b[31;1m───\u001b[0m\n\n    running 1 test\n    test detect::manifest::tests::truncated_title_border_still_opens_the_prompt_box ... FAILED\n\n    failures:\n\n    failures:\n        detect::manifest::tests::truncated_title_border_still_opens_the_prompt_box\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3828 filtered out; finished in 0.00s\n    \u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstderr\u001b[0m \u001b[31;1m───\u001b[0m\n\n    \u001b[0m\u001b[31;1mthread 'detect::manifest::tests::truncated_title_border_still_opens_the_prompt_box' (17280) panicked at src/detect/manifest/tests.rs:914:5:\u001b[0m\n    \u001b[31;1massertion failed: is_horizontal_rule(\" Refactor the payment retry scheduler\\u{2026} \\u{2500}\")\u001b[0m\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\u001b[0m\n\n────────────\n\u001b[31;1m     Summary\u001b[0m [   0.011s] \u001b[1m1\u001b[0m test run: \u001b[1m0\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m1\u001b[0m \u001b[31;1mfailed\u001b[0m, \u001b[1m4218\u001b[0m \u001b[33;1mskipped\u001b[0m\n\u001b[31;1merror\u001b[0m: test run failed\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "412d41269355f9cf43f102dba882b295169abe07",
+  "subject": "fix: block cursor's workspace trust modal",
+  "rust_tests": [
+   "cursor_workspace_trust_modal_is_blocked"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 19s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m6991cdaf-aa02-4fd5-b29c-452008cd49c2\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4219\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.349s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4219\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "distribution/agent-detection/cursor.toml",
+   "src/detect/manifests/cursor.toml"
+  ],
+  "without_fix": "no_summary",
+  "without_fix_detail": "b/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 19s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1m0abe1eee-ac9f-4aa1-b776-0481ca0a4a05\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4219\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n\u001b[31;1m        FAIL\u001b[0m [   0.335s] (1/1) \u001b[35;1mherdr::bin/herdr\u001b[0m \u001b[36mdetect::tests\u001b[0m\u001b[36m::\u001b[0m\u001b[34;1mcursor_workspace_trust_modal_is_blocked\u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstdout\u001b[0m \u001b[31;1m───\u001b[0m\n\n    running 1 test\n    test detect::tests::cursor_workspace_trust_modal_is_blocked ... FAILED\n\n    failures:\n\n    failures:\n        detect::tests::cursor_workspace_trust_modal_is_blocked\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3829 filtered out; finished in 0.33s\n    \u001b[0m\n\u001b[31;1m \u001b[0m \u001b[31;1mstderr\u001b[0m \u001b[31;1m───\u001b[0m\n\n    \u001b[0m\u001b[31;1mthread 'detect::tests::cursor_workspace_trust_modal_is_blocked' (17614) panicked at src/detect/mod.rs:2269:9:\u001b[0m\n    \u001b[31;1massertion `left == right` failed\u001b[0m\n      left: Idle\n     right: Blocked\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\u001b[0m\n\n────────────\n\u001b[31;1m     Summary\u001b[0m [   0.340s] \u001b[1m1\u001b[0m test run: \u001b[1m0\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m1\u001b[0m \u001b[31;1mfailed\u001b[0m, \u001b[1m4219\u001b[0m \u001b[33;1mskipped\u001b[0m\n\u001b[31;1merror\u001b[0m: test run failed\n",
+  "outcome": "inconclusive"
+ },
+ {
+  "commit": "1fe28d112ef62eb001c5970a21ed4142b496b931",
+  "subject": "fix: time each agent race racer from its own prompt",
+  "rust_tests": [
+   "agent_race_times_each_racer_from_its_own_prompt"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "no_summary",
+  "with_fix_detail": "\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[92m   Compiling\u001b[0m herdr v0.9.5 (/home/runner/work/herdr/herdr)\n\u001b[1m\u001b[92m    Finished\u001b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 18s\n────────────\n\u001b[32;1m Nextest run\u001b[0m ID \u001b[1maad4a15e-9b0a-459d-8110-f4ee402dae15\u001b[0m with nextest profile: \u001b[1mdefault\u001b[0m\n\u001b[32;1m    Starting\u001b[0m \u001b[1m1\u001b[0m test across \u001b[1m19\u001b[0m binaries (\u001b[1m4231\u001b[0m tests \u001b[33;1mskipped\u001b[0m)\n────────────\n\u001b[32;1m     Summary\u001b[0m [   0.011s] \u001b[1m1\u001b[0m test run: \u001b[1m1\u001b[0m \u001b[32;1mpassed\u001b[0m, \u001b[1m4231\u001b[0m \u001b[33;1mskipped\u001b[0m\n",
+  "reverted": [
+   "src/cli/agent.rs (3/3 hunk)"
+  ],
+  "without_fix": "compile_error",
+  "without_fix_detail": "gent/bindings_tests.rs:516:9\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m516\u001b[0m \u001b[1m\u001b[94m|\u001b[0m         head_start: std::time::Duration::ZERO,\n    \u001b[1m\u001b[94m|\u001b[0m         \u001b[1m\u001b[91m^^^^^^^^^^\u001b[0m \u001b[1m\u001b[91m`Racer` does not have this field\u001b[0m\n    \u001b[1m\u001b[94m|\u001b[0m\n    \u001b[1m\u001b[94m= \u001b[0m\u001b[1mnote\u001b[0m: all struct fields are already assigned\n\n\u001b[1m\u001b[91merror[E0609]\u001b[0m\u001b[1m: no field `head_start` on type `Racer`\u001b[0m\n   \u001b[1m\u001b[94m--> \u001b[0msrc/cli/agent/bindings_tests.rs:655:15\n    \u001b[1m\u001b[94m|\u001b[0m\n\u001b[1m\u001b[94m655\u001b[0m \u001b[1m\u001b[94m|\u001b[0m     racers[1].head_start = Duration::from_secs(2);\n    \u001b[1m\u001b[94m|\u001b[0m               \u001b[1m\u001b[91m^^^^^^^^^^\u001b[0m \u001b[1m\u001b[91munknown field\u001b[0m\n    \u001b[1m\u001b[94m|\u001b[0m\n    \u001b[1m\u001b[94m= \u001b[0m\u001b[1mnote\u001b[0m: available fields are: `target`, `terminal_id`, `agent`, `seen_working`, `finish`\n\n\u001b[1mSome errors have detailed explanations: E0560, E0609.\u001b[0m\n\u001b[1mFor more information about an error, try `rustc --explain E0560`.\u001b[0m\n\u001b[1m\u001b[33mwarning\u001b[0m: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n\u001b[1m\u001b[91merror\u001b[0m: could not compile `herdr` (bin \"herdr\" test) due to 2 previous errors\n\u001b[1m\u001b[33mwarning\u001b[0m: build failed, waiting for other jobs to finish...\n\u001b[31;1merror\u001b[0m: command `\u001b[1m/home/runner/.rustup/toolchains/1.96.1-x86_64-unknown-linux-gnu/bin/cargo '--color=always' test --no-run --message-format json-render-diagnostics --locked\u001b[0m` exited with code \u001b[1m101\u001b[0m\n",
+  "outcome": "inconclusive"
+ }
+]
