@@ -1,0 +1,402 @@
+name: diger-projeler-v31
+
+# Adds three more innovations to the other projects in the assignment (one in Zig, two in pi)
+# on top of the seven already published, runs each project's own checks and tests on a clean
+# machine, then publishes the patch series, the report section and the spreadsheet sheet.
+on:
+  push:
+    branches: [apply-fixes]
+    paths: [".github/workflows/diger-projeler-v31.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PI_BASE: 475d8087b4cb7d3f1caba5da0a9e720b40a4ee2a
+  PI_SERIES_SHA256: 2e2ab47c5a19bf7431e9dfc8e1cf67d145a0b06b5edfb7e7a13aa3f94981889d
+  PI_PATCH3_SHA256: 47428f771bed854df0b78ff689d4877b5e64e06450cd259175e2c2090880fc20
+  ZIG_SERIES_SHA256: 9979338f6349beb2e1ff444dd9817e24c6bb91030d2d93427fa6af6f5a4150a3
+  BASE_README_SHA256: b401a6a9d3dce46505e4b11d9f4870b230f94d645f5c4302c27a15efc717c757
+  BASE_XLSX_SHA256: 378c32806119f28fa19ee36204611fc85fb1509a4bd83dc6774ca02420ebfcf3
+  GIT_AUTHOR_NAME: Umut Büdün
+  GIT_AUTHOR_EMAIL: umutbudun94@users.noreply.github.com
+  GIT_COMMITTER_NAME: Umut Büdün
+  GIT_COMMITTER_EMAIL: umutbudun94@users.noreply.github.com
+
+jobs:
+  pi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout patches
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+
+      - name: Clone pi at the base commit and apply the three patches
+        run: |
+          # 1-2: the published series (slash commands, Markdown export, CLI options, statistics).
+          curl -fsSL https://raw.githubusercontent.com/umutbudun94/herdr/a8a97a0b/odev/yenilikler/pi-yenilikler.patch -o "$RUNNER_TEMP/pi12.patch"
+          echo "$PI_SERIES_SHA256  $RUNNER_TEMP/pi12.patch" | sha256sum -c -
+          # 3: model, provider, and option value suggestions.
+          base64 -d patches31/pi3.b64 | gunzip > "$RUNNER_TEMP/pi3.patch"
+          echo "$PI_PATCH3_SHA256  $RUNNER_TEMP/pi3.patch" | sha256sum -c -
+          git clone --filter=blob:none https://github.com/earendil-works/pi "$RUNNER_TEMP/pi"
+          cd "$RUNNER_TEMP/pi"
+          git checkout "$PI_BASE"
+          git am "$RUNNER_TEMP/pi12.patch" "$RUNNER_TEMP/pi3.patch"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fd-find ripgrep
+          sudo ln -s $(which fdfind) /usr/local/bin/fd
+
+      - name: Install, build and format
+        working-directory: ${{ runner.temp }}/pi
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          # pi's check formats with Biome first; fold any formatting into the new commit.
+          node scripts/biome-check.mjs --write
+          if ! git diff --quiet; then git commit -a --amend --no-edit; fi
+          git show --stat HEAD
+
+      - name: Check (Biome, tsc and repository checks)
+        working-directory: ${{ runner.temp }}/pi
+        run: |
+          npm run check
+          git diff --exit-code
+
+      - name: New tests
+        working-directory: ${{ runner.temp }}/pi/packages/coding-agent
+        run: npx vitest --run test/model-suggestions.test.ts test/cli-option-suggestions.test.ts test/model-resolver.test.ts test/args.test.ts
+
+      - name: Full coding-agent test suite
+        working-directory: ${{ runner.temp }}/pi
+        run: npm run test --workspace packages/coding-agent
+
+      - name: Export the patch series
+        working-directory: ${{ runner.temp }}/pi
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          git format-patch -3 --stdout > "$RUNNER_TEMP/out/pi-yenilikler.patch"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pi
+          path: ${{ runner.temp }}/out/pi-yenilikler.patch
+
+  zig:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      base: ${{ steps.nightly.outputs.base }}
+      version: ${{ steps.nightly.outputs.version }}
+    steps:
+      - name: Download the Zig nightly and check out its source commit
+        id: nightly
+        run: |
+          curl -fsSL https://ziglang.org/download/index.json -o "$RUNNER_TEMP/index.json"
+          version=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['master']['version'])" "$RUNNER_TEMP/index.json")
+          tarball=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['master']['x86_64-linux']['tarball'])" "$RUNNER_TEMP/index.json")
+          echo "nightly $version"
+          curl -fsSL "$tarball" -o "$RUNNER_TEMP/zig.tar.xz"
+          mkdir -p "$RUNNER_TEMP/zigbin"
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP/zigbin" --strip-components=1
+          echo "$RUNNER_TEMP/zigbin" >> "$GITHUB_PATH"
+          hash="${version##*+}"
+          git clone --filter=blob:none --no-checkout https://codeberg.org/ziglang/zig "$RUNNER_TEMP/zig"
+          git -C "$RUNNER_TEMP/zig" checkout "$hash"
+          echo "base=$(git -C "$RUNNER_TEMP/zig" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Apply the published series (step and -D option suggestions)
+        working-directory: ${{ runner.temp }}/zig
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/umutbudun94/herdr/a8a97a0b/odev/yenilikler/zig-yenilikler.patch -o "$RUNNER_TEMP/zig12.patch"
+          echo "$ZIG_SERIES_SHA256  $RUNNER_TEMP/zig12.patch" | sha256sum -c -
+          git am -3 "$RUNNER_TEMP/zig12.patch"
+
+      - name: Add the enum value suggestion and commit it
+        working-directory: ${{ runner.temp }}/zig
+        run: |
+          cat > "$RUNNER_TEMP/zig_edit3.py" <<'PY'
+          import re, sys
+          root = sys.argv[1]
+          path = f"{root}/lib/compiler/Maker.zig"
+          src = open(path).read()
+          assert "fn fatalEnumHint(comptime E: type, arg: []const u8, param: ?[]const u8) noreturn {" in src
+          pat = re.compile(
+              r'^(?P<i>[ ]*)fatalWithHint\("expected \[\{s\}\] after \{q\}; found \{q\}", \.\{ enum_options_text, arg, p \}\);\n',
+              re.M,
+          )
+          ms = list(pat.finditer(src))
+          assert len(ms) == 1, ("fatalEnumHint", len(ms))
+          m = ms[0]
+          assert "if (param) |p| {" in src[max(0, m.start() - 120):m.start()]
+          i = m.group("i")
+          block = (
+              f"{i}// Suggest the closest value for a likely typo, such as `--summary failure`.\n"
+              f"{i}const enum_field_names = comptime names_blk: {{\n"
+              f'{i}    const names = @typeInfo(E).@"enum".field_names;\n'
+              f"{i}    var list: [names.len][]const u8 = undefined;\n"
+              f"{i}    for (names, 0..) |enum_name, j| list[j] = enum_name;\n"
+              f"{i}    const final = list;\n"
+              f"{i}    break :names_blk final;\n"
+              f"{i}}};\n"
+              f"{i}if (std.ascii.closestMatchIgnoreCase(std.heap.page_allocator, p, &enum_field_names, 2) catch null) |suggestion_index| {{\n"
+              f'{i}    fatalWithHint("expected [{{s}}] after {{q}}; found {{q}}; did you mean {{q}}?", .{{ enum_options_text, arg, p, enum_field_names[suggestion_index] }});\n'
+              f"{i}}}\n"
+          )
+          src = src[: m.start()] + block + src[m.start():]
+          open(path, "w").write(src)
+          print("zig enum suggestion applied")
+          PY
+          python3 -I "$RUNNER_TEMP/zig_edit3.py" "$PWD"
+          zig fmt lib/compiler/Maker.zig
+          zig fmt --check lib/std/ascii.zig lib/compiler/Maker.zig lib/compiler/configurer.zig
+          git add lib/compiler/Maker.zig
+          git commit -q -F - <<'MSG'
+          build: suggest the closest value for a mistyped enum option
+
+          `zig build --summary failure` used to stop with the list of valid
+          values. fatalEnumHint, which every enum-valued zig build option
+          uses (--summary, --color, ...), now also names the closest value
+          within two edits:
+
+              expected [all|new|failures|...] after "--summary"; found "failure"; did you mean "failures"?
+
+          The candidates are the enum's field names, collected at comptime,
+          so the suggestion stays in step with the options themselves.
+
+          Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+          Claude-Session: https://claude.ai/code/session_018Vad4ZQkAzPTApy5bzUqM7
+          MSG
+          git show --stat HEAD
+
+      - name: std.ascii tests
+        working-directory: ${{ runner.temp }}/zig
+        run: zig test lib/std/std.zig --zig-lib-dir lib --test-filter ascii
+
+      - name: End-to-end zig build suggestions
+        run: |
+          mkdir -p "$RUNNER_TEMP/demo" && cd "$RUNNER_TEMP/demo"
+          cat > build.zig <<'ZIG'
+          const std = @import("std");
+
+          pub fn build(b: *std.Build) void {
+              _ = b.option(bool, "enable-tests", "Build the tests") orelse false;
+              _ = b.step("test", "Run the tests");
+              _ = b.step("docs", "Build the docs");
+          }
+          ZIG
+          # zig build has no --zig-lib-dir, so the nightly's lib/ is swapped for the changed source (same commit).
+          rm -rf "$RUNNER_TEMP/zigbin/lib"
+          cp -r "$RUNNER_TEMP/zig/lib" "$RUNNER_TEMP/zigbin/lib"
+          set +e
+          step_typo=$(zig build tset 2>&1)
+          step_unrelated=$(zig build benchmark 2>&1)
+          opt_typo=$(zig build -Denable-tsets 2>&1)
+          opt_unrelated=$(zig build -Dfrobnicate 2>&1)
+          enum_typo=$(zig build --summary failure 2>&1)
+          color_typo=$(zig build --color atuo 2>&1)
+          enum_unrelated=$(zig build --summary bogus 2>&1)
+          set -e
+          for v in step_typo step_unrelated opt_typo opt_unrelated enum_typo color_typo enum_unrelated; do echo "--- $v"; echo "${!v}"; done
+          echo "$step_typo" | grep -F "no such step: tset; did you mean 'test'?"
+          echo "$step_unrelated" | grep -F "no such step: benchmark"
+          if echo "$step_unrelated" | grep -F "did you mean"; then exit 1; fi
+          echo "$opt_typo" | grep -E 'invalid option: "?enable-tsets"?; did you mean "?enable-tests"?\?'
+          echo "$opt_unrelated" | grep -E 'invalid option: "?frobnicate"?$'
+          if echo "$opt_unrelated" | grep -F "did you mean"; then exit 1; fi
+          echo "$enum_typo" | grep -E 'found "?failure"?; did you mean "?failures"?\?'
+          echo "$color_typo" | grep -E 'found "?atuo"?; did you mean "?auto"?\?'
+          echo "$enum_unrelated" | grep -E 'found "?bogus"?$'
+          if echo "$enum_unrelated" | grep -F "did you mean"; then exit 1; fi
+
+      - name: Export the patch series
+        working-directory: ${{ runner.temp }}/zig
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          git format-patch -3 --stdout > "$RUNNER_TEMP/out/zig-yenilikler.patch"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zig
+          path: ${{ runner.temp }}/out/zig-yenilikler.patch
+
+  publish:
+    needs: [pi, zig]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          ref: master
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/art
+          merge-multiple: true
+
+      - name: Update the patches, report section and spreadsheet sheet
+        env:
+          ZIG_BASE: ${{ needs.zig.outputs.base }}
+          ZIG_VERSION: ${{ needs.zig.outputs.version }}
+        run: |
+          echo "$BASE_README_SHA256  odev/README.md" | sha256sum -c -
+          echo "$BASE_XLSX_SHA256  odev/herdr-odev-duzeltmeler.xlsx" | sha256sum -c -
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet openpyxl==3.1.5
+          cat > "$RUNNER_TEMP/publish.py" <<'PY'
+          import copy, os, re, sys
+          import openpyxl
+
+          art = sys.argv[1]
+          zig_base, zig_version = os.environ["ZIG_BASE"], os.environ["ZIG_VERSION"]
+          for name in ("pi-yenilikler.patch", "zig-yenilikler.patch"):
+              open(f"odev/yenilikler/{name}", "wb").write(open(f"{art}/{name}", "rb").read())
+
+
+          def edit(path, pairs):
+              text = open(path).read()
+              for old, new in pairs:
+                  assert text.count(old) == 1, (path, old[:80], text.count(old))
+                  text = text.replace(old, new, 1)
+              return text
+
+
+          # --- odev/yenilikler/README.md -------------------------------------------------
+          p = "odev/yenilikler/README.md"
+          d = edit(p, [
+              ("**Zig'e 2, pi'ye 5 olmak üzere toplam 7 yenilik**", "**Zig'e 3, pi'ye 7 olmak üzere toplam 10 yenilik**"),
+              ("""| uçtan uca |
+          | P1 |""", """| uçtan uca |
+          | Z3 | **Zig** | `zig build` seçeneklerinin yanlış yazılmış değerine öneri | `zig build --summary failure` → `found "failure"; did you mean "failures"?` | uçtan uca |
+          | P1 |"""),
+              ("| `pi --export oturum.jsonl oturum.md` | 1 |\n", """| `pi --export oturum.jsonl oturum.md` | 1 |
+          | P6 | **pi** | Yanlış yazılmış model ve sağlayıcı adına öneri | `--model claude-sonet-4-5` → `Did you mean "claude-sonnet-4-5"?` | 4 |
+          | P7 | **pi** | `--thinking`, `--mode`, `--tui-mode` için geçersiz değere öneri | `--thinking medum` → `Did you mean "medium"?` | 1 |
+          """),
+              ("ve dört farklı arayüzde (derleme adımı, `-D` seçeneği, sohbet komutu, komut satırı seçeneği) tek bir yardımcı fonksiyonla uygulandı:",
+               "ve yedi farklı yerde (derleme adımı, `-D` seçeneği, `zig build` seçenek değeri, sohbet komutu, komut satırı seçeneği, model/sağlayıcı adı, seçenek değeri) her dilde tek bir yardımcı fonksiyonla uygulandı:"),
+              ("| Z1 (`Maker.zig`), Z2 (`configurer.zig`) |", "| Z1 (`Maker.zig`), Z2 (`configurer.zig`), Z3 (`Maker.zig`) |"),
+              ("| P1 (slash komutu), P3 (komut satırı seçeneği) |", "| P1 (slash komutu), P3 (komut satırı seçeneği), P6 (model/sağlayıcı), P7 (seçenek değeri) |"),
+              ("| Uçtan uca: `zig build -Dfrobnicate` → öneri yok, `invalid option` | ✅ |\n",
+               """| Uçtan uca: `zig build -Dfrobnicate` → öneri yok, `invalid option` | ✅ |
+          | Uçtan uca: `zig build --summary failure` → `did you mean "failures"?` | ✅ |
+          | Uçtan uca: `zig build --color atuo` → `did you mean "auto"?` | ✅ |
+          | Uçtan uca: `zig build --summary bogus` → öneri yok | ✅ |
+          """),
+              ("\n## 🤖 pi\n", """
+          ### Z3. `zig build` seçeneklerinin yanlış yazılmış değerine öneri
+
+          **Sorun:** `zig build --summary failure` yazan kullanıcı `expected [all|new|failures|...] after "--summary"; found "failure"` hatasını görür. Doğru değeri listeden kendisi bulmak zorundadır.
+
+          **Çözüm:** `Maker.zig` içindeki ortak `fatalEnumHint` fonksiyonuna öneri eklendi. Bu fonksiyon, değeri bir `enum` olan **bütün** `zig build` seçenekleri için çağrılır (`--summary`, `--color` ve diğerleri). Aday listesi elle yazılmadı; `enum`'un alan adlarından **derleme zamanında (comptime)** üretilir. Bu yüzden Zig'e yeni bir değer eklendiğinde öneri listesi kendiliğinden güncel kalır.
+
+          ```text
+          error: expected [all|new|failures|...] after "--summary"; found "failure"; did you mean "failures"?
+          ```
+
+          ## 🤖 pi
+          """),
+              ("\n**Kanıt (CI, pi'nin kendi kontrolleri):**", """
+          ### P6. Yanlış yazılmış model ve sağlayıcı adına öneri
+
+          **Sorun:** pi'nin model eşleştirmesi alt dize (substring) aramasıdır. `claude-sonet-4-5` gibi tek harflik bir yazım hatası hiçbir modelle eşleşmez ve kullanıcı yalnızca `not found` görür.
+
+          **Çözüm:** Üç hata yoluna öneri eklendi:
+
+          | Durum | Yeni mesaj |
+          |---|---|
+          | Model bulunamadı | `Model "claude-sonet-4-5" not found. Did you mean "claude-sonnet-4-5"? Use --list-models ...` |
+          | Sağlayıcı bulunamadı | `Unknown provider "antropic". Did you mean "anthropic"? ...` |
+          | Sağlayıcı doğru, model yok (özel model kimliğine düşer) | `Model "gpt-4" not found for provider "openai". Did you mean "gpt-4o"? Using custom model id.` |
+
+          Son durumda davranış değişmez (özel model kimliği hâlâ kullanılır); yalnızca uyarı daha yardımcı olur.
+
+          ### P7. Geçersiz seçenek değerine öneri
+
+          `--thinking medum` → `Invalid thinking level "medum". Did you mean "medium"? Valid values: ...`. Aynı öneri `--mode` ve `--tui-mode` için de vardır.
+
+          **Kanıt (CI, pi'nin kendi kontrolleri):**"""),
+              ("| `cli-option-suggestions.test.ts` (5 test: P3) | ✅ |\n", """| `cli-option-suggestions.test.ts` (6 test: P3 + P7) | ✅ |
+          | `model-suggestions.test.ts` (4 test: P6) | ✅ |
+          """),
+              ("| [`zig-yenilikler.patch`](zig-yenilikler.patch) | 2 | Z1, Z2 |", "| [`zig-yenilikler.patch`](zig-yenilikler.patch) | 3 | Z1, Z2, Z3 |"),
+              ("| [`pi-yenilikler.patch`](pi-yenilikler.patch) | 2 | P1+P2, P3+P4+P5 |", "| [`pi-yenilikler.patch`](pi-yenilikler.patch) | 3 | P1+P2, P3+P4+P5, P6+P7 |"),
+          ])
+          d, n = re.subn(r"Taban: Codeberg `ziglang/zig` commit `[0-9a-f]{12}`\. Test derleyicisi: Zig `[^`]+`",
+                         f"Taban: Codeberg `ziglang/zig` commit `{zig_base[:12]}`. Test derleyicisi: Zig `{zig_version}`", d)
+          assert n == 1
+          open(p, "w").write(d)
+
+          # --- odev/README.md ------------------------------------------------------------
+          p = "odev/README.md"
+          r = edit(p, [
+              ("· Zig ve pi'ye 7 yenilik ·", "· Zig ve pi'ye 10 yenilik ·"),
+              ("| **7** (Zig 2, pi 5; [ayrıntı](yenilikler/README.md)) |", "| **10** (Zig 3, pi 7; [ayrıntı](yenilikler/README.md)) |"),
+              ("toplam **7 yenilik** getirildi: Zig'e 2, pi'ye 5.", "toplam **10 yenilik** getirildi: Zig'e 3, pi'ye 7."),
+              ("| `-Denable-tsets` → `did you mean \"enable-tests\"?` |\n",
+               "| `-Denable-tsets` → `did you mean \"enable-tests\"?` |\n| Z3 | Zig | `zig build` seçeneklerinin yanlış yazılmış değerine öneri (comptime aday listesi) | `--summary failure` → `did you mean \"failures\"?` |\n"),
+              ("| `pi --export oturum.jsonl oturum.md` |\n",
+               "| `pi --export oturum.jsonl oturum.md` |\n| P6 | pi | Yanlış yazılmış model ve sağlayıcı adına öneri | `claude-sonet-4-5` → `Did you mean \"claude-sonnet-4-5\"?` |\n| P7 | pi | `--thinking`, `--mode`, `--tui-mode` geçersiz değerine öneri | `medum` → `Did you mean \"medium\"?` |\n"),
+              ("Zig'de `std.ascii.closestMatchIgnoreCase` (2 özellik), pi'de `closestName` (2 özellik).",
+               "Zig'de `std.ascii.closestMatchIgnoreCase` (3 özellik), pi'de `closestName` (4 özellik)."),
+          ])
+          open(p, "w").write(r)
+
+          # --- spreadsheet ---------------------------------------------------------------
+          wb = openpyxl.load_workbook("odev/herdr-odev-duzeltmeler.xlsx")
+          ws = wb["Diğer Projeler"]
+          assert ws.max_row == 8 and ws.cell(8, 1).value == "P5", (ws.max_row, ws.cell(8, 1).value)
+          styles = [copy.copy(ws.cell(2, c)._style) for c in range(1, 8)]
+          ZP, PP = "odev/yenilikler/zig-yenilikler.patch", "odev/yenilikler/pi-yenilikler.patch"
+          new_rows = {
+              "Z3": ["Z3", "Zig", "zig build seçeneklerinin yanlış yazılmış değerine öneri",
+                     "zig build --summary failure → found \"failure\"; did you mean \"failures\"?",
+                     "Maker.zig fatalEnumHint: aday listesi enum alan adlarından comptime üretilir; --summary, --color ve enum değerli tüm seçenekler kapsanır.",
+                     "Uçtan uca: --summary failure, --color atuo (öneri var), --summary bogus (öneri yok)", ZP],
+              "P6": ["P6", "pi", "Yanlış yazılmış model ve sağlayıcı adına öneri",
+                     "--model claude-sonet-4-5 → Did you mean \"claude-sonnet-4-5\"?; --provider antropic → \"anthropic\"",
+                     "resolveCliModel'in üç hata yolu (model yok, sağlayıcı yok, özel kimliğe düşme) closestName kullanır.",
+                     "4 Vitest testi (model-suggestions.test.ts)", PP],
+              "P7": ["P7", "pi", "--thinking / --mode / --tui-mode geçersiz değerine öneri",
+                     "--thinking medum → Did you mean \"medium\"?",
+                     "args.ts didYouMeanValue, geçerli değerler arasında closestName kullanır.",
+                     "1 Vitest testi (cli-option-suggestions.test.ts)", PP],
+          }
+          # Z3 goes after Z2 (row 3); P6 and P7 go at the end.
+          ws.insert_rows(4)
+          for col, v in enumerate(new_rows["Z3"], 1):
+              ws.cell(4, col, v)._style = copy.copy(styles[col - 1])
+          for key in ("P6", "P7"):
+              row = ws.max_row + 1
+              for col, v in enumerate(new_rows[key], 1):
+                  ws.cell(row, col, v)._style = copy.copy(styles[col - 1])
+          assert [ws.cell(r, 1).value for r in range(2, ws.max_row + 1)] == ["Z1", "Z2", "Z3", "P1", "P2", "P3", "P4", "P5", "P6", "P7"]
+          wb.save("odev/herdr-odev-duzeltmeler.xlsx")
+          print("published")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          "$RUNNER_TEMP/venv/bin/python" -I "$RUNNER_TEMP/publish.py" "$RUNNER_TEMP/art"
+          git add odev
+          git commit -m "docs: add three more Zig and pi innovations to the report"
+          git push origin master
+
+      - name: Release the patch series
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create diger-projeler-v3 \
+            "$RUNNER_TEMP/art/zig-yenilikler.patch" \
+            "$RUNNER_TEMP/art/pi-yenilikler.patch" \
+            --repo "$GITHUB_REPOSITORY" --target master \
+            --title "Zig and pi innovations (10)" \
+            --notes "Zig (3 commits): zig build suggests the closest step, the closest declared -D option, and the closest value of enum options such as --summary (std.ascii.editDistanceIgnoreCase, closestMatchIgnoreCase). pi (3 commits): mistyped slash commands, command-line options, models, providers, and option values get a did-you-mean suggestion; /export and pi --export write Markdown transcripts with a statistics table. Each series was applied and tested with the project's own checks in CI. Apply with git am."
