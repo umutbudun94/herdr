@@ -15,7 +15,7 @@ permissions:
 env:
   PI_BASE: 475d8087b4cb7d3f1caba5da0a9e720b40a4ee2a
   PI_SERIES_SHA256: 20fb13e028a34df5aae2f37009e0b93834a90172afa183f9299c8e84ceb5dc92
-  PI_PATCH4_SHA256: f7063b460102455f072a15adc90e2bd3a3dfba61bf3372860806e309c44d3745
+  PI_PATCH4_SHA256: be82242c2a3a030b142ba4239a390b51ba972e6a44947b0131b56bceeda371e8
   ZIG_SERIES_SHA256: da8dc910c961cb6d575b7593679f7ffd9f20b012a5bfeabf70a762228d16467b
   RUNNING_STATS_SHA256: a7a28c015d1fa78f435f8ce45e9c15592b92fb02fa9567c6b6db3c00bffc0657
   GIT_AUTHOR_NAME: Umut Büdün
@@ -37,7 +37,7 @@ jobs:
           curl -fsSL https://raw.githubusercontent.com/umutbudun94/herdr/1eb66168/odev/yenilikler/pi-yenilikler.patch -o "$RUNNER_TEMP/pi123.patch"
           echo "$PI_SERIES_SHA256  $RUNNER_TEMP/pi123.patch" | sha256sum -c -
           # 4: time and cache profile in the Markdown statistics.
-          cat patches32/part0 patches32/part1 patches32/part2 | base64 -d | tar -xz -C "$RUNNER_TEMP" pi4.patch
+          base64 -d patches32/pi4b.b64 | gunzip > "$RUNNER_TEMP/pi4.patch"
           echo "$PI_PATCH4_SHA256  $RUNNER_TEMP/pi4.patch" | sha256sum -c -
           git clone --filter=blob:none https://github.com/earendil-works/pi "$RUNNER_TEMP/pi"
           cd "$RUNNER_TEMP/pi"
