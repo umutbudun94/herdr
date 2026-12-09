@@ -1,0 +1,25 @@
+name: zig-kesif-v29
+
+# Read-only discovery: shows how current Zig handles -D options and unknown zig build arguments.
+on:
+  push:
+    branches: [apply-fixes]
+    paths: [".github/workflows/zig-kesif-v29.yml"]
+  workflow_dispatch:
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Show the option handling code
+        run: |
+          git clone -q --filter=blob:none --no-checkout https://codeberg.org/ziglang/zig zig
+          cd zig
+          git checkout -q 1261d08ff
+          f=lib/compiler/Maker.zig
+          echo "=== $f 320-360"; sed -n 320,360p $f
+          echo "=== $f 590-615"; sed -n 590,615p $f
+          echo "=== $f 2440-2515"; sed -n 2440,2515p $f
+          echo "##### user_input_options / UserInputOption"
+          grep -rn "user_input_options\|UserInputOption\|used: bool\|\.used" lib/compiler/Maker.zig lib/std/Build.zig lib/compiler/configure_runner.zig 2>/dev/null | head -40
+          grep -rn "fn validateUserInputDidItFail\|invalid option\|nvalid option" lib/ | head -20
