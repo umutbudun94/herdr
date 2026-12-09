@@ -1,0 +1,127 @@
+name: herdr-failbefore-2commit                           # İş akışının adı
+
+# Ölçülemeyen 2 commit'i (7ae90da, 3bb042e) hunk hunk geri alarak yeniden ölçer; sonucu apply-fixes'e sonuc/failbefore-2commit.json olarak yazar.  # Amaç
+on:                                                       # Ne zaman çalışacağı
+  push:                                                   # Push olduğunda
+    branches: [apply-fixes]                               # Yalnızca apply-fixes dalına
+    paths: [".github/workflows/herdr-failbefore-2commit.yml"]   # Yalnızca bu dosya değiştiğinde
+
+permissions:                                              # İzinler
+  contents: write                                         # Sonucu commit'lemek için
+
+env:                                                      # Değişkenler
+  RUST_TOOLCHAIN_VERSION: 1.96.1                          # Rust sürümü
+
+jobs:                                                     # İşler
+  measure:                                                # Tek iş
+    runs-on: ubuntu-latest                                # Ubuntu makinesi
+    timeout-minutes: 90                                   # En fazla 90 dk
+    steps:                                                # Adımlar
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6  — seriyi indirir
+        with:                                             # Ayarlar
+          ref: herdr-fixes-v19                            # Ölçülecek seri
+          fetch-depth: 0                                  # Tüm geçmiş
+          path: herdr                                     # Alt klasöre
+      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # v1  — Rust kurar
+        with:                                             # Ayarlar
+          toolchain: ${{ env.RUST_TOOLCHAIN_VERSION }}    # Sürüm
+      - uses: taiki-e/install-action@83ac0ad63c0167e6f06796fab0fce28db1bf3db0 # v2.87.22  — nextest kurar
+        with:                                             # Ayarlar
+          tool: cargo-nextest                             # Araç
+      - uses: vercel-labs/setup-zig@83c1594f26b86da8a9a8ddd9b5ee5f3af0f96943 # v1.0.2  — Zig kurar
+        with:                                             # Ayarlar
+          version: 0.16.0                                 # Sürüm
+      - name: Measure                                     # Ölçüm
+        working-directory: herdr                          # Seri klasöründe
+        env:                                              # Değişkenler
+          OUT: ${{ runner.temp }}/failbefore-2commit.json # Sonuç dosyası
+          REVERT: ${{ runner.temp }}/revert2.py           # Geri alma betiği
+        run: |                                            # Kabuk betiği
+          cat > "$REVERT" <<'PY'
+          """Düzeltmeyi bağlamsız (-U0) hunk'larla geri alır; test içeren kısımlara dokunmaz. Kullanım: revert2.py COMMIT"""  # Amaç
+          import re, subprocess, sys                               # Düzenli ifade, alt süreç, argümanlar
+
+          c = sys.argv[1]                                          # Geri alınacak düzeltme commit'i
+          TEST_MARK = re.compile(r"^\+\s*#\[(cfg\(test\)|(tokio::)?test)")   # Test bloğunun başladığını gösteren eklenmiş satır
+          TEST_FILE = re.compile(r"(^tests/|/tests/|tests?\.rs$|_tests\.rs$|\.test\.ts$)")   # Tümüyle test dosyaları
+
+
+          def git(*a, inp=None):                                   # git çalıştır, çıktıyı döndür
+              return subprocess.run(["git", *a], input=inp, capture_output=True, text=True)   # Sonuç nesnesi
+
+
+          done = []                                                # Yapılan işlemlerin listesi
+          for f in git("diff", "--name-only", f"{c}^", c, "--", "*.rs").stdout.split():   # Commit'te değişen Rust dosyaları
+              if TEST_FILE.search(f):                              # Test dosyasıysa
+                  continue                                         # Dokunma
+              diff = git("diff", "-U0", f"{c}^", c, "--", f).stdout   # Bağlamsız fark
+              head, *hunks = re.split(r"(?m)^(?=@@ )", diff)       # Başlık ve hunk'lar
+              keep = []                                            # Geri alınacak hunk'lar
+              for h in hunks:                                      # Her hunk
+                  lines = h.rstrip("\n").split("\n")               # Hunk satırları
+                  body = lines[1:]                                 # Başlık satırı hariç
+                  cut = next((i for i, l in enumerate(body) if TEST_MARK.match(l)), None)   # İlk test işaretinin yeri
+                  if cut is None:                                  # Test içermiyor
+                      keep.append(h if h.endswith("\n") else h + "\n")   # Tamamını geri al
+                      continue                                     # Sonraki hunk
+                  code = body[:cut]                                # Test işaretinden önceki kısım (asıl kod)
+                  while code and code[-1] in ("+", "+    ", "+\t"):  # Sondaki boş eklenmiş satırlar
+                      code.pop()                                   # Testle birlikte kalsın
+                  if not any(l.startswith("+") for l in code) and not any(l.startswith("-") for l in body):   # Kod kısmı boş
+                      continue                                     # Bu hunk yalnızca test; dokunma
+                  keep.append(lines[0] + "\n" + "\n".join(code + [l for l in body[cut:] if l.startswith("-")]) + "\n")   # Kod kısmı + silinen satırlar
+              if not keep:                                         # Geri alınacak bir şey yok
+                  continue                                         # Sonraki dosya
+              p = git("apply", "-R", "--unidiff-zero", "--recount", "-", inp=head + "".join(keep))   # Ters uygula
+              done.append(f"{f} ({len(keep)}/{len(hunks)} hunk)" + ("" if p.returncode == 0 else " UYGULANAMADI: " + p.stderr.strip()[:200]))   # Kaydet
+          for f in git("diff", "--name-only", f"{c}^", c).stdout.split():   # Rust dışı dosyalar
+              if not f.endswith(".rs") and not TEST_FILE.search(f) and not re.search(r"(\.md$|\.mdx$|^docs/|CHANGELOG)", f):   # Kural/betik dosyası
+                  if git("cat-file", "-t", f"{c}^:{f}").stdout.strip() == "blob":   # Eskiden de vardıysa
+                      git("checkout", f"{c}^", "--", f); done.append(f)   # Eski hâline getir
+          print("\n".join(done))                                   # Yapılanları yazdır
+          PY
+          cat > "$RUNNER_TEMP/run2.py" <<'PY'
+          """İki commit için yeni testleri düzeltmeyle ve düzeltme hunk hunk geri alınmışken çalıştırır; tam çıktı sonunu saklar."""  # Amaç
+          import json, os, re, subprocess                          # JSON, ortam, düzenli ifade, alt süreç
+          CASES = {                                                # Commit → yeni test adları
+              "7ae90daf22cc8049e26f9797b2e771f6324703fe": ["default_shell_diagnostic_reports_missing_shells_only"],
+              "3bb042e9b2c4e92fe87fe7d5509392c795143cf5": ["a_renamed_agent_the_hook_reported_counts_as_hosted",
+                  "the_shell_back_in_the_foreground_does_not_count_as_the_agent",
+                  "an_unrecognised_job_without_a_matching_report_is_not_the_agent",
+                  "a_recognised_agent_must_still_be_the_expected_one"],
+          }
+
+
+          def run(names):                                          # Testleri çalıştır; (kod, temiz çıktı)
+              expr = " | ".join(f"test(/(^|::){n}$/)" for n in names)   # nextest filtresi
+              p = subprocess.run(f"cargo nextest run --locked --color never --no-fail-fast --no-tests=fail -E '{expr}' 2>&1", shell=True,
+                                 capture_output=True, text=True, env={**os.environ, "CARGO_TERM_COLOR": "never", "NO_COLOR": "1"})   # Çalıştır
+              return p.returncode, re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", p.stdout + p.stderr)   # Renk kodsuz çıktı
+
+
+          out = []                                                 # Sonuçlar
+          for c, names in CASES.items():                           # Her commit
+              subprocess.run(["git", "checkout", "-q", "--force", c], check=True)   # Commit'e geç
+              code1, o1 = run(names)                               # Düzeltmeyle
+              rev = subprocess.run(["python3", "-I", os.environ["REVERT"], c], capture_output=True, text=True).stdout   # Düzeltmeyi geri al
+              code2, o2 = run(names)                               # Düzeltmesiz
+              out.append({"commit": c, "tests": names, "reverted": rev.split("\n"),
+                          "with_fix_exit": code1, "with_fix_tail": o1[-2500:],
+                          "without_fix_exit": code2, "without_fix_tail": o2[-4000:]})   # Kaydet
+              subprocess.run(["git", "checkout", "-q", "--force", c], check=True)   # Temizle
+              print(c[:7], code1, code2, flush=True)               # İlerleme
+          json.dump(out, open(os.environ["OUT"], "w"), ensure_ascii=False, indent=1)   # Dosyaya yaz
+          PY
+          python3 -I "$RUNNER_TEMP/run2.py"               # Ölçümü çalıştır
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6  — apply-fixes'i indirir
+        with:                                             # Ayarlar
+          path: store                                     # Ayrı klasöre
+      - name: Store the result                            # Sonucu sakla
+        working-directory: store                          # apply-fixes klasöründe
+        run: |                                            # Kabuk betiği
+          set -euo pipefail                               # Hata olursa dur
+          mkdir -p sonuc && cp "$RUNNER_TEMP/failbefore-2commit.json" sonuc/   # Dosyayı kopyala
+          git config user.name "github-actions[bot]"      # Bot adı
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"   # Bot e-postası
+          git add sonuc/failbefore-2commit.json && git commit -m "chore: store two-commit fail-before results (run ${{ github.run_id }})"   # Commit
+          git push origin HEAD:apply-fixes                # İt
