@@ -1,0 +1,55 @@
+name: odev-v37-excel                                      # İş akışının adı
+
+# Excel'deki iki kanıt hücresini (#6276, #5934) CI ölçümüyle uyumlu yapar ve Özet'teki test kanıtı linkini ölçüm çalışmasına çevirir.  # Amaç
+on:                                                       # Ne zaman çalışacağı
+  push:                                                   # Push olduğunda
+    branches: [apply-fixes]                               # Yalnızca apply-fixes dalına
+    paths: [".github/workflows/odev-v37-excel.yml"]       # Yalnızca bu dosya değiştiğinde
+
+permissions:                                              # İzinler
+  contents: write                                         # Commit ve release yükleme izni
+
+env:                                                      # Değişkenler
+  BASE_XLSX_SHA256: 11625bfa6b37e4cc8778456d5457eb7b1a2e1de210190b3693afbabaaa18df44   # Excel'in beklenen hâli
+
+jobs:                                                     # İşler
+  excel:                                                  # Tek iş
+    runs-on: ubuntu-latest                                # Ubuntu makinesi
+    steps:                                                # Adımlar
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6  — master'ı indirir
+        with:                                             # Ayarlar
+          ref: master                                     # master dalı
+      - env:                                              # Adım değişkenleri
+          GH_TOKEN: ${{ github.token }}                   # gh CLI kimliği
+        run: |                                            # Kabuk betiği
+          set -euo pipefail                               # Hata olursa dur
+          f=odev/herdr-odev-duzeltmeler.xlsx              # Excel dosyası
+          echo "$BASE_XLSX_SHA256  $f" | sha256sum -c -   # Beklenen hâlde mi
+          python3 -m venv "$RUNNER_TEMP/v"                # Ayrı Python ortamı
+          "$RUNNER_TEMP/v/bin/pip" install --quiet openpyxl==3.1.5   # openpyxl kur
+          "$RUNNER_TEMP/v/bin/python" -I - "$f" <<'PY'
+          import sys, openpyxl                            # Modüller
+          f = sys.argv[1]                                 # Dosya yolu
+          wb = openpyxl.load_workbook(f)                  # Aç
+          ws = wb["Düzeltmeler"]                          # Düzeltmeler sayfası
+          assert ws["B4"].value == "#6276" and ws["B22"].value == "#5934"   # Doğru satırlar mı
+          old4 = "3 yeni test (biri canlı süreçle): eski kodda 2'si başarısız, yenisinde 3/3."   # Eski metin (#6276)
+          assert ws["I4"].value == old4, ws["I4"].value   # Eski metni doğrula
+          ws["I4"].value = ("3 yeni test (biri canlı süreçle): elle ölçümde eski ayrıştırmayla 2'si başarısız, yenisinde 3/3. "
+                            "CI'daki otomatik geri almada test, düzeltmenin eklediği fonksiyonu kullandığı için derlenmiyor.")   # Yeni metin
+          old22 = "Birim testi: iki istem işaretinde de Muse paneli 'Idle' algılanıyor."   # Eski metin (#5934)
+          assert ws["I22"].value == old22, ws["I22"].value   # Eski metni doğrula
+          ws["I22"].value = old22 + " CI ölçümü: test düzeltmesiz de geçiyor, yani bu hatayı tek başına yakalamıyor (bilinen eksik)."   # Ek not
+          o = wb["Özet"]                                  # Özet sayfası
+          assert o["A8"].value == "Test kanıtı" and o["B8"].value == "https://github.com/umutbudun94/herdr/actions"   # Doğru hücre mi
+          url = "https://github.com/umutbudun94/herdr/actions/runs/48378845512"   # Düzeltmesiz test ölçümü çalışması
+          o["B8"].value = url                             # Değeri yaz
+          o["B8"].hyperlink = url                         # Linki de güncelle
+          wb.save(f)                                      # Kaydet
+          print("updated I4, I22, Özet!B8")               # Sonucu yaz
+          PY
+          git config user.name "github-actions[bot]"      # Bot adı
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"   # Bot e-postası
+          git commit -am "docs: align spreadsheet test evidence with the measured fail-before results"   # Commit
+          git push origin HEAD:master                     # master'a it
+          gh release upload herdr-fixes-v19 "$f" --repo "$GITHUB_REPOSITORY" --clobber   # v19'daki Excel'i güncelle
