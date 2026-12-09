@@ -1,6 +1,6 @@
 # 🌐 Diğer projelere yenilikler: Zig ve pi
 
-Ders kapsamında verilen üç projeden ([herdr](https://herdr.dev/), [Zig](https://codeberg.org/ziglang/zig), [pi](https://pi.dev/)) herdr'a ek olarak **Zig'e 3, pi'ye 7 olmak üzere toplam 10 yenilik** getirildi. Her yenilik temiz bir CI makinesinde doğrulandı: pi'de projenin kendi kontrolleri (`npm run check`) ve `coding-agent` test takımının tamamı, Zig'de değişen `std.ascii` testleri, `zig fmt --check` ve `zig build` üzerinde uçtan uca senaryolar çalıştırıldı ([CI çalıştırması](https://github.com/umutbudun94/herdr/actions/runs/48241175416)). Değişiklikler `git am` ile uygulanabilen yama serileri olarak yayımlandı.
+Ders kapsamında verilen üç projeden ([herdr](https://herdr.dev/), [Zig](https://codeberg.org/ziglang/zig), [pi](https://pi.dev/)) herdr'a ek olarak **Zig'e 3, pi'ye 7 olmak üzere toplam 10 yenilik** getirildi. Her yenilik temiz bir CI makinesinde doğrulandı: pi'de projenin kendi kontrolleri (`npm run check`) ve `coding-agent` test takımının tamamı, Zig'de değişen `std.ascii` testleri, `zig fmt --check` ve `zig build` üzerinde uçtan uca senaryolar çalıştırıldı ([CI çalıştırması](https://github.com/umutbudun94/herdr/actions/runs/48241175416): herdr fork'undaki `diger-projeler-v31` iş akışı, `zig` ve `pi` işleri). Değişiklikler `git am` ile uygulanabilen yama serileri olarak yayımlandı.
 
 ## 📊 Özet
 
@@ -35,7 +35,7 @@ Z1–Z3 ayrıca `zig build` üzerinde uçtan uca senaryolarla doğrulandı (aşa
 **Çözüm:**
 
 - `lib/std/ascii.zig` dosyasına iki genel fonksiyon eklendi:
-  - `editDistanceIgnoreCase(gpa, a, b)`: Levenshtein uzaklığı, ASCII büyük/küçük harf duyarsız, tek satırlık bellek (O(len(b))).
+  - `editDistanceIgnoreCase(gpa, a, b)`: Levenshtein uzaklığı, ASCII büyük/küçük harf duyarsız, yalnızca tek bir DP satırı kadar bellek, O(len(b)).
   - `closestMatchIgnoreCase(gpa, needle, candidates, max_distance)`: en yakın adayın indeksi; sınır aşılırsa `null`.
 - `lib/compiler/Maker.zig`: adım bulunamazsa en yakın üst düzey adım (en çok 2 düzenleme) önerilir. Eşleşme yoksa eski mesaj aynen kalır.
 
@@ -64,6 +64,18 @@ error: expected [all|new|failures|...] after "--summary"; found "failure"; did y
 ```
 
 ### ✅ Zig kanıtı (Z1–Z3)
+
+Uçtan uca senaryolar, CI iş akışının "End-to-end zig build suggestions" adımında şu küçük örnek proje üzerinde çalıştırıldı:
+
+```zig
+const std = @import("std");
+
+pub fn build(b: *std.Build) void {
+    _ = b.option(bool, "enable-tests", "Build the tests") orelse false;
+    _ = b.step("test", "Run the tests");
+    _ = b.step("docs", "Build the docs");
+}
+```
 
 | Kontrol | Sonuç |
 |---|---|
@@ -176,12 +188,16 @@ Temel commit: GitHub `earendil-works/pi` `475d8087b4cb`. CI çalıştırması: [
 Önce bu klasördeki iki `.patch` dosyasını indirin.
 
 ```bash
-# Zig
+# Zig — gereken derleyici: zig 0.18.0-dev.1708+99ab0934a (aynı commit'in gece sürümü)
 git clone https://codeberg.org/ziglang/zig && cd zig
 git checkout 99ab0934a5bc
 git am ../zig-yenilikler.patch
 zig fmt --check lib/std/ascii.zig lib/compiler/Maker.zig lib/compiler/configurer.zig
 zig test lib/std/std.zig --zig-lib-dir lib --test-filter ascii
+# Uçtan uca: gece sürümünün lib/ klasörünü bu lib/ ile değiştirip yukarıdaki build.zig klasöründe çalıştırın
+#   zig build tset             → no such step: tset; did you mean 'test'?
+#   zig build -Denable-tsets   → invalid option: "enable-tsets"; did you mean "enable-tests"?
+#   zig build --summary failure → ...; did you mean "failures"?
 cd ..
 
 # pi
