@@ -1,8 +1,8 @@
-From b00e24589e65ce7f05a84f5fbf354e8975073bdd Mon Sep 17 00:00:00 2001
+From 57a94a0de901c0f8181ed5bdecb4b757fa7cefa1 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Umut=20B=C3=BCd=C3=BCn?=
  <umutbudun94@users.noreply.github.com>
 Date: Tue, 8 Dec 2026 22:10:46 +0300
-Subject: [PATCH 1/3] feat(coding-agent): Markdown session export and slash
+Subject: [PATCH 1/4] feat(coding-agent): Markdown session export and slash
  command suggestions
 
 - `/export session.md` writes the current branch as a readable Markdown
@@ -477,11 +477,11 @@ index 000000000..db845a542
 2.56.1
 
 
-From 54330898fd7947bbcd58f18e5aa23f284f8f8a24 Mon Sep 17 00:00:00 2001
+From fd3544014c2dc405ec97c920611c1aec9bf9a556 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Umut=20B=C3=BCd=C3=BCn?=
  <umutbudun94@users.noreply.github.com>
 Date: Wed, 9 Dec 2026 08:28:12 +0300
-Subject: [PATCH 2/3] feat(coding-agent): CLI option suggestions, Markdown
+Subject: [PATCH 2/4] feat(coding-agent): CLI option suggestions, Markdown
  session statistics, and Markdown export from the CLI
 
 - An unknown command-line option names the closest built-in or extension
@@ -978,11 +978,11 @@ index 4ca1f22df..dd3566afc 100644
 2.56.1
 
 
-From 6401b1a40382a42b69fbd88dfb51aff975368eb6 Mon Sep 17 00:00:00 2001
+From 6ee335014fde13f77deddd1fd94e7fee3cb07710 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Umut=20B=C3=BCd=C3=BCn?=
  <umutbudun94@users.noreply.github.com>
 Date: Wed, 9 Dec 2026 08:56:03 +0300
-Subject: [PATCH 3/3] feat(coding-agent): suggest model, provider, and option
+Subject: [PATCH 3/4] feat(coding-agent): suggest model, provider, and option
  value names
 
 - `--model claude-sonet-4-5` reports `Model "claude-sonet-4-5" not found.
@@ -1227,6 +1227,299 @@ index 000000000..57b4c15bc
 +	it("adds no suggestion when nothing is close", () => {
 +		const result = resolveCliModel({ cliModel: "totally-different", modelRuntime });
 +		expect(result.error).toBe('Model "totally-different" not found. Use --list-models to see available models.');
++	});
++});
+-- 
+2.56.1
+
+
+From 2d890609a7b8e66b520fdc0eabcf51e8d92f9c57 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Umut=20B=C3=BCd=C3=BCn?=
+ <umutbudun94@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 14:44:37 +0300
+Subject: [PATCH 4/4] feat(coding-agent): profile time and cache use in
+ Markdown session statistics
+
+The statistics table of a Markdown export now shows where a session's
+time and tokens went, from data pi already records:
+
+- model and tool time, summed from `durationMs` (tool time is summed, so
+  parallel calls can exceed wall time; untimed legacy results are counted)
+- the three slowest tools with nearest-rank p50 and max durations
+- cache read/write tokens and the hit rate, read / (input + read + write);
+  the input row alone undercounts prompts served from the cache
+- output speed over the replies that recorded a duration
+
+Rows without data are left out, so older sessions keep the old table.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018Vad4ZQkAzPTApy5bzUqM7
+---
+ packages/coding-agent/CHANGELOG.md            |  1 +
+ packages/coding-agent/docs/sessions.md        |  2 +-
+ .../coding-agent/src/core/session-export.ts   | 94 ++++++++++++++++++-
+ .../coding-agent/test/session-profile.test.ts | 92 ++++++++++++++++++
+ 4 files changed, 186 insertions(+), 3 deletions(-)
+ create mode 100644 packages/coding-agent/test/session-profile.test.ts
+
+diff --git a/packages/coding-agent/CHANGELOG.md b/packages/coding-agent/CHANGELOG.md
+index cb88dff24..e31917b64 100644
+--- a/packages/coding-agent/CHANGELOG.md
++++ b/packages/coding-agent/CHANGELOG.md
+@@ -9,6 +9,7 @@
+ - An unknown command-line option names the closest built-in or extension option: `Unknown option: --mdoel (did you mean --model?)`
+ - A mistyped `--model` or `--provider` names the closest known one (`Model "claude-sonet-4-5" not found. Did you mean "claude-sonnet-4-5"?`), including a model of the named provider before Pi falls back to a custom model id
+ - Invalid `--thinking`, `--mode`, and `--tui-mode` values name the closest valid value: `Invalid thinking level "medum". Did you mean "medium"?`
++- The Markdown statistics table profiles the session: model and tool time (summed), the three slowest tools with p50 and max durations, cache read/write tokens with the hit rate, and output speed. Sessions without timing or cache data keep the old table
+ - A mistyped slash command such as `/setings` is no longer sent to the model as a prompt: Pi suggests the closest built-in, prompt template, extension, or skill command, and pressing Enter again sends the text as written
+ - `pi.getAllTools()` reports each tool's `outputSchema`
+ - Codemode scripts can call `api(...)`: a namespace's signatures (an index of its tools when large), tools by name in any spelling (`github`, `mcp__github__get_me`, `github.get_me`), or a search (`{ query, namespace? }`), as compact TypeScript
+diff --git a/packages/coding-agent/docs/sessions.md b/packages/coding-agent/docs/sessions.md
+index 428f1aa24..30f7cb5e4 100644
+--- a/packages/coding-agent/docs/sessions.md
++++ b/packages/coding-agent/docs/sessions.md
+@@ -71,7 +71,7 @@ Use `--no-session` for an ephemeral run. An ephemeral session cannot be resumed
+ 
+ ## Export or share a session
+ 
+-Use `/export` to write the current session as HTML, JSONL, or Markdown (`/export session.md`). A Markdown export starts with a table of message, tool-call, token, and cost totals. From the command line, `pi --export <session.jsonl> session.md` writes the same Markdown from a saved session file. Use `/share` to upload it and get a viewer link. By default, Pi uses a Radius artifact when Radius authentication is configured; otherwise, it uses a private GitHub gist. Set [`sessionShareDestination`](settings.md#sessions-and-context) to `gist` or `radius` to force one destination.
++Use `/export` to write the current session as HTML, JSONL, or Markdown (`/export session.md`). A Markdown export starts with a table of message, tool-call, token, and cost totals, plus a profile when the session recorded it: model and tool time, the slowest tools (p50 and max), cache hit rate, and output speed. From the command line, `pi --export <session.jsonl> session.md` writes the same Markdown from a saved session file. Use `/share` to upload it and get a viewer link. By default, Pi uses a Radius artifact when Radius authentication is configured; otherwise, it uses a private GitHub gist. Set [`sessionShareDestination`](settings.md#sessions-and-context) to `gist` or `radius` to force one destination.
+ 
+ Review exported or shared sessions first. They can contain prompts, model responses, tool arguments, command output, file contents, and extension messages.
+ 
+diff --git a/packages/coding-agent/src/core/session-export.ts b/packages/coding-agent/src/core/session-export.ts
+index d3a1433ef..f3158db9e 100644
+--- a/packages/coding-agent/src/core/session-export.ts
++++ b/packages/coding-agent/src/core/session-export.ts
+@@ -106,7 +106,35 @@ export interface SessionBranchStats {
+ 	toolErrors: number;
+ 	inputTokens: number;
+ 	outputTokens: number;
++	/** Prompt tokens served from the provider cache, and tokens written to it. */
++	cacheReadTokens: number;
++	cacheWriteTokens: number;
+ 	cost: number;
++	/** Model time summed over replies that recorded `durationMs`, and the output tokens of those replies. */
++	modelMs: number;
++	timedOutputTokens: number;
++	/** Recorded durations of each tool's results, in milliseconds. */
++	toolDurations: Map<string, number[]>;
++	/** Tool results without `durationMs` (legacy sessions). */
++	untimedToolResults: number;
++}
++
++/**
++ * Nearest-rank percentile of an ascending list: the smallest value with at least `p` percent of the
++ * values at or below it. Undefined for an empty list.
++ */
++export function percentile(sorted: readonly number[], p: number): number | undefined {
++	if (sorted.length === 0) return undefined;
++	const rank = Math.min(sorted.length, Math.max(1, Math.ceil((p / 100) * sorted.length)));
++	return sorted[rank - 1];
++}
++
++/** `850ms`, `12.4s`, or `3m 05s`. */
++export function formatDuration(ms: number): string {
++	if (ms < 1000) return `${Math.round(ms)}ms`;
++	if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
++	const seconds = Math.round(ms / 1000);
++	return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
+ }
+ 
+ /** Tally messages, tool calls per tool, tool errors, token usage, and cost over a branch. */
+@@ -118,7 +146,13 @@ export function collectSessionBranchStats(entries: readonly SessionEntry[]): Ses
+ 		toolErrors: 0,
+ 		inputTokens: 0,
+ 		outputTokens: 0,
++		cacheReadTokens: 0,
++		cacheWriteTokens: 0,
+ 		cost: 0,
++		modelMs: 0,
++		timedOutputTokens: 0,
++		toolDurations: new Map(),
++		untimedToolResults: 0,
+ 	};
+ 	for (const entry of entries) {
+ 		if (entry.type !== "message") continue;
+@@ -134,9 +168,23 @@ export function collectSessionBranchStats(entries: readonly SessionEntry[]): Ses
+ 			}
+ 			stats.inputTokens += message.usage?.input ?? 0;
+ 			stats.outputTokens += message.usage?.output ?? 0;
++			stats.cacheReadTokens += message.usage?.cacheRead ?? 0;
++			stats.cacheWriteTokens += message.usage?.cacheWrite ?? 0;
+ 			stats.cost += message.usage?.cost?.total ?? 0;
+-		} else if (message.role === "toolResult" && message.isError) {
+-			stats.toolErrors++;
++			if (message.durationMs !== undefined) {
++				stats.modelMs += message.durationMs;
++				stats.timedOutputTokens += message.usage?.output ?? 0;
++			}
++		} else if (message.role === "toolResult") {
++			if (message.isError) stats.toolErrors++;
++			// Only the top-level duration counts; nested calls run inside it.
++			if (message.durationMs === undefined) {
++				stats.untimedToolResults++;
++			} else {
++				const durations = stats.toolDurations.get(message.toolName) ?? [];
++				durations.push(message.durationMs);
++				stats.toolDurations.set(message.toolName, durations);
++			}
+ 		}
+ 	}
+ 	return stats;
+@@ -159,7 +207,16 @@ function markdownStats(stats: SessionBranchStats): string {
+ 			`${stats.inputTokens.toLocaleString("en-US")} / ${stats.outputTokens.toLocaleString("en-US")}`,
+ 		],
+ 	];
++	const cacheTokens = stats.cacheReadTokens + stats.cacheWriteTokens;
++	if (cacheTokens > 0) {
++		const hitRate = stats.cacheReadTokens / (stats.inputTokens + cacheTokens);
++		rows.push([
++			"Cache tokens (read / write / hit rate)",
++			`${stats.cacheReadTokens.toLocaleString("en-US")} / ${stats.cacheWriteTokens.toLocaleString("en-US")} / ${(hitRate * 100).toFixed(1)}%`,
++		]);
++	}
+ 	if (stats.cost > 0) rows.push(["Cost", `$${stats.cost.toFixed(4)}`]);
++	rows.push(...markdownProfileRows(stats));
+ 	return [
+ 		"## Session statistics",
+ 		"",
+@@ -169,6 +226,39 @@ function markdownStats(stats: SessionBranchStats): string {
+ 	].join("\n");
+ }
+ 
++/**
++ * Rows on where the time went: model and tool time (summed, so parallel tool calls can exceed wall time),
++ * the three slowest tools by their longest call, and output speed. Rows without data are left out.
++ */
++function markdownProfileRows(stats: SessionBranchStats): string[][] {
++	const rows: string[][] = [];
++	const toolMs = [...stats.toolDurations.values()].flat().reduce((sum, ms) => sum + ms, 0);
++	const timedToolResults = [...stats.toolDurations.values()].reduce((sum, list) => sum + list.length, 0);
++	if (stats.modelMs > 0 || timedToolResults > 0) {
++		const untimed =
++			stats.untimedToolResults > 0
++				? ` (${stats.untimedToolResults} of ${stats.untimedToolResults + timedToolResults} tool results untimed)`
++				: "";
++		rows.push([
++			"Time (model / tools, summed)",
++			`${formatDuration(stats.modelMs)} / ${formatDuration(toolMs)}${untimed}`,
++		]);
++	}
++	const slowest = [...stats.toolDurations.entries()]
++		.map(([name, durations]) => ({ name, sorted: [...durations].sort((a, b) => a - b) }))
++		.sort((a, b) => (b.sorted.at(-1) ?? 0) - (a.sorted.at(-1) ?? 0) || a.name.localeCompare(b.name))
++		.slice(0, 3)
++		.map(
++			({ name, sorted }) =>
++				`\`${name}\` p50 ${formatDuration(percentile(sorted, 50) ?? 0)} · max ${formatDuration(sorted.at(-1) ?? 0)} (×${sorted.length})`,
++		);
++	if (slowest.length > 0) rows.push(["Slowest tools", slowest.join("; ")]);
++	if (stats.modelMs > 0 && stats.timedOutputTokens > 0) {
++		rows.push(["Output speed", `${Math.round(stats.timedOutputTokens / (stats.modelMs / 1000))} tok/s`]);
++	}
++	return rows;
++}
++
+ /** Render the current session branch as a readable Markdown transcript. */
+ export function serializeSessionBranchMarkdown(sessionManager: SessionManager): string {
+ 	const branch = sessionManager.getBranch();
+diff --git a/packages/coding-agent/test/session-profile.test.ts b/packages/coding-agent/test/session-profile.test.ts
+new file mode 100644
+index 000000000..f7f7e1990
+--- /dev/null
++++ b/packages/coding-agent/test/session-profile.test.ts
+@@ -0,0 +1,92 @@
++import type { AssistantMessage, ToolResultMessage } from "@earendil-works/pi-ai/compat";
++import { describe, expect, it } from "vitest";
++import {
++	collectSessionBranchStats,
++	formatDuration,
++	percentile,
++	serializeSessionBranchMarkdown,
++} from "../src/core/session-export.ts";
++import { SessionManager } from "../src/core/session-manager.ts";
++import { assistantMsg, userMsg } from "./utilities.ts";
++
++function toolResult(toolName: string, durationMs?: number): ToolResultMessage {
++	return {
++		role: "toolResult",
++		toolCallId: `${toolName}-${durationMs ?? "legacy"}`,
++		toolName,
++		content: [{ type: "text", text: "ok" }],
++		isError: false,
++		timestamp: Date.now(),
++		...(durationMs === undefined ? {} : { durationMs }),
++	};
++}
++
++function reply(durationMs: number | undefined, output: number, cacheRead = 0, cacheWrite = 0): AssistantMessage {
++	const message: AssistantMessage = assistantMsg("done");
++	message.usage = { ...message.usage, input: 1000, output, cacheRead, cacheWrite };
++	if (durationMs !== undefined) message.durationMs = durationMs;
++	return message;
++}
++
++function profiledSession(): SessionManager {
++	const sessionManager = SessionManager.inMemory("/tmp/pi-profile-test");
++	sessionManager.appendMessage(userMsg("Build and test"));
++	sessionManager.appendMessage(reply(2000, 100, 3000, 0));
++	for (const ms of [1200, 400, 31_000]) sessionManager.appendMessage(toolResult("bash", ms));
++	sessionManager.appendMessage(toolResult("read", 100));
++	sessionManager.appendMessage(toolResult("read"));
++	sessionManager.appendMessage(reply(3000, 400));
++	return sessionManager;
++}
++
++describe("percentile", () => {
++	it("uses the nearest rank", () => {
++		expect(percentile([], 50)).toBeUndefined();
++		expect(percentile([7], 50)).toBe(7);
++		expect(percentile([1, 2, 3], 50)).toBe(2);
++		expect(percentile([1, 2, 3, 4], 50)).toBe(2);
++		expect(percentile([1, 2, 3, 4], 0)).toBe(1);
++		expect(percentile([1, 2, 3, 4], 100)).toBe(4);
++	});
++});
++
++describe("formatDuration", () => {
++	it("picks milliseconds, seconds, or minutes", () => {
++		expect(formatDuration(850)).toBe("850ms");
++		expect(formatDuration(12_400)).toBe("12.4s");
++		expect(formatDuration(185_000)).toBe("3m 05s");
++	});
++});
++
++describe("session profile", () => {
++	it("sums model and tool time per role and counts untimed results", () => {
++		const stats = collectSessionBranchStats(profiledSession().getBranch());
++		expect(stats.modelMs).toBe(5000);
++		expect(stats.timedOutputTokens).toBe(500);
++		expect(stats.toolDurations.get("bash")).toEqual([1200, 400, 31_000]);
++		expect(stats.toolDurations.get("read")).toEqual([100]);
++		expect(stats.untimedToolResults).toBe(1);
++		expect(stats.cacheReadTokens).toBe(3000);
++	});
++
++	it("adds time, slowest-tool, cache, and speed rows to the Markdown statistics", () => {
++		const markdown = serializeSessionBranchMarkdown(profiledSession());
++		expect(markdown).toContain("| Time (model / tools, summed) | 5.0s / 32.7s (1 of 5 tool results untimed) |");
++		expect(markdown).toContain(
++			"| Slowest tools | `bash` p50 1.2s · max 31.0s (×3); `read` p50 100ms · max 100ms (×1) |",
++		);
++		expect(markdown).toContain("| Cache tokens (read / write / hit rate) | 3,000 / 0 / 60.0% |");
++		expect(markdown).toContain("| Output speed | 100 tok/s |");
++		expect(markdown).not.toContain("NaN");
++	});
++
++	it("leaves the profile rows out of sessions without timing or cache data", () => {
++		const sessionManager = SessionManager.inMemory("/tmp/pi-profile-legacy");
++		sessionManager.appendMessage(userMsg("hi"));
++		sessionManager.appendMessage(reply(undefined, 10));
++		const markdown = serializeSessionBranchMarkdown(sessionManager);
++		expect(markdown).not.toContain("Time (model");
++		expect(markdown).not.toContain("Cache tokens");
++		expect(markdown).not.toContain("Output speed");
 +	});
 +});
 -- 

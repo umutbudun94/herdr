@@ -1,8 +1,8 @@
-From 836ad790239e0807870a676f708a15a1ba459fa1 Mon Sep 17 00:00:00 2001
+From a759504faf0bc2cc64db5172471ce0fd930534c7 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Umut=20B=C3=BCd=C3=BCn?=
  <umutbudun94@users.noreply.github.com>
 Date: Tue, 8 Dec 2026 19:38:02 +0000
-Subject: [PATCH 1/3] build: suggest the closest step for an unknown step name
+Subject: [PATCH 1/4] build: suggest the closest step for an unknown step name
 
 `zig build tset` used to stop with only "no such step: tset". The
 maker now suggests the closest top-level step within two edits:
@@ -116,11 +116,11 @@ index a79e460f3..dd6d4a1a1 100644
 2.56.1
 
 
-From 3ee0336d663c9378840f12d357affe26dc74d86d Mon Sep 17 00:00:00 2001
+From 63d79b5ae96c9504953fa7d236075b487b2e4f9b Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Umut=20B=C3=BCd=C3=BCn?=
  <umutbudun94@users.noreply.github.com>
 Date: Wed, 9 Dec 2026 05:46:38 +0000
-Subject: [PATCH 2/3] build: suggest the closest option for an unknown -D
+Subject: [PATCH 2/4] build: suggest the closest option for an unknown -D
  option
 
 `zig build -Denable-tsets` used to list every option the package
@@ -161,11 +161,11 @@ index 4c7907def..1cf37c466 100644
 2.56.1
 
 
-From 310154315664615b49959b51c6f9f593a8ccfbe4 Mon Sep 17 00:00:00 2001
+From 9b274250e5a0514ed52cc9d5542532a5038dd737 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Umut=20B=C3=BCd=C3=BCn?=
  <umutbudun94@users.noreply.github.com>
 Date: Wed, 9 Dec 2026 06:07:31 +0000
-Subject: [PATCH 3/3] build: suggest the closest value for a mistyped enum
+Subject: [PATCH 3/4] build: suggest the closest value for a mistyped enum
  option
 
 `zig build --summary failure` used to stop with the list of valid
@@ -206,6 +206,220 @@ index 3b7a209fe..d7983d725 100644
          fatalWithHint("expected [{s}] after {q}; found {q}", .{ enum_options_text, arg, p });
      } else {
          fatalWithHint("expected [{s}] after {q}", .{ enum_options_text, arg });
+-- 
+2.56.1
+
+
+From a6df25db5a8c696cedb788f393b0cdf376029734 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Umut=20B=C3=BCd=C3=BCn?=
+ <umutbudun94@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 12:07:44 +0000
+Subject: [PATCH 4/4] std.math: add RunningStats for streaming mean and
+ variance
+
+RunningStats(T) keeps the count, mean, sum of squared deviations,
+minimum and maximum of a stream of floats and updates them one value
+at a time with Welford's algorithm, in constant memory. Unlike the
+textbook E[x^2] - E[x]^2, it keeps its precision when the values
+share a large offset: for 1e9 + {4, 7, 13, 16} it gives the exact
+variance 22.5, where the textbook formula gives 0 in f64.
+
+merge() combines two partial results, for example from separate
+threads, with the pairwise formula of Chan, Golub and LeVeque; the
+tests check that every split of a data set merges to the sequential
+result.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018Vad4ZQkAzPTApy5bzUqM7
+---
+ lib/std/math.zig               |   6 ++
+ lib/std/math/running_stats.zig | 163 +++++++++++++++++++++++++++++++++
+ 2 files changed, 169 insertions(+)
+ create mode 100644 lib/std/math/running_stats.zig
+
+diff --git a/lib/std/math.zig b/lib/std/math.zig
+index 335327f6e..70836ac85 100644
+--- a/lib/std/math.zig
++++ b/lib/std/math.zig
+@@ -2508,3 +2508,9 @@ test {
+     _ = sinh;
+     _ = tanh;
+ }
++
++pub const RunningStats = @import("math/running_stats.zig").RunningStats;
++
++test {
++    _ = @import("math/running_stats.zig");
++}
+diff --git a/lib/std/math/running_stats.zig b/lib/std/math/running_stats.zig
+new file mode 100644
+index 000000000..4e5c2d726
+--- /dev/null
++++ b/lib/std/math/running_stats.zig
+@@ -0,0 +1,163 @@
++//! Streaming summary statistics in a single pass and constant memory.
++
++const std = @import("../std.zig");
++const math = std.math;
++const testing = std.testing;
++
++/// Mean, variance, minimum and maximum of a stream of floats, updated one value
++/// at a time with Welford's algorithm. Unlike the textbook formula
++/// `E[x^2] - E[x]^2`, it does not lose precision when the values share a large
++/// offset. Two partial results, for example from separate threads, combine
++/// with `merge` using the pairwise formula of Chan, Golub and LeVeque.
++/// NaN inputs propagate to the mean and variance.
++pub fn RunningStats(comptime T: type) type {
++    switch (@typeInfo(T)) {
++        .float => {},
++        else => @compileError("RunningStats requires a floating-point type, found " ++ @typeName(T)),
++    }
++    return struct {
++        const Self = @This();
++
++        count: u64 = 0,
++        mean_value: T = 0,
++        /// Sum of squared distances from the mean.
++        m2: T = 0,
++        min_value: T = math.inf(T),
++        max_value: T = -math.inf(T),
++
++        /// Adds one value.
++        pub fn add(self: *Self, x: T) void {
++            self.count += 1;
++            const delta = x - self.mean_value;
++            self.mean_value += delta / @as(T, @floatFromInt(self.count));
++            self.m2 += delta * (x - self.mean_value);
++            self.min_value = @min(self.min_value, x);
++            self.max_value = @max(self.max_value, x);
++        }
++
++        /// Adds every value of `other`, as if they had been added one by one.
++        pub fn merge(self: *Self, other: Self) void {
++            if (other.count == 0) return;
++            if (self.count == 0) {
++                self.* = other;
++                return;
++            }
++            const n_a: T = @floatFromInt(self.count);
++            const n_b: T = @floatFromInt(other.count);
++            const n = n_a + n_b;
++            const delta = other.mean_value - self.mean_value;
++            self.mean_value += delta * (n_b / n);
++            self.m2 += other.m2 + delta * delta * (n_a * n_b / n);
++            self.count += other.count;
++            self.min_value = @min(self.min_value, other.min_value);
++            self.max_value = @max(self.max_value, other.max_value);
++        }
++
++        /// Arithmetic mean, or null when no value was added.
++        pub fn mean(self: Self) ?T {
++            return if (self.count == 0) null else self.mean_value;
++        }
++
++        /// Population variance (divides by n), or null when no value was added.
++        pub fn variance(self: Self) ?T {
++            return if (self.count == 0) null else self.m2 / @as(T, @floatFromInt(self.count));
++        }
++
++        /// Sample variance (divides by n - 1), or null for fewer than two values.
++        pub fn sampleVariance(self: Self) ?T {
++            return if (self.count < 2) null else self.m2 / @as(T, @floatFromInt(self.count - 1));
++        }
++
++        /// Population standard deviation, or null when no value was added.
++        pub fn stdDev(self: Self) ?T {
++            const v = self.variance() orelse return null;
++            return @sqrt(v);
++        }
++
++        /// Smallest value, or null when no value was added.
++        pub fn min(self: Self) ?T {
++            return if (self.count == 0) null else self.min_value;
++        }
++
++        /// Largest value, or null when no value was added.
++        pub fn max(self: Self) ?T {
++            return if (self.count == 0) null else self.max_value;
++        }
++    };
++}
++
++fn statsOf(comptime T: type, values: []const T) RunningStats(T) {
++    var stats: RunningStats(T) = .{};
++    for (values) |x| stats.add(x);
++    return stats;
++}
++
++test "RunningStats: empty and single value" {
++    const empty: RunningStats(f64) = .{};
++    try testing.expectEqual(@as(?f64, null), empty.mean());
++    try testing.expectEqual(@as(?f64, null), empty.variance());
++    try testing.expectEqual(@as(?f64, null), empty.stdDev());
++    try testing.expectEqual(@as(?f64, null), empty.min());
++    try testing.expectEqual(@as(?f64, null), empty.max());
++
++    const one = statsOf(f64, &.{3.5});
++    try testing.expectEqual(@as(?f64, 3.5), one.mean());
++    try testing.expectEqual(@as(?f64, 0), one.variance());
++    try testing.expectEqual(@as(?f64, null), one.sampleVariance());
++}
++
++test "RunningStats: known data set" {
++    const stats = statsOf(f64, &.{ 2, 4, 4, 4, 5, 5, 7, 9 });
++    try testing.expectApproxEqAbs(@as(f64, 5), stats.mean().?, 1e-12);
++    try testing.expectApproxEqAbs(@as(f64, 4), stats.variance().?, 1e-12);
++    try testing.expectApproxEqAbs(@as(f64, 32.0 / 7.0), stats.sampleVariance().?, 1e-12);
++    try testing.expectApproxEqAbs(@as(f64, 2), stats.stdDev().?, 1e-12);
++    try testing.expectEqual(@as(?f64, 2), stats.min());
++    try testing.expectEqual(@as(?f64, 9), stats.max());
++}
++
++test "RunningStats: large offset does not cancel" {
++    const offset: f64 = 1e9;
++    const values = [_]f64{ offset + 4, offset + 7, offset + 13, offset + 16 };
++    const stats = statsOf(f64, &values);
++    try testing.expectApproxEqAbs(@as(f64, 22.5), stats.variance().?, 1e-6);
++
++    // The textbook formula E[x^2] - E[x]^2 loses the answer in rounding here.
++    var sum: f64 = 0;
++    var sum_squares: f64 = 0;
++    for (values) |x| {
++        sum += x;
++        sum_squares += x * x;
++    }
++    const n: f64 = values.len;
++    const naive = sum_squares / n - (sum / n) * (sum / n);
++    try testing.expect(@abs(naive - 22.5) > 1);
++}
++
++test "RunningStats: merge equals sequential updates" {
++    const values = [_]f64{ 2, 4, 4, 4, 5, 5, 7, 9, -3.25, 1e3 };
++    const all = statsOf(f64, &values);
++    for (0..values.len + 1) |split| {
++        var left = statsOf(f64, values[0..split]);
++        const right = statsOf(f64, values[split..]);
++        left.merge(right);
++        try testing.expectEqual(all.count, left.count);
++        try testing.expectApproxEqAbs(all.mean().?, left.mean().?, 1e-7);
++        try testing.expectApproxEqAbs(all.variance().?, left.variance().?, 1e-7);
++        try testing.expectEqual(all.min(), left.min());
++        try testing.expectEqual(all.max(), left.max());
++    }
++
++    var empty: RunningStats(f64) = .{};
++    empty.merge(all);
++    try testing.expectEqual(all.mean(), empty.mean());
++    var copy = all;
++    copy.merge(.{});
++    try testing.expectEqual(all.variance(), copy.variance());
++}
++
++test "RunningStats: f32" {
++    const stats = statsOf(f32, &.{ 1, 2, 3, 4 });
++    try testing.expectApproxEqAbs(@as(f32, 2.5), stats.mean().?, 1e-6);
++    try testing.expectApproxEqAbs(@as(f32, 1.25), stats.variance().?, 1e-6);
++}
 -- 
 2.56.1
 

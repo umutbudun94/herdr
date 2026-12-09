@@ -1,6 +1,6 @@
 # herdr — Açık Kaynak Katkı Çalışması
 
-### 38 hata düzeltmesi · 7 yeni özellik · 67 yeni otomatik test (herdr) · Zig ve pi'ye 10 yenilik (22 test) · tamamı CI ile doğrulandı
+### 38 hata düzeltmesi · 8 yeni özellik · 76 yeni otomatik test (herdr) · Zig ve pi'ye 12 yenilik (32 test) · tamamı CI ile doğrulandı
 
 | | |
 |---|---|
@@ -9,7 +9,7 @@
 | **Fork** | [umutbudun94/herdr](https://github.com/umutbudun94/herdr) |
 | **Tarih** | Aralık 2026 |
 
-> **Yönetici özeti.** herdr'ın açık issue'ları tarandı; Linux'ta yeniden üretilebilen ve testle kanıtlanabilen **38 hata** kök nedenleriyle düzeltildi. Düzeltmeler sırasında görülen eksiklerden **7 yeni komut ve seçenek** geliştirildi; bunların öne çıkanı, elle yapılan kural yazma işini otomatikleştiren `agent suggest-rule` ve yapay zekâ ajanlarını aynı görevde yarıştıran `agent race`'tir. Her düzeltme (biri hariç, bkz. #5786) bir regresyon testiyle kanıtlandı; tüm değişiklikler projenin kendi CI kontrollerinden (lint, tüm test takımı, doküman testleri) geçti. Sonuç, upstream'e `git am` ile uygulanabilen **42 commit'lik bir yama serisi**dir.
+> **Yönetici özeti.** herdr'ın açık issue'ları tarandı; Linux'ta yeniden üretilebilen ve testle kanıtlanabilen **38 hata** kök nedenleriyle düzeltildi. Düzeltmeler sırasında görülen eksiklerden **8 yeni komut ve seçenek** geliştirildi; bunların öne çıkanları, elle yapılan kural yazma işini otomatikleştiren `agent suggest-rule`, algılama kurallarının doğruluğunu karışıklık matrisi ve kesinlik/duyarlılık ile **ölçen** `agent eval` ve yapay zekâ ajanlarını aynı görevde yarıştıran `agent race`'tir. Her düzeltme (biri hariç, bkz. #5786) bir regresyon testiyle kanıtlandı; tüm değişiklikler projenin kendi CI kontrollerinden (lint, tüm test takımı, doküman testleri) geçti. Sonuç, upstream'e `git am` ile uygulanabilen **45 commit'lik bir yama serisi**dir.
 
 ## 📑 İçindekiler
 
@@ -33,14 +33,16 @@
 | Ölçüt | Değer |
 |---|---|
 | ✅ Düzeltilen hata (kod değişikliğiyle) | **38** |
-| ✨ Yeni komut satırı özelliği (komut/seçenek) | **7** |
-| 🧪 Eklenen otomatik test | **67** (63 Rust + 4 Bun/TypeScript) |
+| ✨ Yeni komut satırı özelliği (komut/seçenek) | **8** |
+| 🧪 Eklenen otomatik test | **76** (72 Rust + 4 Bun/TypeScript) |
 | 🔁 Master'da çözülmüş hatalara regresyon testi | 2 |
 | 📝 Dokümantasyon düzeltmesi | 1 |
-| 📦 Commit / değişen dosya | 42 commit · 97 dosya · +3.944 / −211 satır |
+| 📦 Commit / değişen dosya | 45 commit · 105 dosya · +4.558 / −211 satır |
+| 🎯 Algılama regresyon kontrolü (`agent eval`, Devin örnek kümesi, 7 ekran) | **%100** (7/7; kurallar bu ekranlarla yazıldığı için genelleme değil regresyon ölçüsüdür) — [CI çalıştırması](https://github.com/umutbudun94/herdr/actions/runs/48296820378) |
+| 🔖 Son doğrulanan sürüm | `herdr-fixes` başı `9aa67459ea2f` · tüm takımda **4.223 test geçti** (17 atlandı) — [CI çalıştırması](https://github.com/umutbudun94/herdr/actions/runs/48296820378) |
 | 🌍 Doküman dilleri | İngilizce, Japonca, Çince (çeviri eşliği CI'da kontrol edildi) |
 | 🔍 İncelenip gerekçesiyle bırakılan | 20 issue + 3 grup |
-| 🌐 Diğer projelere yenilik (Zig, pi) | **10** (Zig 3, pi 7; [ayrıntı](yenilikler/README.md)) |
+| 🌐 Diğer projelere yenilik (Zig, pi) | **12** (Zig 4, pi 8; [ayrıntı](yenilikler/README.md)) |
 
 ### Teslim edilenler
 
@@ -51,7 +53,7 @@
 | 🌿 Kod (temiz commit serisi) | [`herdr-fixes` dalı](https://github.com/umutbudun94/herdr/tree/herdr-fixes) |
 | 🩹 Yama dosyası + Excel | [Release `herdr-fixes-final`](https://github.com/umutbudun94/herdr/releases/tag/herdr-fixes-final) |
 | ⚙️ CI çalıştırmaları | [GitHub Actions](https://github.com/umutbudun94/herdr/actions) |
-| 🌐 Zig ve pi yenilikleri (rapor + 2 yama serisi) | [`odev/yenilikler/`](yenilikler/README.md) · [Release `diger-projeler-v3`](https://github.com/umutbudun94/herdr/releases/tag/diger-projeler-v3) |
+| 🌐 Zig ve pi yenilikleri (rapor + 2 yama serisi) | [`odev/yenilikler/`](yenilikler/README.md) · [Release `diger-projeler-v4`](https://github.com/umutbudun94/herdr/releases/tag/diger-projeler-v4) |
 
 <a id="bolum-2"></a>
 
@@ -83,7 +85,7 @@ flowchart LR
 
 1. **Seçim:** Issue Linux'ta yeniden üretilebiliyor ve testle kanıtlanabiliyorsa seçildi.
 2. **Kök neden:** Belirti kodda izlendi; düzeltme belirtiyi değil nedeni hedefledi.
-3. **Önce test:** Hatayı yakalayan test yazıldı; mümkün olan her durumda testin **eski kodda başarısız, yeni kodda başarılı** olduğu doğrulandı.
+3. **Önce test:** Hatayı yakalayan test yazıldı; testin eski kodda **kırmızı** olduğu, ayrıca çalıştırılarak görülen düzeltmelerde tabloda "eski kodda başarısız" notuyla belirtildi.
 4. **En küçük değişiklik:** Davranış yalnızca hatalı durumda değişti; algılama kuralı değişen ajanların manifest sürümü yükseltildi ki kurulu kopyalar da güncellensin.
 5. **Doğrulama:** Upstream'in kendi CI tarifleri çalıştırıldı (bkz. [6. bölüm](#bolum-6)).
 6. **Commit kuralı:** Her düzeltme commit'i tek bir konuyu kapsar, `refs #<issue>` ile issue'ya bağlanır ve açıklayıcı bir gövde içerir (aynı kodu değiştiren iki issue çifti birer commit'te birleştirildi; bkz. [7. bölüm](#bolum-7)).
@@ -155,7 +157,7 @@ Her satırda: issue bağlantısı, sorunun kısa tanımı, yapılan değişiklik
 
 ## 5. ✨ Yeni özellikler
 
-Hataları düzeltirken `herdr agent` komutlarında tekrar eden ihtiyaçlar fark edildi ve **6 yeni komut ile 1 yeni seçenek** (`agent list --status`) eklendi. Hepsi **istemci tarafında**, mevcut API üzerine kuruldu: sunucu protokolü değişmedi, bu yüzden eski sunucularla da çalışırlar. Her biri birim testli, üç dilde dokümanlı ve CI'da doğrulandı.
+Hataları düzeltirken `herdr agent` komutlarında tekrar eden ihtiyaçlar fark edildi ve **7 yeni komut ile 1 yeni seçenek** (`agent list --status`) eklendi. Hepsi **istemci tarafında**, mevcut API üzerine kuruldu: sunucu protokolü değişmedi, bu yüzden eski sunucularla da çalışırlar. Her biri birim testli, üç dilde dokümanlı ve CI'da doğrulandı.
 
 | # | Komut | Ne işe yarar | Zorluk | Test / kanıt |
 |---|---|---|---|---|
@@ -165,7 +167,8 @@ Hataları düzeltirken `herdr agent` komutlarında tekrar eden ihtiyaçlar fark 
 | 4 | `herdr agent wait-all [--until …]` | Birden çok ajanın hepsi bitene kadar bekler (betikler için) | 🟡 | "Hepsi hazır" koşulu, seçenekler |
 | 5 | `herdr agent check-manifest DOSYA` | Kendi yazdığın algılama kuralı dosyasını kurmadan doğrular | 🟡 | Gerçek manifest geçer; bilinmeyen id uyarı; bozuk dosya red |
 | 6 | `herdr agent race A B … --prompt METİN` | 🏁 **Ajan yarışı**: aynı görevi birden çok yapay zekâya verip bitiş sürelerine göre sıralar | 🟡 | Sıralama, bloke/zaman aşımı/kapanan ajan, hızlı bitiren ajan |
-| 7 | `herdr agent suggest-rule --file EKRAN --agent AJAN` | ⭐ Kayıtlı ekrandan **algılama kuralı taslağı üretir** ve kendisi doğrular | 🔴 | Doğru satır seçimi, sayaç eleme, taslağın eşleşmesi |
+| 7 | `herdr agent suggest-rule --file EKRAN --agent AJAN` | ⭐ Kayıtlı ekrandan **algılama kuralı taslağı üretir** ve taslağın aynı ekranla eşleştiğini kontrol eder (başka ekranlara etkisini `agent eval` ölçer) | 🔴 | Doğru satır seçimi, sayaç eleme, taslağın eşleşmesi |
+| 8 | `herdr agent eval KLASÖR --agent AJAN` | 🎯 Etiketli ekran kümesinde algılama kurallarının **doğruluğunu ölçer**: doğruluk, karışıklık matrisi, durum başına kesinlik ve duyarlılık, yanlış sınıflanan her ekran ve onu eşleyen kural | 🔴 | Matris ve metrikler, tanımsız kesinlik (`-`), klasör düzeni, CRLF, hatalı etiket → çıkış kodu 1, 7 ekranlık örnek küme %100 |
 
 ### ⭐ Öne çıkan 1: elle yapılan işi otomatikleştiren `suggest-rule`
 
@@ -216,15 +219,62 @@ race: add tests for the parser
 2.  codex-pane           codex        done       58.1s
 ```
 
-*(Süreler örnektir; çıktı biçimi birim testleriyle sabitlenmiştir.)*
+*(Süreler örnektir; çıktı biçimi birim testleriyle sabitlenmiştir. Yarış yalnızca **bitiş süresini** ölçer, cevabın doğruluğunu ya da kalitesini değil.)*
 
 | Durum | Nasıl ele alınıyor? |
 |---|---|
 | Yarış öncesi | Her ajan boşta ya da bitmiş olmalı; çalışan/bekleyen ajan varsa yarış başlamaz (adil başlangıç) |
 | Bitiş | Ajan "çalışıyor"dan sonra boşta/bitti durumuna dönünce; çok hızlı bitip "çalışıyor" hiç görünmezse 5 sn sonra |
+| Adil zamanlama | Her ajanın saati **kendi istemi kabul edildiği anda** başlar; istemler sırayla gönderildiği için sonraki ajanlar öncekilerin gönderim süresiyle cezalandırılmaz (ayrı `fix:` commit'i ve birim testi) |
 | İzin isteyen ajan | Sıralamaya girmez, `blocked · needs you` olarak listelenir |
 | Kapanan ajan / süre aşımı | `gone` / `timeout` olarak, sırasız listelenir |
 | Betik kullanımı | `--json` ile her ajan için `rank`, `outcome`, `seconds` |
+
+### 🎯 Öne çıkan 3: algılama kurallarını ölçen `agent eval`
+
+38 düzeltmenin 11'i, tek bir ekrana bakılarak yazılmış algılama kuralıdır; `suggest-rule` da taslağı yalnızca geldiği ekranla dener. Bir kuralın **başka ekranları bozup bozmadığını** ölçen bir araç yoktu. `agent eval`, makine öğrenmesindeki değerlendirme yöntemini algılama kurallarına uygular: her klasör adı beklenen durumdur (`KLASÖR/<durum>/*.txt`), her ekran kurulu kurallarla sınıflanır.
+
+```
+$ herdr agent eval tests/fixtures/detection-corpus/devin --agent devin
+agent: devin · 7 screens · accuracy 100.0% (7/7)
+
+expected \ detected      idle  working  blocked
+idle                        1        0        0
+working                     0        4        0
+blocked                     0        0        2
+
+state       precision   recall  screens
+idle           100.0%   100.0%        1
+working        100.0%   100.0%        4
+blocked        100.0%   100.0%        2
+
+every screen matches its folder
+```
+
+*(Gerçek çıktı: [CI çalıştırması](https://github.com/umutbudun94/herdr/actions/runs/48296820378). Örnek küme, Devin algılama testlerindeki ekranlardan oluşur.)*
+
+| Ölçüt | Tanım |
+|---|---|
+| Doğruluk | doğru sınıflanan ekran / tüm ekranlar |
+| Kesinlik (precision) | X diye algılananlardan gerçekten X olanların oranı; hiç X algılanmadıysa tanımsızdır ve `-` yazılır (NaN değil) |
+| Duyarlılık (recall) | gerçekte X olanlardan X diye algılananların oranı |
+
+Yanlış sınıflanan her ekran, onu eşleyen kuralın adı ve önceliğiyle listelenir; tek bir hata bile varsa çıkış kodu 1 olur, böylece bir ekran kümesi CI'da manifest değişikliklerini korur. CI'da kasıtlı olarak **yanlış etiketlenmiş** bir küme de denendi (bir çalışma alanı güven istemi ekranı `idle` klasörüne kondu). Komut 1 ile çıktı, hatalı ekranı ve onu eşleyen kuralı adıyla gösterdi; hiç beklenmeyen `blocked` durumunun duyarlılığı tanımsız olduğu için `-` yazıldı:
+
+```
+$ herdr agent eval yanlis-kume --agent devin      # çıkış kodu 1
+agent: devin · 2 screens · accuracy 50.0% (1/2)
+
+expected \ detected      idle  blocked
+idle                        1        1
+
+state       precision   recall  screens
+idle           100.0%    50.0%        2
+blocked          0.0%        -        0
+
+misclassified:
+  idle/workspace-trust.txt: expected idle, detected blocked (rule workspace_trust_prompt, priority 300)
+```
 
 ### 📊 `agent top` — canlı ajan panosu
 
@@ -249,26 +299,29 @@ Her teslim, `apply-fixes` dalındaki bir GitHub Actions iş akışında **temiz 
 |---|---|---|
 | Yama bütünlüğü | `sha256sum -c` + `git am` + ağaç karşılaştırması | Yayımlanan kod, test edilen kodla birebir aynı |
 | Biçim ve lint | `just lint` (`cargo fmt --check`, `cargo clippy -D warnings`) | Stil ve uyarısız derleme |
-| Tüm testler | `cargo nextest run` | Projenin tüm Rust test takımı + eklenen 63 test |
+| Tüm testler | `cargo nextest run` | Projenin tüm Rust test takımı + eklenen 72 test |
+| Algılama doğruluğu | `herdr agent eval` örnek küme + hatalı etiketli küme | Gerçek binary ile %100 sonuç; hatalı kümede çıkış kodu 1 |
 | Bakım testleri | `just maintenance-test`, `just ui-hot-path-architecture-test` | Mimari kurallar |
 | Entegrasyon | `just integration-assets-test` (Bun) | Ajan eklentileri; eklenen 4 TypeScript testi |
 | Doküman | `just docs-contract-test` + çeviri eşliği | Doküman sözleşmesi, 3 dilde başlık uyumu |
 
-**Test ilkesi:** Mümkün olan düzeltmelerde testin önce eski kodda başarısız olduğu görüldü (tablodaki "eski kodda başarısız, yenisinde geçti" notları), sonra düzeltme yapıldı. Bu, testin gerçekten hatayı yakaladığını kanıtlar.
+**Test ilkesi:** Her düzeltmenin testi, hatanın senaryosunu doğrudan kodlar (issue'daki ekran, komut ya da dosya). Testin eski kodda **kırmızı** olduğunun ayrıca çalıştırılarak görüldüğü düzeltmeler, tabloda "eski kodda başarısız, yenisinde geçti" notuyla işaretlidir; bu not taşımayan satırlarda yalnızca yeni kodda geçtiği kanıtlanmıştır.
 
 <a id="bolum-7"></a>
 
 ## 7. 🔗 Commit serisi
 
-**Katkılar ile commit'lerin eşleşmesi (toplam 42):**
+**Katkılar ile commit'lerin eşleşmesi (toplam 45):**
 
 | Katkı | Commit | Not |
 |---|---|---|
 | 38 hata düzeltmesi | 37 `fix:` | #5970 iki commit'e bölündü (önce Claude hook'u, sonra tüm hook'lar); #6146/#6145 ve #6269/#6270 aynı kodu değiştirdiği için birer commit'te birleştirildi |
 | 2 regresyon testi (#6344, #6255) | 1 `test:` | İki issue aynı komut satırı ayrıştırıcısını sınıyor |
 | 1 doküman düzeltmesi (#5968) | 1 `docs:` | |
-| 7 yeni komut/seçenek | 3 `feat:` | list --status/summary/wait-all/check-manifest · suggest-rule · top/race |
-| **Toplam** | **42** | 37 + 1 + 1 + 3 |
+| 8 yeni komut/seçenek | 4 `feat:` | list --status/summary/wait-all/check-manifest · suggest-rule · top/race · eval |
+| `agent race` adil zamanlama | 1 `fix:` | Her yarışçının süresi kendi isteminden ölçülür |
+| Değişiklik günlüğü | 1 `docs:` | `CHANGELOG.md`'ye her düzeltme için kullanıcıya dönük bir `Fixed` satırı (issue numarasıyla) |
+| **Toplam** | **45** | 38 `fix:` + 1 `test:` + 2 `docs:` + 4 `feat:` |
 
 Aşağıdaki liste CI tarafından `herdr-fixes` dalından otomatik üretilmiştir; her satır GitHub'daki commit'e bağlantıdır.
 
@@ -316,6 +369,9 @@ Aşağıdaki liste CI tarafından `herdr-fixes` dalından otomatik üretilmişti
 | 40 | [`9dbca33`](https://github.com/umutbudun94/herdr/commit/9dbca338dff4e5c8a39f621ebb03ebfca6912cf4) | feat: add agent status filter, summary, wait-all and manifest check |
 | 41 | [`9f4c085`](https://github.com/umutbudun94/herdr/commit/9f4c085fb2234925ad755885714878f4c49e3d4b) | feat: draft detection rules from a saved screen with agent suggest-rule |
 | 42 | [`d5cb44f`](https://github.com/umutbudun94/herdr/commit/d5cb44f4b929933cae1cab0ba92915387c4a3ad1) | feat: add agent top dashboard and agent race |
+| 43 | [`a70acf9`](https://github.com/umutbudun94/herdr/commit/a70acf93a34488fb4744752d4f8252ca686bfce1) | docs: list every fix in the changelog |
+| 44 | [`9d42a55`](https://github.com/umutbudun94/herdr/commit/9d42a554835c2f2a92bec0259ccc37ac6899a054) | fix: time each agent race racer from its own prompt |
+| 45 | [`9aa6745`](https://github.com/umutbudun94/herdr/commit/9aa67459ea2f9b40aeb537ad27e1fb4c298b0687) | feat: measure detection accuracy with agent eval |
 
 <a id="bolum-8"></a>
 
@@ -355,7 +411,7 @@ Tekil issue'lar kod düzeyinde incelendi (ilgili dosyalar gerekçede belirtilmi�
 - **Upstream'e birleştirme:** Değişiklikler fork'ta ve yama dosyası olarak yayımlandı; upstream bakımcılarının kabulü bu çalışmanın kapsamı dışındadır.
 - **Platform:** Tüm testler Linux'ta yapıldı; macOS/Windows'a özel davranışlar doğrulanmadı.
 - **Ekran örnekleri:** Algılama düzeltmeleri issue'lardaki gerçek ekran metinleriyle test edildi; ilgili ajan programları kurulu değildi.
-- **Yeni özellikler:** `agent race` ve `agent top` çalışan bir herdr sunucusu ister; canlı ajanlarla değil, saf fonksiyonlar üzerinden birim testleriyle doğrulandı; `suggest-rule` kesin kural değil taslak üretir.
+- **Yeni özellikler:** `agent race` ve `agent top` çalışan bir herdr sunucusu ister; canlı ajanlarla değil, saf fonksiyonlar üzerinden birim testleriyle doğrulandı; `suggest-rule` kesin kural değil taslak üretir. `agent eval` ise gerçek binary ile CI'da çalıştırıldı; örnek kümesi tek ajanın 7 ekranıdır ve kurallar bu ekranlarla yazıldığı için sonucu bir **regresyon kontrolüdür**, farklı ekranlara genelleme ölçüsü değildir.
 - **Yapay zekâ desteği:** Analiz ve kod yazımında yapay zekâ asistanı (Claude) kullanıldı; bu her commit'te `Co-Authored-By` satırıyla açıkça belirtildi. Issue seçimi, kapsam dışı kararları ve her değişikliğin incelenip kabulü tarafımdan yapıldı; doğruluk projenin kendi CI'ı ile kontrol edildi.
 
 <a id="bolum-10"></a>
@@ -374,8 +430,8 @@ Tekil issue'lar kod düzeyinde incelendi (ilgili dosyalar gerekçede belirtilmi�
 
 ```bash
 git clone https://github.com/umutbudun94/herdr && cd herdr                                        # fork'u indir
-git checkout herdr-fixes                                         # 42 commit'lik seriyi içeren dal
-cargo nextest run                                                # Rust testleri (eklenen 63 test dahil); 4 Bun testi için: just integration-assets-test
+git checkout herdr-fixes                                         # 45 commit'lik seriyi içeren dal
+cargo nextest run                                                # Rust testleri (eklenen 72 test dahil); 4 Bun testi için: just integration-assets-test
 cargo run -- agent check-manifest src/detect/manifests/claude.toml   # sunucu gerektirmeyen yeni özelliği dene
 ```
 
@@ -393,20 +449,29 @@ git -c user.name="Ad" -c user.email="e@posta" am herdr-fixes.patch
 | Dal | Amaç |
 |---|---|
 | `master` | Upstream `master` + bu rapor ve Excel (`odev/`) |
-| `herdr-fixes` | Tüm değişiklikler: upstream `master` üzerine temiz, 42 commit'lik seri |
+| `herdr-fixes` | Tüm değişiklikler: upstream `master` üzerine temiz, 45 commit'lik seri |
 | `apply-fixes` | Teslim/CI dalı: yamaların uygulanıp test edildiği iş akışları |
 
 <a id="bolum-12"></a>
 
 ## 12. 🌐 Diğer projelere yenilikler: Zig ve pi
 
-Ders kapsamında verilen diğer iki projeye ([Zig](https://codeberg.org/ziglang/zig), [pi](https://pi.dev/)) toplam **10 yenilik** getirildi: Zig'e 3, pi'ye 7. Hepsi CI'da doğrulandı: pi'de projenin kendi kontrolleri ve tüm `coding-agent` test takımı, Zig'de `std.ascii` testleri ve `zig build` uçtan uca senaryoları ([CI çalıştırması](https://github.com/umutbudun94/herdr/actions/runs/48241175416)). Ayrıntılı açıklama, kanıt tabloları ve yamalar [`odev/yenilikler/`](yenilikler/README.md) klasöründe.
+Ders kapsamında verilen diğer iki projeye ([Zig](https://codeberg.org/ziglang/zig), [pi](https://pi.dev/)) toplam **12 yenilik** getirildi: Zig'e 4, pi'ye 8. Hepsi CI'da doğrulandı: pi'de projenin kendi kontrolleri ve tüm `coding-agent` test takımı, Zig'de değişen std testleri ve `zig build` uçtan uca senaryoları ([CI çalıştırması](https://github.com/umutbudun94/herdr/actions/runs/48298227159)). Ayrıntılı açıklama, kanıt tabloları ve yamalar [`odev/yenilikler/`](yenilikler/README.md) klasöründe.
+
+12 yenilik üç türe ayrılır; aynı fikrin tekrarı olanlar tek tek değil, **bir motorun kullanım yeri** olarak sayılmalıdır:
+
+| Tür | Yenilikler | Not |
+|---|---|---|
+| 🔤 Ortak "did you mean" öneri motoru | Z1–Z3, P1, P3, P6, P7 | Her dilde **bir** algoritma (Levenshtein), 7 farklı arayüzde |
+| 📄 Oturum dışa aktarma ve profil | P2, P4, P5, P8 | Markdown transkript, istatistik tablosu, komut satırı, zaman/önbellek profili |
+| 🧮 Sayısal/algoritmik | Z4, P8 | Welford + Chan (sayısal kararlılık), en yakın sıra yüzdelik dilimi |
 
 | # | Proje | Yenilik | Örnek |
 |---|---|---|---|
 | Z1 | Zig | `zig build` yanlış adım adına öneri + `std.ascii` düzenleme uzaklığı fonksiyonları | `zig build tset` → `did you mean 'test'?` |
 | Z2 | Zig | Yanlış yazılmış `-D` seçeneğine öneri | `-Denable-tsets` → `did you mean "enable-tests"?` |
 | Z3 | Zig | `zig build` seçeneklerinin yanlış yazılmış değerine öneri (comptime aday listesi) | `--summary failure` → `did you mean "failures"?` |
+| Z4 | Zig | 🧮 `std.math.RunningStats`: sayısal olarak kararlı akış ortalaması/varyansı (Welford) ve paralel birleştirme (Chan) | `1e9 + {4,7,13,16}` için varyans 22,5 (ders kitabı formülü f64'te 0 verir) |
 | P1 | pi | Yanlış yazılmış slash komutu modele gönderilmez, en yakın komut önerilir | `/setings` → `Did you mean /settings?` |
 | P2 | pi | `/export oturum.md` ile Markdown transkript | Kullanıcı, yanıt, araç çağrısı ve sonucu |
 | P3 | pi | Bilinmeyen komut satırı seçeneğine öneri (yerleşik + eklenti seçenekleri) | `--mdoel` → `did you mean --model?` |
@@ -414,5 +479,6 @@ Ders kapsamında verilen diğer iki projeye ([Zig](https://codeberg.org/ziglang/
 | P5 | pi | Komut satırından Markdown dışa aktarma | `pi --export oturum.jsonl oturum.md` |
 | P6 | pi | Yanlış yazılmış model ve sağlayıcı adına öneri | `claude-sonet-4-5` → `Did you mean "claude-sonnet-4-5"?` |
 | P7 | pi | `--thinking`, `--mode`, `--tui-mode` geçersiz değerine öneri | `medum` → `Did you mean "medium"?` |
+| P8 | pi | 🧮 Zaman ve önbellek profili: model/araç süresi, en yavaş araçlar (p50, max), önbellek isabet oranı, çıktı hızı | `bash p50 1.2s · max 31.0s`, `hit rate 60.0%` |
 
-👉 Ortak fikir: herdr'daki `suggest-rule` gibi, **kullanıcının elle yaptığı düzeltmeyi araca yaptırmak**. Her dilde tek bir ortak öneri fonksiyonu birden çok yerde kullanıldı: Zig'de `std.ascii.closestMatchIgnoreCase` (3 özellik), pi'de `closestName` (4 özellik).
+⚠️ Zig'in davranış kuralları LLM ile üretilmiş içeriği açıkça yasaklar ([Code of Conduct](https://ziglang.org/code-of-conduct/)). Bu yüzden Zig yamaları ders çalışması olarak fork'ta kalır ve bu hâliyle upstream'e gönderilemez.
