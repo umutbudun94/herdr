@@ -64,7 +64,7 @@
 **Kapsam kuralları:**
 
 - ✅ Linux'ta yeniden üretilebilen ve otomatik testle kanıtlanabilen issue'lar
-- ✅ En küçük, geriye uyumlu değişiklik; upstream'in kod stiline ve commit kurallarına uyum
+- ✅ En küçük, geriye uyumlu değişiklik; upstream'in kod stiline ve commit kurallarına uyum (algılama testleri, CHANGELOG ve yapay zekâ ortak yazar satırı hariç; bkz. [§9](#bolum-9))
 - ❌ macOS/Windows'a özel, donanım isteyen (FIDO2, IBus) veya bakımcı kararı gerektiren konular (gerekçeleri [8. bölümde](#bolum-8))
 
 <a id="bolum-3"></a>
@@ -365,7 +365,7 @@ Her teslim, `apply-fixes` dalındaki bir GitHub Actions iş akışında **temiz 
 | 1 doküman düzeltmesi (#5968) | 1 `docs:` | |
 | 8 yeni komut/seçenek | 4 `feat:` | list --status/summary/wait-all/check-manifest · suggest-rule · top/race · eval |
 | `agent race` adil zamanlama | 1 `fix:` | Her yarışçının süresi kendi isteminden ölçülür |
-| Değişiklik günlüğü | 1 `docs:` | `CHANGELOG.md`'ye her düzeltme için kullanıcıya dönük bir `Fixed` satırı (issue numarasıyla) |
+| Değişiklik günlüğü | 1 `docs:` | `CHANGELOG.md`'ye her düzeltme için kullanıcıya dönük bir `Fixed` satırı (issue numarasıyla). ⚠️ Yalnızca ders için tutuldu; upstream'de bu girdileri sürüm öncesi bakımcı yazar (bkz. [§9](#bolum-9)) |
 | **Toplam** | **45** | 37 + 1 (race) `fix:` + 1 `test:` + 2 `docs:` + 4 `feat:` |
 
 Aşağıdaki liste CI tarafından `herdr-fixes-v19` dalından otomatik üretilmiştir; her satır GitHub'daki commit'e bağlantıdır.
@@ -454,6 +454,10 @@ Tekil issue'lar kod düzeyinde incelendi (ilgili dosyalar gerekçede belirtilmi�
 ## 9. ⚠️ Sınırlar ve şeffaflık
 
 - **Upstream'e birleştirme:** Değişiklikler fork'ta ve yama dosyası olarak yayımlandı; upstream bakımcılarının kabulü bu çalışmanın kapsamı dışındadır.
+- **Upstream'in `AGENTS.md` kurallarıyla çelişenler:** Seri, upstream'e gönderilecek hâlinde üç noktada proje kurallarına aykırıdır; bunlar yalnızca ders kanıtı ve şeffaflık için tutuldu:
+  - *Algılama testleri:* `AGENTS.md`, gerçek ya da uydurma ekranları paketli kurallara karşı sınıflayan testler eklenmesini istemez ve ajan davranışının canlı smoke testiyle doğrulanmasını ister. Algılama düzeltmelerinin testleri (ve `agent eval` örnek kümesi) bu türdendir; canlı smoke testi ajan hesapları gerektirdiği için yapılmadı. Upstream bu testleri kabul etmez.
+  - *CHANGELOG:* Değişiklik günlüğü girdileri sürüm öncesi bakımcı tarafından elle yazılır; seride yalnızca ders için tutuldu, upstream'e gönderilecek sürümde çıkarılmalıdır.
+  - *Yapay zekâ ortak yazar satırı:* `AGENTS.md` commit'lerde bu satırı istemez; ders için şeffaflık amacıyla her commit'te bırakıldı, upstream'e gönderilecek sürümde çıkarılmalıdır.
 - **Testin hatayı yakalaması:** CI ölçümünde #5934 (Muse) testi düzeltmesiz de geçti; bu test hatayı tek başına yakalamıyor. İki commit'te ise geri alma testi de kaldırdığı için ölçüm yapılamadı (bkz. [6. bölüm](#bolum-6)).
 - **Platform:** Tüm testler Linux'ta yapıldı; macOS/Windows'a özel davranışlar doğrulanmadı.
 - **Ekran örnekleri:** Algılama düzeltmeleri issue'lardaki gerçek ekran metinleriyle test edildi; ilgili ajan programları kurulu değildi.
