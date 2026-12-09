@@ -513,6 +513,7 @@ fn racer(target: &str) -> super::Racer {
         terminal_id: format!("term-{target}"),
         agent: "claude".to_owned(),
         seen_working: false,
+        head_start: std::time::Duration::ZERO,
         finish: None,
     }
 }
@@ -643,4 +644,27 @@ fn agent_race_counts_quick_finishers_after_the_grace_period() {
     let mut gone = [racer("closed")];
     super::observe_race(&mut gone, &snapshot(&[]), Duration::from_secs(1));
     assert_eq!(gone[0].finish, Some((Duration::from_secs(1), "gone")));
+}
+
+#[test]
+fn agent_race_times_each_racer_from_its_own_prompt() {
+    use std::time::Duration;
+
+    // b's prompt was accepted 2s after a's, so finishing in the same snapshot makes b faster.
+    let mut racers = [racer("a"), racer("b")];
+    racers[1].head_start = Duration::from_secs(2);
+    super::observe_race(
+        &mut racers,
+        &snapshot(&[("a", "working"), ("b", "working")]),
+        Duration::from_secs(3),
+    );
+    super::observe_race(
+        &mut racers,
+        &snapshot(&[("a", "done"), ("b", "done")]),
+        Duration::from_secs(5),
+    );
+    assert_eq!(racers[0].finish, Some((Duration::from_secs(5), "done")));
+    assert_eq!(racers[1].finish, Some((Duration::from_secs(3), "done")));
+    let results = super::race_results(&racers);
+    assert_eq!(results[0]["target"], "b");
 }

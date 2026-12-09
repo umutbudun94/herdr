@@ -650,12 +650,16 @@ struct Racer {
     terminal_id: String,
     agent: String,
     seen_working: bool,
+    /// Time from the race start until this racer's prompt was accepted; its clock starts there, so
+    /// racers prompted later are not charged for the earlier sends.
+    head_start: Duration,
     finish: Option<(Duration, &'static str)>,
 }
 
 /// Updates every unfinished racer from one `agent list` snapshot taken `elapsed` after the start.
 fn observe_race(racers: &mut [Racer], agents: &[serde_json::Value], elapsed: Duration) {
     for racer in racers.iter_mut().filter(|racer| racer.finish.is_none()) {
+        let elapsed = elapsed.saturating_sub(racer.head_start);
         let Some(agent) = agents
             .iter()
             .find(|agent| agent["terminal_id"].as_str() == Some(racer.terminal_id.as_str()))
@@ -763,11 +767,12 @@ fn agent_race(params: bindings::Race) -> std::io::Result<i32> {
             terminal_id,
             agent: agent_kind(agent).to_owned(),
             seen_working: false,
+            head_start: Duration::ZERO,
             finish: None,
         });
     }
     let start = Instant::now();
-    for racer in &racers {
+    for racer in &mut racers {
         let response = super::send_request(&Request {
             id: "cli:agent:race:prompt".into(),
             method: Method::AgentPrompt(AgentPromptParams {
@@ -780,6 +785,7 @@ fn agent_race(params: bindings::Race) -> std::io::Result<i32> {
             eprintln!("{response}");
             return Ok(1);
         }
+        racer.head_start = start.elapsed();
     }
     let deadline = params.timeout.map(Duration::from_millis);
     while racers.iter().any(|racer| racer.finish.is_none()) {

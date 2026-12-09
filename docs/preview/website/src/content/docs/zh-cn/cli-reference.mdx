@@ -355,7 +355,7 @@ herdr agent race <TARGET> <TARGET>... --prompt TEXT [--timeout MS] [--json]
 
 `agent suggest-rule --file PATH --agent LABEL` 根据保存的屏幕(例如用 `herdr agent read <target> --source detection` 写出的内容)起草一条检测规则。它从底部 12 行非空内容中挑出最有区分度的行(优先问题和提示词,跳过边框、计时器和计数器),并用 `contains` 要求它们同时出现。`--state` 指定该屏幕应有的状态,默认为 `blocked`。优先级会设为高于当前匹配该屏幕的规则,草稿会针对同一屏幕进行校验,输出会说明是否匹配。使用前请检查草稿,把它加入该智能体清单的副本作为本地覆盖,然后运行 `agent check-manifest` 和 `herdr server reload-agent-manifests`。与 `check-manifest` 一样,它在本地读取文件,不能通过 `--machine` 使用。
 
-`agent top` 显示所有智能体的实时仪表板:先是 `agent summary` 的一行摘要,然后每个智能体一行,列出状态、智能体、名称和窗格;需要你处理的智能体排在前面,获得焦点的窗格标记为 `*`。它每隔 `--interval MS`(默认 1000,最少 100)重绘一次,直到被中断;`--once` 只为脚本输出一帧。`agent race TARGET TARGET... --prompt TEXT` 把同一个提示发送给两个或更多智能体,并按完成时间排名。比赛开始前每个智能体都必须处于 idle 或 done。智能体在工作之后回到 idle 或 done 时即算完成(如果从未显示 working,则在 5 秒后);停在阻塞提示处的智能体列为没有名次的 `blocked`,`--timeout MS` 到期时仍在工作的列为 `timeout`。`--json` 返回提示以及每个智能体的 `rank`、`outcome` 和 `seconds`。
+`agent top` 显示所有智能体的实时仪表板:先是 `agent summary` 的一行摘要,然后每个智能体一行,列出状态、智能体、名称和窗格;需要你处理的智能体排在前面,获得焦点的窗格标记为 `*`。它每隔 `--interval MS`(默认 1000,最少 100)重绘一次,直到被中断;`--once` 只为脚本输出一帧。`agent race TARGET TARGET... --prompt TEXT` 把同一个提示发送给两个或更多智能体,并按完成时间排名。每个智能体的计时从它自己的提示被接受时开始,因此较晚收到提示的智能体不会因前面的发送而吃亏。比赛开始前每个智能体都必须处于 idle 或 done。智能体在工作之后回到 idle 或 done 时即算完成(如果从未显示 working,则在 5 秒后);停在阻塞提示处的智能体列为没有名次的 `blocked`,`--timeout MS` 到期时仍在工作的列为 `timeout`。`--json` 返回提示以及每个智能体的 `rank`、`outcome` 和 `seconds`。
 
 普通终端、服务器、测试、shell 或底层终端控制,请使用 `pane send-text`、`pane send-keys`、`pane run` 和 `terminal attach`。想带回车提交命令时用 `pane run`。
 
