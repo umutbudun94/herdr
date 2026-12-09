@@ -334,6 +334,7 @@ herdr agent explain --file PATH --agent LABEL [--json|--verbose]
 herdr agent wait-all [--until STATUS]... [--timeout MS]
 herdr agent check-manifest PATH [--json]
 herdr agent suggest-rule --file PATH --agent LABEL [--state STATE] [--id RULE_ID] [--json]
+herdr agent eval DIR --agent LABEL [--json]
 herdr agent race <TARGET> <TARGET>... --prompt TEXT [--timeout MS] [--json]
 ```
 
@@ -354,6 +355,8 @@ herdr agent race <TARGET> <TARGET>... --prompt TEXT [--timeout MS] [--json]
 `agent list --status STATUS` 只保留处于该状态的智能体;可以重复指定,例如 `--status blocked --status done` 查看哪些智能体需要你处理。`agent summary` 输出一行,例如 `1 blocked · 2 working · 3 idle`,需要关注的状态排在前面,数量为零的状态省略,因此适合放进 shell 提示符或状态栏;`--json` 返回 `total` 以及每种状态的数量。`agent wait-all` 轮询 `agent list`,直到所有智能体都处于某个 `--until` 状态(默认 `idle`、`done` 或 `blocked`),然后输出最终列表;指定 `--timeout MS` 时,超时后返回 `timeout` 错误。没有智能体时立即返回。`agent check-manifest PATH` 在不安装的情况下,执行 Herdr 对本地检测覆盖文件所做的同样检查。它报告智能体、规则数量、版本,以及应复制到的覆盖路径;当 id 不对应任何受支持的智能体时给出警告。清单无效时,它输出解析或校验错误并以状态码 1 退出。它在本地读取文件,不能通过 `--machine` 使用。
 
 `agent suggest-rule --file PATH --agent LABEL` 根据保存的屏幕(例如用 `herdr agent read <target> --source detection` 写出的内容)起草一条检测规则。它从底部 12 行非空内容中挑出最有区分度的行(优先问题和提示词,跳过边框、计时器和计数器),并用 `contains` 要求它们同时出现。`--state` 指定该屏幕应有的状态,默认为 `blocked`。优先级会设为高于当前匹配该屏幕的规则,草稿会针对同一屏幕进行校验,输出会说明是否匹配。使用前请检查草稿,把它加入该智能体清单的副本作为本地覆盖,然后运行 `agent check-manifest` 和 `herdr server reload-agent-manifests`。与 `check-manifest` 一样,它在本地读取文件,不能通过 `--machine` 使用。
+
+`agent eval DIR --agent LABEL` 衡量已安装的检测规则对一组保存的屏幕分类得有多准确。`DIR` 中按期望状态各建一个文件夹(`idle`、`working`、`blocked` 或 `unknown`),每个屏幕是一个 `.txt` 文件。它输出准确率、期望状态与检测状态的混淆矩阵、每种状态的精确率和召回率(从未被检测到或从未被期望的状态显示 `-`),以及每个被误分类的屏幕和匹配到的规则。只要有屏幕被误分类就以状态码 1 退出,因此可以用屏幕语料库在 CI 中守护清单修改;`--json` 返回相同的数据。与 `check-manifest` 一样,它在本地读取文件,不能通过 `--machine` 使用。
 
 `agent top` 显示所有智能体的实时仪表板:先是 `agent summary` 的一行摘要,然后每个智能体一行,列出状态、智能体、名称和窗格;需要你处理的智能体排在前面,获得焦点的窗格标记为 `*`。它每隔 `--interval MS`(默认 1000,最少 100)重绘一次,直到被中断;`--once` 只为脚本输出一帧。`agent race TARGET TARGET... --prompt TEXT` 把同一个提示发送给两个或更多智能体,并按完成时间排名。每个智能体的计时从它自己的提示被接受时开始,因此较晚收到提示的智能体不会因前面的发送而吃亏。比赛开始前每个智能体都必须处于 idle 或 done。智能体在工作之后回到 idle 或 done 时即算完成(如果从未显示 working,则在 5 秒后);停在阻塞提示处的智能体列为没有名次的 `blocked`,`--timeout MS` 到期时仍在工作的列为 `timeout`。`--json` 返回提示以及每个智能体的 `rank`、`outcome` 和 `seconds`。
 

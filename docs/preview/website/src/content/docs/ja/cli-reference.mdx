@@ -334,6 +334,7 @@ herdr agent explain --file PATH --agent LABEL [--json|--verbose]
 herdr agent wait-all [--until STATUS]... [--timeout MS]
 herdr agent check-manifest PATH [--json]
 herdr agent suggest-rule --file PATH --agent LABEL [--state STATE] [--id RULE_ID] [--json]
+herdr agent eval DIR --agent LABEL [--json]
 herdr agent race <TARGET> <TARGET>... --prompt TEXT [--timeout MS] [--json]
 ```
 
@@ -354,6 +355,8 @@ herdr agent race <TARGET> <TARGET>... --prompt TEXT [--timeout MS] [--json]
 `agent list --status STATUS` はその状態のエージェントだけを残します。複数指定でき、例えば `--status blocked --status done` で対応が必要なエージェントを確認できます。`agent summary` は `1 blocked · 2 working · 3 idle` のような 1 行を出力します。注意が必要な状態を先に並べ、0 件の状態は省くので、シェルのプロンプトやステータスバーに収まります。`--json` は `total` とすべての状態の件数を返します。`agent wait-all` は、すべてのエージェントが `--until` のいずれかの状態 (デフォルトは `idle`、`done`、`blocked`) になるまで `agent list` をポーリングし、最終的な一覧を出力します。`--timeout MS` を指定すると、期限切れ時に `timeout` エラーを返します。エージェントがいなければすぐに戻ります。`agent check-manifest PATH` は、Herdr がローカルの検出オーバーライドに適用するのと同じチェックを、インストールせずに実行します。エージェント、ルール数、バージョン、ファイルをコピーするオーバーライドのパスを表示し、id がサポート対象のエージェントを指さない場合は警告します。マニフェストが不正な場合は、パースまたは検証のエラーを表示して終了ステータス 1 で終了します。ファイルはローカルで読むため、`--machine` では使えません。
 
 `agent suggest-rule --file PATH --agent LABEL` は、保存した画面 (例えば `herdr agent read <target> --source detection` で書き出したもの) から検出ルールの下書きを作ります。下から 12 行の空でない行のうち、最も特徴的な行を選び (質問やプロンプトの語を優先し、枠線・タイマー・カウンターは除外)、`contains` でそれらすべてを要求します。`--state` は画面が持つべき状態で、デフォルトは `blocked` です。優先度は現在この画面にマッチするルールより高く設定され、下書きは同じ画面に対して検証され、マッチするかどうかが出力されます。使う前に下書きを確認し、エージェントのマニフェストのコピーにローカルオーバーライドとして追加してから、`agent check-manifest` と `herdr server reload-agent-manifests` を実行してください。`check-manifest` と同じく、ファイルはローカルで読むため `--machine` では使えません。
+
+`agent eval DIR --agent LABEL` は、保存した画面の集合に対して、インストール済みの検出ルールがどれだけ正しく分類するかを測定します。`DIR` には期待する状態ごとのフォルダー (`idle`、`working`、`blocked`、`unknown`) を置き、各画面を `.txt` ファイルとして入れます。正解率、期待状態と検出状態の混同行列、状態ごとの適合率と再現率 (一度も検出または期待されなかった状態は `-`)、誤分類された各画面とマッチしたルールを出力します。誤分類が 1 つでもあれば終了ステータス 1 で終了するので、画面のコーパスで CI のマニフェスト変更を守れます。`--json` は同じ内容を返します。`check-manifest` と同じく、ファイルはローカルで読むため `--machine` では使えません。
 
 `agent top` はすべてのエージェントのライブダッシュボードを表示します。`agent summary` の 1 行のあとに、エージェントごとに状態・エージェント・名前・ペインを 1 行で示し、対応が必要なエージェントを先に並べ、フォーカス中のペインには `*` を付けます。中断されるまで `--interval MS` (デフォルト 1000、最小 100) ごとに再描画し、`--once` はスクリプト向けに 1 フレームだけ出力します。`agent race TARGET TARGET... --prompt TEXT` は同じプロンプトを 2 つ以上のエージェントに送り、完了時間の順に順位を付けます。各エージェントの時間は自分のプロンプトが受け付けられた時点から計るので、後からプロンプトを送られたエージェントが先の送信時間で不利になることはありません。開始前にすべてのエージェントが idle か done である必要があります。エージェントは working のあと idle か done に戻った時点 (working を一度も示さなかった場合は 5 秒後) で完了とみなされます。ブロッキングプロンプトで止まったエージェントは順位なしの `blocked`、`--timeout MS` の期限切れ時にまだ動作中のものは `timeout` として表示されます。`--json` はプロンプトと、エージェントごとの `rank`・`outcome`・`seconds` を返します。
 

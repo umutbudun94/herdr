@@ -297,6 +297,7 @@ fn validate_machine_command(args: &[String]) -> Result<(), String> {
             subcommand != "attach"
                 && subcommand != "check-manifest"
                 && subcommand != "suggest-rule"
+                && subcommand != "eval"
                 && !(subcommand == "explain"
                     && args[3..]
                         .iter()

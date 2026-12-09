@@ -9,6 +9,7 @@
 - `herdr agent top` shows a live dashboard of every agent, with agents that need you first. Use `--once` for a single frame.
 - `herdr agent race TARGET TARGET... --prompt TEXT` sends one prompt to several agents and ranks them by finish time, listing agents that stopped at a blocking prompt separately.
 - `herdr agent suggest-rule --file PATH --agent LABEL` drafts a detection rule from a saved screen: it picks the screen's most distinctive lines, sets a priority above the rule that matches today, and checks the draft against the screen.
+- `herdr agent eval DIR --agent LABEL` measures detection accuracy on a folder of labeled screens (`DIR/<state>/*.txt`): accuracy, a confusion matrix, precision and recall per state, and each misclassified screen with the rule that matched it. It exits 1 on any misclassification, so it can guard manifest changes in CI.
 - `herdr agent check-manifest PATH` checks a custom agent detection manifest before you install it, and says which agent it covers and where to copy it.
 
 ### Fixed

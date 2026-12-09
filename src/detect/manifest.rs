@@ -1748,5 +1748,150 @@ fn line_start_offset(content: &str, lines: &[&str], index: usize) -> usize {
         .min(content.len())
 }
 
+/// States an evaluation corpus can label a screen with, in report order.
+pub(crate) const EVAL_STATES: [AgentState; 4] = [
+    AgentState::Idle,
+    AgentState::Working,
+    AgentState::Blocked,
+    AgentState::Unknown,
+];
+
+/// One saved screen of an evaluation corpus and the state the installed rules give it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct EvalCase {
+    pub(crate) screen: String,
+    pub(crate) expected: AgentState,
+    pub(crate) detected: AgentState,
+    pub(crate) rule: Option<MatchedRule>,
+}
+
+/// How often one state was expected, detected, and both, over an evaluation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct StateScore {
+    pub(crate) state: AgentState,
+    pub(crate) expected: usize,
+    pub(crate) detected: usize,
+    pub(crate) correct: usize,
+}
+
+impl StateScore {
+    /// Share of the screens detected as this state that were labeled with it; None when none were detected.
+    pub(crate) fn precision(&self) -> Option<f64> {
+        if self.detected == 0 {
+            None
+        } else {
+            Some(self.correct as f64 / self.detected as f64)
+        }
+    }
+
+    /// Share of the screens labeled with this state that were detected as it; None when none were labeled.
+    pub(crate) fn recall(&self) -> Option<f64> {
+        if self.expected == 0 {
+            None
+        } else {
+            Some(self.correct as f64 / self.expected as f64)
+        }
+    }
+}
+
+pub(crate) fn parse_state_label(label: &str) -> Option<AgentState> {
+    EVAL_STATES
+        .into_iter()
+        .find(|state| agent_state_label(*state) == label)
+}
+
+/// Reads a corpus laid out as `DIR/<state>/*.txt`, where the folder name is the state each saved
+/// screen should be detected as. Screens are returned as `(state/file, state, text)`, sorted, with
+/// CRLF line endings normalized.
+pub(crate) fn load_eval_corpus(dir: &Path) -> Result<Vec<(String, AgentState, String)>, String> {
+    let read_dir = |path: &Path| {
+        std::fs::read_dir(path).map_err(|err| format!("cannot read {}: {err}", path.display()))
+    };
+    let mut folders: Vec<PathBuf> = read_dir(dir)?
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir())
+        .collect();
+    folders.sort();
+    let mut screens = Vec::new();
+    for folder in folders {
+        let name = folder
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let state = parse_state_label(&name).ok_or_else(|| {
+            format!("unknown state folder {name:?}: use idle, working, blocked, or unknown")
+        })?;
+        let mut files: Vec<PathBuf> = read_dir(&folder)?
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .filter(|path| path.extension().is_some_and(|ext| ext == "txt"))
+            .collect();
+        files.sort();
+        for file in files {
+            let text = std::fs::read_to_string(&file)
+                .map_err(|err| format!("cannot read {}: {err}", file.display()))?;
+            let file_name = file
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            screens.push((
+                format!("{name}/{file_name}"),
+                state,
+                text.replace("\r\n", "\n"),
+            ));
+        }
+    }
+    if screens.is_empty() {
+        return Err(format!(
+            "no screens in {}: expected DIR/<state>/*.txt, with state idle, working, blocked, or unknown",
+            dir.display()
+        ));
+    }
+    Ok(screens)
+}
+
+/// Classifies every labeled screen with the rules installed for `agent_label`.
+pub(crate) fn evaluate_screens(
+    agent_label: &str,
+    screens: &[(String, AgentState, String)],
+) -> Result<Vec<EvalCase>, String> {
+    if parse_agent_label(agent_label).is_none() {
+        return Err(format!("unknown agent {agent_label:?}"));
+    }
+    if screens.is_empty() {
+        return Err("no screens to evaluate".to_owned());
+    }
+    Ok(screens
+        .iter()
+        .map(|(screen, expected, text)| {
+            let explain = explain_for_label(agent_label, text);
+            EvalCase {
+                screen: screen.clone(),
+                expected: *expected,
+                detected: explain.state,
+                rule: explain.matched_rule,
+            }
+        })
+        .collect())
+}
+
+/// Per-state counts, for states that were expected or detected at least once.
+pub(crate) fn score_states(cases: &[EvalCase]) -> Vec<StateScore> {
+    EVAL_STATES
+        .into_iter()
+        .map(|state| StateScore {
+            state,
+            expected: cases.iter().filter(|case| case.expected == state).count(),
+            detected: cases.iter().filter(|case| case.detected == state).count(),
+            correct: cases
+                .iter()
+                .filter(|case| case.expected == state && case.detected == state)
+                .count(),
+        })
+        .filter(|score| score.expected > 0 || score.detected > 0)
+        .collect()
+}
+
 #[cfg(test)]
 mod tests;

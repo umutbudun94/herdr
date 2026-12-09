@@ -647,6 +647,99 @@ fn agent_race_counts_quick_finishers_after_the_grace_period() {
 }
 
 #[test]
+fn agent_eval_parses_dir_agent_and_json() {
+    let Operation::Eval(params) = parse(&["eval", "corpus", "--agent", "devin"]).unwrap() else {
+        panic!("expected eval");
+    };
+    assert_eq!(params.dir, "corpus");
+    assert_eq!(params.agent, "devin");
+    assert!(!params.json);
+    let Operation::Eval(params) = parse(&["eval", "corpus", "--agent", "devin", "--json"]).unwrap()
+    else {
+        panic!("expected eval");
+    };
+    assert!(params.json);
+    assert!(parse(&["eval", "corpus"]).is_err());
+}
+
+fn eval_cases() -> Vec<crate::detect::manifest::EvalCase> {
+    use crate::detect::{manifest::EvalCase, manifest::MatchedRule, AgentState};
+    let case = |screen: &str, expected, detected, rule: Option<MatchedRule>| EvalCase {
+        screen: screen.to_owned(),
+        expected,
+        detected,
+        rule,
+    };
+    vec![
+        case("idle/done.txt", AgentState::Idle, AgentState::Idle, None),
+        case(
+            "blocked/trust.txt",
+            AgentState::Blocked,
+            AgentState::Idle,
+            Some(MatchedRule {
+                id: "live_prompt_footer".to_owned(),
+                priority: 100,
+                region: "bottom_non_empty_lines(6)".to_owned(),
+                state: AgentState::Idle,
+            }),
+        ),
+        case(
+            "blocked/question.txt",
+            AgentState::Blocked,
+            AgentState::Blocked,
+            None,
+        ),
+    ]
+}
+
+#[test]
+fn agent_eval_report_shows_matrix_scores_and_misclassified_rule() {
+    let text = super::eval_report_text("devin", &eval_cases());
+    assert!(
+        text.starts_with("agent: devin · 3 screens · accuracy 66.7% (2/3)\n"),
+        "{text}"
+    );
+    for line in [
+        "expected \\ detected      idle  blocked",
+        "idle                        1        0",
+        "blocked                     1        1",
+        "state       precision   recall  screens",
+        "idle            50.0%   100.0%        1",
+        "blocked        100.0%    50.0%        2",
+        "  blocked/trust.txt: expected blocked, detected idle (rule live_prompt_footer, priority 100)",
+    ] {
+        assert!(text.lines().any(|candidate| candidate == line), "missing {line:?} in\n{text}");
+    }
+    assert!(!text.contains("every screen matches"));
+}
+
+#[test]
+fn agent_eval_json_reports_accuracy_matrix_and_misclassified() {
+    let json = super::eval_report_json("devin", &eval_cases());
+    assert_eq!(json["ok"], false);
+    assert_eq!(json["screens"], 3);
+    assert_eq!(json["correct"], 2);
+    assert_eq!(json["matrix"]["blocked"]["idle"], 1);
+    assert_eq!(json["matrix"]["blocked"]["blocked"], 1);
+    assert_eq!(json["states"][0]["state"], "idle");
+    assert_eq!(json["states"][0]["precision"], 0.5);
+    assert_eq!(json["misclassified"][0]["screen"], "blocked/trust.txt");
+    assert_eq!(json["misclassified"][0]["rule"], "live_prompt_footer");
+}
+
+#[test]
+fn agent_eval_report_says_so_when_every_screen_matches() {
+    let cases: Vec<_> = eval_cases()
+        .into_iter()
+        .filter(|case| case.expected == case.detected)
+        .collect();
+    let text = super::eval_report_text("devin", &cases);
+    assert!(text.contains("accuracy 100.0% (2/2)"));
+    assert!(text.ends_with("every screen matches its folder"));
+    assert_eq!(super::eval_report_json("devin", &cases)["ok"], true);
+}
+
+#[test]
 fn agent_race_times_each_racer_from_its_own_prompt() {
     use std::time::Duration;
 
