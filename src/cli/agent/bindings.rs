@@ -310,6 +310,22 @@ cli_projection! {
     }
 }
 
+/// `agent eval` corpus folder, agent and output choice.
+pub(crate) struct Eval {
+    pub(crate) dir: String,
+    pub(crate) agent: String,
+    pub(crate) json: bool,
+}
+
+cli_projection! {
+    EvalProjection for Eval {
+        dir => Field::new(String::new()).input(text_position("dir", "DIR", 0).path()),
+        agent => Field::new(String::new()).input(Input::value("agent", "LABEL", |slot, value| { *slot = value.to_owned(); Ok(()) }).required()
+            .help("Agent whose installed detection rules are measured, such as claude or devin")),
+        json => Field::new(false).input(Input::flag("json", |slot, _| { *slot = true; Ok(()) })),
+    }
+}
+
 /// `agent top` refresh choice.
 pub(crate) struct Top {
     pub(crate) once: bool,
@@ -354,6 +370,7 @@ pub(crate) enum Operation {
     Top(Top),
     Race(Race),
     SuggestRule(SuggestRule),
+    Eval(Eval),
     List(List),
     Summary(Summary),
     WaitAll(WaitAll),
@@ -390,6 +407,9 @@ pub(crate) fn command() -> Command {
         .subcommand(leaf("suggest-rule", SuggestRuleProjection::arguments(), "Draft a detection rule from a saved screen")
             .override_usage("herdr agent suggest-rule --file PATH --agent LABEL [--state STATE] [--id RULE_ID] [--json]")
             .after_help("Picks the most distinctive lines at the bottom of the screen, sets a priority above the rule that matches the screen today, and checks the draft against the screen. Review the draft, add it to a local override, then run herdr agent check-manifest."))
+        .subcommand(leaf("eval", EvalProjection::arguments(), "Measure detection accuracy on a folder of labeled screens")
+            .override_usage("herdr agent eval DIR --agent LABEL [--json]")
+            .after_help("DIR holds one folder per expected state (idle, working, blocked, unknown) with saved screens as .txt files. Prints accuracy, a confusion matrix, precision and recall per state, and each misclassified screen with the rule that matched it. Exits 1 when any screen is misclassified, so it can guard manifest changes in CI."))
         .subcommand(leaf("check-manifest", CheckManifestProjection::arguments(), "Validate a custom agent detection manifest without installing it")
             .after_help("Runs the same checks Herdr applies to local overrides and prints where the file would be installed. Exits 1 when the manifest is invalid."))
         .subcommand(leaf("get", TargetProjection::arguments(), "Show an agent"))
@@ -428,6 +448,7 @@ pub(crate) fn from_matches(matches: &ArgMatches) -> Result<Operation, ParseError
         "top" => Operation::Top(TopProjection::from_matches(matches)?),
         "race" => Operation::Race(RaceProjection::from_matches(matches)?),
         "suggest-rule" => Operation::SuggestRule(SuggestRuleProjection::from_matches(matches)?),
+        "eval" => Operation::Eval(EvalProjection::from_matches(matches)?),
         "check-manifest" => {
             Operation::CheckManifest(CheckManifestProjection::from_matches(matches)?)
         }

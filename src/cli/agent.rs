@@ -55,6 +55,7 @@ pub(super) fn run_agent_command(args: &[String]) -> std::io::Result<i32> {
         Operation::WaitAll(params) => agent_wait_all(params),
         Operation::CheckManifest(params) => agent_check_manifest(params),
         Operation::SuggestRule(params) => agent_suggest_rule(params),
+        Operation::Eval(params) => agent_eval(params),
         Operation::Top(params) => agent_top(params),
         Operation::Race(params) => agent_race(params),
         Operation::Get(params) => agent_get(params),
@@ -547,6 +548,153 @@ fn agent_suggest_rule(params: bindings::SuggestRule) -> std::io::Result<i32> {
         }
     }
     Ok(0)
+}
+
+fn percent(value: Option<f64>) -> String {
+    value.map_or_else(|| "-".to_owned(), |value| format!("{:.1}%", value * 100.0))
+}
+
+fn eval_rule_text(rule: Option<&crate::detect::manifest::MatchedRule>) -> String {
+    rule.map_or_else(
+        || "no rule matched".to_owned(),
+        |rule| format!("rule {}, priority {}", rule.id, rule.priority),
+    )
+}
+
+/// The text report of `agent eval`: accuracy, a confusion matrix, per-state precision and recall,
+/// and the misclassified screens.
+fn eval_report_text(agent: &str, cases: &[crate::detect::manifest::EvalCase]) -> String {
+    use crate::detect::manifest::{agent_state_label, score_states};
+    let correct = cases
+        .iter()
+        .filter(|case| case.expected == case.detected)
+        .count();
+    let scores = score_states(cases);
+    let mut out = format!(
+        "agent: {agent} · {} screens · accuracy {} ({correct}/{})\n\n",
+        cases.len(),
+        percent(Some(correct as f64 / cases.len() as f64)),
+        cases.len()
+    );
+    out.push_str(&format!("{:<20}", "expected \\ detected"));
+    for score in &scores {
+        out.push_str(&format!("{:>9}", agent_state_label(score.state)));
+    }
+    out.push('\n');
+    for row in scores.iter().filter(|score| score.expected > 0) {
+        out.push_str(&format!("{:<20}", agent_state_label(row.state)));
+        for column in &scores {
+            let count = cases
+                .iter()
+                .filter(|case| case.expected == row.state && case.detected == column.state)
+                .count();
+            out.push_str(&format!("{count:>9}"));
+        }
+        out.push('\n');
+    }
+    out.push_str(&format!(
+        "\n{:<10}{:>11}{:>9}{:>9}\n",
+        "state", "precision", "recall", "screens"
+    ));
+    for score in &scores {
+        out.push_str(&format!(
+            "{:<10}{:>11}{:>9}{:>9}\n",
+            agent_state_label(score.state),
+            percent(score.precision()),
+            percent(score.recall()),
+            score.expected
+        ));
+    }
+    let wrong: Vec<_> = cases
+        .iter()
+        .filter(|case| case.expected != case.detected)
+        .collect();
+    if wrong.is_empty() {
+        out.push_str("\nevery screen matches its folder");
+    } else {
+        out.push_str("\nmisclassified:");
+        for case in wrong {
+            out.push_str(&format!(
+                "\n  {}: expected {}, detected {} ({})",
+                case.screen,
+                agent_state_label(case.expected),
+                agent_state_label(case.detected),
+                eval_rule_text(case.rule.as_ref())
+            ));
+        }
+    }
+    out
+}
+
+fn eval_report_json(agent: &str, cases: &[crate::detect::manifest::EvalCase]) -> serde_json::Value {
+    use crate::detect::manifest::{agent_state_label, score_states};
+    let correct = cases
+        .iter()
+        .filter(|case| case.expected == case.detected)
+        .count();
+    let scores = score_states(cases);
+    let matrix: serde_json::Map<String, serde_json::Value> = scores
+        .iter()
+        .filter(|score| score.expected > 0)
+        .map(|row| {
+            let counts: serde_json::Map<String, serde_json::Value> = scores
+                .iter()
+                .map(|column| {
+                    let count = cases
+                        .iter()
+                        .filter(|case| case.expected == row.state && case.detected == column.state)
+                        .count();
+                    (agent_state_label(column.state).to_owned(), count.into())
+                })
+                .collect();
+            (agent_state_label(row.state).to_owned(), counts.into())
+        })
+        .collect();
+    serde_json::json!({
+        "ok": correct == cases.len(),
+        "agent": agent,
+        "screens": cases.len(),
+        "correct": correct,
+        "accuracy": correct as f64 / cases.len() as f64,
+        "matrix": matrix,
+        "states": scores.iter().map(|score| serde_json::json!({
+            "state": agent_state_label(score.state),
+            "precision": score.precision(),
+            "recall": score.recall(),
+            "expected": score.expected,
+            "detected": score.detected,
+        })).collect::<Vec<_>>(),
+        "misclassified": cases.iter().filter(|case| case.expected != case.detected).map(|case| serde_json::json!({
+            "screen": case.screen,
+            "expected": agent_state_label(case.expected),
+            "detected": agent_state_label(case.detected),
+            "rule": case.rule.as_ref().map(|rule| rule.id.clone()),
+        })).collect::<Vec<_>>(),
+    })
+}
+
+fn agent_eval(params: bindings::Eval) -> std::io::Result<i32> {
+    let result = crate::detect::manifest::load_eval_corpus(std::path::Path::new(&params.dir))
+        .and_then(|screens| crate::detect::manifest::evaluate_screens(&params.agent, &screens));
+    let cases = match result {
+        Ok(cases) => cases,
+        Err(error) if params.json => {
+            eprintln!("{}", serde_json::json!({"ok": false, "error": error}));
+            return Ok(1);
+        }
+        Err(error) => {
+            eprintln!("error: {error}");
+            return Ok(1);
+        }
+    };
+    if params.json {
+        println!("{}", eval_report_json(&params.agent, &cases));
+    } else {
+        println!("{}", eval_report_text(&params.agent, &cases));
+    }
+    Ok(i32::from(
+        cases.iter().any(|case| case.expected != case.detected),
+    ))
 }
 
 /// Longest text a dashboard column shows before it is cut with "…".

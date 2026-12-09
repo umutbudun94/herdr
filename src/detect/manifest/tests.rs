@@ -923,3 +923,101 @@ fn truncated_title_border_still_opens_the_prompt_box() {
     let body = prompt_box_body(screen).expect("prompt box found");
     assert_eq!(body.trim(), "\u{276f}");
 }
+
+fn eval_case(expected: AgentState, detected: AgentState) -> EvalCase {
+    EvalCase {
+        screen: "screen.txt".to_owned(),
+        expected,
+        detected,
+        rule: None,
+    }
+}
+
+#[test]
+fn eval_scores_give_precision_and_recall_per_state() {
+    use AgentState::{Blocked, Idle, Unknown, Working};
+    let cases = [
+        eval_case(Idle, Idle),
+        eval_case(Idle, Idle),
+        eval_case(Blocked, Idle),
+        eval_case(Blocked, Blocked),
+        eval_case(Working, Working),
+        eval_case(Unknown, Idle),
+    ];
+    let scores = score_states(&cases);
+    let states: Vec<_> = scores.iter().map(|score| score.state).collect();
+    assert_eq!(states, [Idle, Working, Blocked, Unknown]);
+    let idle = scores[0];
+    assert_eq!((idle.expected, idle.detected, idle.correct), (2, 4, 2));
+    assert_eq!(idle.precision(), Some(0.5));
+    assert_eq!(idle.recall(), Some(1.0));
+    let blocked = scores[2];
+    assert_eq!(blocked.precision(), Some(1.0));
+    assert_eq!(blocked.recall(), Some(0.5));
+    // Nothing was detected as unknown, so its precision is undefined rather than NaN.
+    assert_eq!(scores[3].precision(), None);
+    assert_eq!(scores[3].recall(), Some(0.0));
+}
+
+fn eval_corpus_dir(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!(
+        "herdr-eval-{name}-{}-{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+#[test]
+fn eval_corpus_reads_state_folders_sorted_with_crlf_normalized() {
+    let dir = eval_corpus_dir("layout");
+    std::fs::create_dir_all(dir.join("idle")).unwrap();
+    std::fs::create_dir_all(dir.join("blocked")).unwrap();
+    std::fs::write(dir.join("idle/b.txt"), "second\r\nline\r\n").unwrap();
+    std::fs::write(dir.join("idle/a.txt"), "first\n").unwrap();
+    std::fs::write(dir.join("idle/notes.md"), "not a screen").unwrap();
+    std::fs::write(dir.join("blocked/q.txt"), "Allow?\n").unwrap();
+    std::fs::write(dir.join("README.md"), "top-level files are ignored").unwrap();
+
+    let screens = load_eval_corpus(&dir).unwrap();
+    let names: Vec<_> = screens.iter().map(|(name, _, _)| name.as_str()).collect();
+    assert_eq!(names, ["blocked/q.txt", "idle/a.txt", "idle/b.txt"]);
+    assert_eq!(screens[0].1, AgentState::Blocked);
+    assert_eq!(screens[2].2, "second\nline\n");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn eval_corpus_rejects_unknown_states_empty_folders_and_unknown_agents() {
+    let dir = eval_corpus_dir("errors");
+    let empty = load_eval_corpus(&dir).unwrap_err();
+    assert!(empty.contains("no screens"), "{empty}");
+    std::fs::create_dir_all(dir.join("busy")).unwrap();
+    let unknown = load_eval_corpus(&dir).unwrap_err();
+    assert!(
+        unknown.contains("unknown state folder \"busy\""),
+        "{unknown}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+
+    let screens = [("idle/a.txt".to_owned(), AgentState::Idle, "hi".to_owned())];
+    assert!(evaluate_screens("not-an-agent", &screens).is_err());
+    assert!(evaluate_screens("devin", &[]).is_err());
+}
+
+#[test]
+fn devin_detection_corpus_is_classified_correctly() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/detection-corpus/devin");
+    with_manifest_dirs("eval-corpus", || {
+        let screens = load_eval_corpus(&dir).unwrap();
+        assert_eq!(screens.len(), 7);
+        let cases = evaluate_screens("devin", &screens).unwrap();
+        let wrong: Vec<_> = cases
+            .iter()
+            .filter(|case| case.expected != case.detected)
+            .collect();
+        assert!(wrong.is_empty(), "misclassified: {wrong:?}");
+    });
+}
