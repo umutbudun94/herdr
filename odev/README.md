@@ -39,7 +39,7 @@
 | 📝 Dokümantasyon düzeltmesi | 1 |
 | 📦 Commit / değişen dosya | 45 commit · 105 dosya · +4.558 / −211 satır |
 | 🎯 Algılama regresyon kontrolü (`agent eval`, Devin örnek kümesi, 7 ekran) | **%100** (7/7; kurallar bu ekranlarla yazıldığı için genelleme değil regresyon ölçüsüdür) — [CI çalıştırması](https://github.com/umutbudun94/herdr/actions/runs/48296820378) |
-| 🔖 Son doğrulanan sürüm | `herdr-fixes` başı `9aa67459ea2f` · tüm takımda **4.223 test geçti** (17 atlandı) — [CI çalıştırması](https://github.com/umutbudun94/herdr/actions/runs/48296820378) |
+| 🔖 Son doğrulanan sürüm | `herdr-fixes` başı `9aa67459ea2f` · tüm takımda **4.223 test geçti** (17 atlandı) — [CI çalıştırması](https://github.com/umutbudun94/herdr/actions/runs/48296820378) · aynı ağaç, yayın çalışmasında `git am` ile yeniden uygulandı ([48299615334](https://github.com/umutbudun94/herdr/actions/runs/48299615334)) |
 | 🌍 Doküman dilleri | İngilizce, Japonca, Çince (çeviri eşliği CI'da kontrol edildi) |
 | 🔍 İncelenip gerekçesiyle bırakılan | 20 issue + 3 grup |
 | 🌐 Diğer projelere yenilik (Zig, pi) | **12** (Zig 4, pi 8; [ayrıntı](yenilikler/README.md)) |
@@ -51,8 +51,8 @@
 | 📄 Bu rapor | [`odev/README.md`](README.md) |
 | 📊 Excel tablosu (düzeltmeler, yeni özellikler, özet) | [`odev/herdr-odev-duzeltmeler.xlsx`](herdr-odev-duzeltmeler.xlsx) |
 | 🌿 Kod (temiz commit serisi) | [`herdr-fixes` dalı](https://github.com/umutbudun94/herdr/tree/herdr-fixes) |
-| 🩹 Yama dosyası + Excel | [Release `herdr-fixes-final`](https://github.com/umutbudun94/herdr/releases/tag/herdr-fixes-final) |
-| ⚙️ CI çalıştırmaları | [GitHub Actions](https://github.com/umutbudun94/herdr/actions) |
+| 🩹 Yama dosyası + Excel | [Release `herdr-fixes-v18`](https://github.com/umutbudun94/herdr/releases/tag/herdr-fixes-v18) |
+| ⚙️ CI çalıştırmaları | herdr: [48296820378](https://github.com/umutbudun94/herdr/actions/runs/48296820378) · Zig/pi: [48298227159](https://github.com/umutbudun94/herdr/actions/runs/48298227159) · yayın: [48299615334](https://github.com/umutbudun94/herdr/actions/runs/48299615334). Actions geçmişindeki başarısız çalışmalar ara denemelerdir; geçerli kanıt bu çalışmalardır. |
 | 🌐 Zig ve pi yenilikleri (rapor + 2 yama serisi) | [`odev/yenilikler/`](yenilikler/README.md) · [Release `diger-projeler-v4`](https://github.com/umutbudun94/herdr/releases/tag/diger-projeler-v4) |
 
 <a id="bolum-2"></a>
@@ -321,7 +321,7 @@ Her teslim, `apply-fixes` dalındaki bir GitHub Actions iş akışında **temiz 
 | 8 yeni komut/seçenek | 4 `feat:` | list --status/summary/wait-all/check-manifest · suggest-rule · top/race · eval |
 | `agent race` adil zamanlama | 1 `fix:` | Her yarışçının süresi kendi isteminden ölçülür |
 | Değişiklik günlüğü | 1 `docs:` | `CHANGELOG.md`'ye her düzeltme için kullanıcıya dönük bir `Fixed` satırı (issue numarasıyla) |
-| **Toplam** | **45** | 38 `fix:` + 1 `test:` + 2 `docs:` + 4 `feat:` |
+| **Toplam** | **45** | 37 + 1 (race) `fix:` + 1 `test:` + 2 `docs:` + 4 `feat:` |
 
 Aşağıdaki liste CI tarafından `herdr-fixes` dalından otomatik üretilmiştir; her satır GitHub'daki commit'e bağlantıdır.
 
@@ -412,7 +412,7 @@ Tekil issue'lar kod düzeyinde incelendi (ilgili dosyalar gerekçede belirtilmi�
 - **Platform:** Tüm testler Linux'ta yapıldı; macOS/Windows'a özel davranışlar doğrulanmadı.
 - **Ekran örnekleri:** Algılama düzeltmeleri issue'lardaki gerçek ekran metinleriyle test edildi; ilgili ajan programları kurulu değildi.
 - **Yeni özellikler:** `agent race` ve `agent top` çalışan bir herdr sunucusu ister; canlı ajanlarla değil, saf fonksiyonlar üzerinden birim testleriyle doğrulandı; `suggest-rule` kesin kural değil taslak üretir. `agent eval` ise gerçek binary ile CI'da çalıştırıldı; örnek kümesi tek ajanın 7 ekranıdır ve kurallar bu ekranlarla yazıldığı için sonucu bir **regresyon kontrolüdür**, farklı ekranlara genelleme ölçüsü değildir.
-- **Yapay zekâ desteği:** Analiz ve kod yazımında yapay zekâ asistanı (Claude) kullanıldı; bu her commit'te `Co-Authored-By` satırıyla açıkça belirtildi. Issue seçimi, kapsam dışı kararları ve her değişikliğin incelenip kabulü tarafımdan yapıldı; doğruluk projenin kendi CI'ı ile kontrol edildi.
+- **Yapay zekâ desteği:** Analiz ve kod yazımında yapay zekâ asistanı (Claude) kullanıldı; bu, commit'lerin çoğunda (45'in 32'sinde) `Co-Authored-By` satırıyla belirtildi; ilk 13 commit'te bu satır eksik kaldı, ancak bu rapor tüm seri için yapay zekâ kullanımını açıkça beyan eder. Issue seçimi, kapsam dışı kararları ve her değişikliğin incelenip kabulü tarafımdan yapıldı; doğruluk projenin kendi CI'ı ile kontrol edildi.
 
 <a id="bolum-10"></a>
 
@@ -440,7 +440,7 @@ Yamayı temiz bir upstream kopyasına uygulamak için (yama, `herdr-fixes` dalı
 ```bash
 git clone https://github.com/herdrdev/herdr && cd herdr
 git checkout fc0f99a5c54e                                       # serinin tabanı olan upstream commit'i
-curl -LO https://github.com/umutbudun94/herdr/releases/download/herdr-fixes-final/herdr-fixes.patch
+curl -LO https://github.com/umutbudun94/herdr/releases/download/herdr-fixes-v18/herdr-fixes.patch
 git -c user.name="Ad" -c user.email="e@posta" am herdr-fixes.patch
 ```
 
