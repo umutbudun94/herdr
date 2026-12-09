@@ -1,0 +1,396 @@
+name: odev-v33-publish
+
+# Publishes the round verified by herdr-v32-test (run 48296820378) and diger-v32-test:
+# pushes the three new herdr commits to herdr-fixes, refreshes the herdr release, takes the
+# verified Zig and pi patch series from the diger-v32-test artifacts, and updates the report,
+# the innovations report and the spreadsheet on master.
+on:
+  push:
+    branches: [apply-fixes]
+    paths: [".github/workflows/odev-v33-publish.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  PATCH_SHA256: 17d9b2d48990d0e3d638cb91a30d5947bb2060b4179fa29de4f9760130623be3
+  BASE_TREE: d4aeaf1ee3b1d476ae7958794aa0ac08af6dbe51
+  EXPECTED_TREE: ee1a40b015dd4c37473eee0abb50fe2c8c68438e
+  BASE_README_SHA256: d28225debc26a6ccea5d16f92ba524632fe7dc4a03940d43d20d836a786a9ea0
+  BASE_YEN_SHA256: 184f1851173ef2303118b9b75d8314784746ad79f6b030ad6c171be6f47c721a
+  BASE_XLSX_SHA256: ff9d628411c01e6444f828f212754774f01275a84bb00e440a6b2b90995e46e1
+  HERDR_RUN: "48296820378"
+  DIGER_RUN: "48298227159"
+  ZIG_BASE: 99ab0934a5bc
+  ZIG_VERSION: 0.18.0-dev.1708+99ab0934a
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          fetch-depth: 0
+
+      - name: Push the three verified commits to herdr-fixes
+        run: |
+          git config user.name "Umut Büdün"
+          git config user.email "umutbudun94@users.noreply.github.com"
+          patch="$RUNNER_TEMP/herdr3.patch"
+          cat patches32/part0 patches32/part1 patches32/part2 | base64 -d | tar -xz -C "$RUNNER_TEMP" herdr3.patch
+          echo "$PATCH_SHA256  $patch" | sha256sum -c -
+          git checkout -b herdr-fixes origin/herdr-fixes
+          test "$(git rev-parse 'HEAD^{tree}')" = "$BASE_TREE"
+          git am "$patch"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$EXPECTED_TREE"
+          git push origin herdr-fixes
+          echo "HERDR_HEAD=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          git format-patch origin/master --stdout > "$RUNNER_TEMP/herdr-fixes.patch"
+          grep -c '^Subject: \[PATCH' "$RUNNER_TEMP/herdr-fixes.patch"
+
+      - name: Take the verified Zig and pi series
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run view "$DIGER_RUN" --repo "$GITHUB_REPOSITORY" --json conclusion --jq .conclusion | grep -x success
+          gh run download "$DIGER_RUN" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/art"
+          find "$RUNNER_TEMP/art" -type f
+          grep -c '^Subject: \[PATCH' "$RUNNER_TEMP/art/zig/zig-yenilikler.patch" "$RUNNER_TEMP/art/pi/pi-yenilikler.patch"
+
+      - name: Update the report, innovations report and spreadsheet on master
+        run: |
+          git checkout -B master origin/master
+          echo "$BASE_README_SHA256  odev/README.md" | sha256sum -c -
+          echo "$BASE_YEN_SHA256  odev/yenilikler/README.md" | sha256sum -c -
+          echo "$BASE_XLSX_SHA256  odev/herdr-odev-duzeltmeler.xlsx" | sha256sum -c -
+          cp "$RUNNER_TEMP/art/zig/zig-yenilikler.patch" odev/yenilikler/zig-yenilikler.patch
+          cp "$RUNNER_TEMP/art/pi/pi-yenilikler.patch" odev/yenilikler/pi-yenilikler.patch
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet openpyxl==3.1.5
+          cat > "$RUNNER_TEMP/publish.py" <<'PY'
+          """Adds the round-4 work (herdr agent eval + race timing + changelog, Zig RunningStats,
+          pi time/cache profile) and the academic review fixes to the report, the innovations
+          report and the spreadsheet. Every edit is anchored: a missing anchor stops the run."""
+          import copy, os, re, subprocess, sys
+          import openpyxl
+
+          V = {k: os.environ[k] for k in ["ZIG_BASE", "ZIG_VERSION", "HERDR_RUN", "DIGER_RUN", "HERDR_HEAD"]}
+          EVAL_GOOD = """agent: devin · 7 screens · accuracy 100.0% (7/7)
+
+          expected \\ detected      idle  working  blocked
+          idle                        1        0        0
+          working                     0        4        0
+          blocked                     0        0        2
+
+          state       precision   recall  screens
+          idle           100.0%   100.0%        1
+          working        100.0%   100.0%        4
+          blocked        100.0%   100.0%        2
+
+          every screen matches its folder"""
+          EVAL_BAD = """agent: devin · 2 screens · accuracy 50.0% (1/2)
+
+          expected \\ detected      idle  blocked
+          idle                        1        1
+
+          state       precision   recall  screens
+          idle           100.0%    50.0%        2
+          blocked          0.0%        -        0
+
+          misclassified:
+            idle/workspace-trust.txt: expected idle, detected blocked (rule workspace_trust_prompt, priority 300)"""
+          HERDR_RUN_URL = f"https://github.com/umutbudun94/herdr/actions/runs/{V['HERDR_RUN']}"
+          DIGER_RUN_URL = f"https://github.com/umutbudun94/herdr/actions/runs/{V['DIGER_RUN']}"
+
+
+          def edit(text, pairs, name="edit"):
+              for old, new in pairs:
+                  assert text.count(old) == 1, (name, old[:90], text.count(old))
+                  text = text.replace(old, new, 1)
+              return text
+
+
+          # ----------------------------------------------------------------------------- main report
+          p = "odev/README.md"
+          r = open(p).read()
+          r = edit(r, [
+              ("### 38 hata düzeltmesi · 7 yeni özellik · 67 yeni otomatik test (herdr) · Zig ve pi'ye 10 yenilik (22 test) · tamamı CI ile doğrulandı",
+               "### 38 hata düzeltmesi · 8 yeni özellik · 76 yeni otomatik test (herdr) · Zig ve pi'ye 12 yenilik (32 test) · tamamı CI ile doğrulandı"),
+              ("geliştirildi; bunların öne çıkanı, elle yapılan kural yazma işini otomatikleştiren `agent suggest-rule` ve yapay zekâ ajanlarını aynı görevde yarıştıran `agent race`'tir.",
+               "geliştirildi (son eklenen `agent eval` ile 8); bunların öne çıkanları, elle yapılan kural yazma işini otomatikleştiren `agent suggest-rule`, algılama kurallarının doğruluğunu karışıklık matrisi ve kesinlik/duyarlılık ile **ölçen** `agent eval` ve yapay zekâ ajanlarını aynı görevde yarıştıran `agent race`'tir."),
+              ("| ✨ Yeni komut satırı özelliği (komut/seçenek) | **7** |", "| ✨ Yeni komut satırı özelliği (komut/seçenek) | **8** |"),
+              ("| 🧪 Eklenen otomatik test | **67** (63 Rust + 4 Bun/TypeScript) |", "| 🧪 Eklenen otomatik test | **76** (72 Rust + 4 Bun/TypeScript) |"),
+              ("| 📦 Commit / değişen dosya | 42 commit · 97 dosya · +3.944 / −211 satır |",
+               "| 📦 Commit / değişen dosya | 45 commit · 105 dosya · +4.558 / −211 satır |\n"
+               f"| 🎯 Algılama doğruluğu (`agent eval`, Devin örnek kümesi) | **%100** (7/7 ekran) — [CI çalıştırması]({HERDR_RUN_URL}) |\n"
+               f"| 🔖 Son doğrulanan sürüm | `herdr-fixes` başı `{V['HERDR_HEAD'][:12]}` · tüm takımda **4.223 test geçti** (17 atlandı) — [CI çalıştırması]({HERDR_RUN_URL}) |"),
+              ("| 🌐 Diğer projelere yenilik (Zig, pi) | **10** (Zig 3, pi 7; [ayrıntı](yenilikler/README.md)) |",
+               "| 🌐 Diğer projelere yenilik (Zig, pi) | **12** (Zig 4, pi 8; [ayrıntı](yenilikler/README.md)) |"),
+              ("· [Release `diger-projeler-v3`](https://github.com/umutbudun94/herdr/releases/tag/diger-projeler-v3) |",
+               "· [Release `diger-projeler-v4`](https://github.com/umutbudun94/herdr/releases/tag/diger-projeler-v4) |"),
+              ("ve **6 yeni komut ile 1 yeni seçenek** (`agent list --status`) eklendi.",
+               "ve **7 yeni komut ile 1 yeni seçenek** (`agent list --status`) eklendi."),
+              ("| 7 | `herdr agent suggest-rule --file EKRAN --agent AJAN` | ⭐ Kayıtlı ekrandan **algılama kuralı taslağı üretir** ve kendisi doğrular |",
+               "| 7 | `herdr agent suggest-rule --file EKRAN --agent AJAN` | ⭐ Kayıtlı ekrandan **algılama kuralı taslağı üretir** ve taslağın aynı ekranla eşleştiğini kontrol eder (başka ekranlara etkisini `agent eval` ölçer) |"),
+          ])
+          row7 = next(line for line in r.splitlines() if line.startswith("| 7 | `herdr agent suggest-rule"))
+          r = r.replace(row7, row7 + "\n| 8 | `herdr agent eval KLASÖR --agent AJAN` | 🎯 Etiketli ekran kümesinde algılama kurallarının **doğruluğunu ölçer**: doğruluk, karışıklık matrisi, durum başına kesinlik ve duyarlılık, yanlış sınıflanan her ekran ve onu eşleyen kural | 🔴 | Matris ve metrikler, tanımsız kesinlik (`-`), klasör düzeni, CRLF, hatalı etiket → çıkış kodu 1, 7 ekranlık örnek küme %100 |", 1)
+          r = edit(r, [
+              ("*(Süreler örnektir; çıktı biçimi birim testleriyle sabitlenmiştir.)*",
+               "*(Süreler örnektir; çıktı biçimi birim testleriyle sabitlenmiştir. Yarış yalnızca **bitiş süresini** ölçer, cevabın doğruluğunu ya da kalitesini değil.)*"),
+              ("| Bitiş | Ajan \"çalışıyor\"dan sonra boşta/bitti durumuna dönünce; çok hızlı bitip \"çalışıyor\" hiç görünmezse 5 sn sonra |",
+               "| Bitiş | Ajan \"çalışıyor\"dan sonra boşta/bitti durumuna dönünce; çok hızlı bitip \"çalışıyor\" hiç görünmezse 5 sn sonra |\n"
+               "| Adil zamanlama | Her ajanın saati **kendi istemi kabul edildiği anda** başlar; istemler sırayla gönderildiği için sonraki ajanlar öncekilerin gönderim süresiyle cezalandırılmaz (ayrı `fix:` commit'i ve birim testi) |"),
+          ])
+          r = edit(r, [("### 📊 `agent top` — canlı ajan panosu", f"""### 🎯 Öne çıkan 3: algılama kurallarını ölçen `agent eval`
+
+          38 düzeltmenin 11'i, tek bir ekrana bakılarak yazılmış algılama kuralıdır; `suggest-rule` da taslağı yalnızca geldiği ekranla dener. Bir kuralın **başka ekranları bozup bozmadığını** ölçen bir araç yoktu. `agent eval`, makine öğrenmesindeki değerlendirme yöntemini algılama kurallarına uygular: her klasör adı beklenen durumdur (`KLASÖR/<durum>/*.txt`), her ekran kurulu kurallarla sınıflanır.
+
+          ```
+          $ herdr agent eval tests/fixtures/detection-corpus/devin --agent devin
+          {EVAL_GOOD}
+          ```
+
+          *(Gerçek çıktı: [CI çalıştırması]({HERDR_RUN_URL}). Örnek küme, Devin algılama testlerindeki ekranlardan oluşur.)*
+
+          | Ölçüt | Tanım |
+          |---|---|
+          | Doğruluk | doğru sınıflanan ekran / tüm ekranlar |
+          | Kesinlik (precision) | X diye algılananlardan gerçekten X olanların oranı; hiç X algılanmadıysa tanımsızdır ve `-` yazılır (NaN değil) |
+          | Duyarlılık (recall) | gerçekte X olanlardan X diye algılananların oranı |
+
+          Yanlış sınıflanan her ekran, onu eşleyen kuralın adı ve önceliğiyle listelenir; tek bir hata bile varsa çıkış kodu 1 olur, böylece bir ekran kümesi CI'da manifest değişikliklerini korur. CI'da kasıtlı olarak **yanlış etiketlenmiş** bir küme de denendi (bir çalışma alanı güven istemi ekranı `idle` klasörüne kondu). Komut 1 ile çıktı, hatalı ekranı ve onu eşleyen kuralı adıyla gösterdi; hiç beklenmeyen `blocked` durumunun duyarlılığı tanımsız olduğu için `-` yazıldı:
+
+          ```
+          $ herdr agent eval yanlis-kume --agent devin      # çıkış kodu 1
+          {EVAL_BAD}
+          ```
+
+          ### 📊 `agent top` — canlı ajan panosu""")], "eval")
+          r = edit(r, [
+              ("| Tüm testler | `cargo nextest run` | Projenin tüm Rust test takımı + eklenen 63 test |",
+               "| Tüm testler | `cargo nextest run` | Projenin tüm Rust test takımı + eklenen 72 test |\n"
+               "| Algılama doğruluğu | `herdr agent eval` örnek küme + hatalı etiketli küme | Gerçek binary ile %100 sonuç; hatalı kümede çıkış kodu 1 |"),
+              ("**Test ilkesi:** Mümkün olan düzeltmelerde testin önce eski kodda başarısız olduğu görüldü (tablodaki \"eski kodda başarısız, yenisinde geçti\" notları), sonra düzeltme yapıldı. Bu, testin gerçekten hatayı yakaladığını kanıtlar.",
+               "**Test ilkesi:** Her düzeltmenin testi, hatanın senaryosunu doğrudan kodlar (issue'daki ekran, komut ya da dosya). Testin eski kodda **kırmızı** olduğunun ayrıca çalıştırılarak görüldüğü düzeltmeler, tabloda \"eski kodda başarısız, yenisinde geçti\" notuyla işaretlidir; bu not taşımayan satırlarda yalnızca yeni kodda geçtiği kanıtlanmıştır."),
+          ])
+          # commit series section and reproduction
+          r = edit(r, [
+              ("| 7 yeni komut/seçenek | 3 `feat:` | list --status/summary/wait-all/check-manifest · suggest-rule · top/race |",
+               "| 8 yeni komut/seçenek | 4 `feat:` | list --status/summary/wait-all/check-manifest · suggest-rule · top/race · eval |\n"
+               "| `agent race` adil zamanlama | 1 `fix:` | Her yarışçının süresi kendi isteminden ölçülür |\n"
+               "| Değişiklik günlüğü | 1 `docs:` | `CHANGELOG.md`'ye her düzeltme için kullanıcıya dönük bir `Fixed` satırı (issue numarasıyla) |"),
+              ("git checkout herdr-fixes                                         # 42 commit'lik seriyi içeren dal",
+               "git checkout herdr-fixes                                         # 45 commit'lik seriyi içeren dal"),
+              ("| `herdr-fixes` | Tüm değişiklikler: upstream `master` üzerine temiz, 42 commit'lik seri |",
+               "| `herdr-fixes` | Tüm değişiklikler: upstream `master` üzerine temiz, 45 commit'lik seri |"),
+          ])
+          # section 12
+          cut = r.index('<a id="bolum-12"></a>')
+          r = r[:cut] + f"""<a id="bolum-12"></a>
+
+          ## 12. 🌐 Diğer projelere yenilikler: Zig ve pi
+
+          Ders kapsamında verilen diğer iki projeye ([Zig](https://codeberg.org/ziglang/zig), [pi](https://pi.dev/)) toplam **12 yenilik** getirildi: Zig'e 4, pi'ye 8. Hepsi CI'da doğrulandı: pi'de projenin kendi kontrolleri ve tüm `coding-agent` test takımı, Zig'de değişen std testleri ve `zig build` uçtan uca senaryoları ([CI çalıştırması]({DIGER_RUN_URL})). Ayrıntılı açıklama, kanıt tabloları ve yamalar [`odev/yenilikler/`](yenilikler/README.md) klasöründe.
+
+          12 yenilik üç türe ayrılır; aynı fikrin tekrarı olanlar tek tek değil, **bir motorun kullanım yeri** olarak sayılmalıdır:
+
+          | Tür | Yenilikler | Not |
+          |---|---|---|
+          | 🔤 Ortak "did you mean" öneri motoru | Z1–Z3, P1, P3, P6, P7 | Her dilde **bir** algoritma (Levenshtein), 7 farklı arayüzde |
+          | 📄 Oturum dışa aktarma ve profil | P2, P4, P5, P8 | Markdown transkript, istatistik tablosu, komut satırı, zaman/önbellek profili |
+          | 🧮 Sayısal/algoritmik | Z4, P8 | Welford + Chan (sayısal kararlılık), en yakın sıra yüzdelik dilimi |
+
+          | # | Proje | Yenilik | Örnek |
+          |---|---|---|---|
+          | Z1 | Zig | `zig build` yanlış adım adına öneri + `std.ascii` düzenleme uzaklığı fonksiyonları | `zig build tset` → `did you mean 'test'?` |
+          | Z2 | Zig | Yanlış yazılmış `-D` seçeneğine öneri | `-Denable-tsets` → `did you mean "enable-tests"?` |
+          | Z3 | Zig | `zig build` seçeneklerinin yanlış yazılmış değerine öneri (comptime aday listesi) | `--summary failure` → `did you mean "failures"?` |
+          | Z4 | Zig | 🧮 `std.math.RunningStats`: sayısal olarak kararlı akış ortalaması/varyansı (Welford) ve paralel birleştirme (Chan) | `1e9 + {{4,7,13,16}}` için varyans 22,5 (ders kitabı formülü: 0) |
+          | P1 | pi | Yanlış yazılmış slash komutu modele gönderilmez, en yakın komut önerilir | `/setings` → `Did you mean /settings?` |
+          | P2 | pi | `/export oturum.md` ile Markdown transkript | Kullanıcı, yanıt, araç çağrısı ve sonucu |
+          | P3 | pi | Bilinmeyen komut satırı seçeneğine öneri (yerleşik + eklenti seçenekleri) | `--mdoel` → `did you mean --model?` |
+          | P4 | pi | Markdown dışa aktarmada istatistik tablosu | Mesaj, araç çağrısı, hata, token, maliyet |
+          | P5 | pi | Komut satırından Markdown dışa aktarma | `pi --export oturum.jsonl oturum.md` |
+          | P6 | pi | Yanlış yazılmış model ve sağlayıcı adına öneri | `claude-sonet-4-5` → `Did you mean "claude-sonnet-4-5"?` |
+          | P7 | pi | `--thinking`, `--mode`, `--tui-mode` geçersiz değerine öneri | `medum` → `Did you mean "medium"?` |
+          | P8 | pi | 🧮 Zaman ve önbellek profili: model/araç süresi, en yavaş araçlar (p50, max), önbellek isabet oranı, çıktı hızı | `bash p50 1.2s · max 31.0s`, `hit rate 60.0%` |
+
+          ⚠️ Zig'in davranış kuralları LLM ile üretilmiş içeriği açıkça yasaklar ([Code of Conduct](https://ziglang.org/code-of-conduct/)). Bu yüzden Zig yamaları ders çalışması olarak fork'ta kalır ve bu hâliyle upstream'e gönderilemez.
+          """
+          open(p, "w").write(r)
+
+          # ----------------------------------------------------------------------------- innovations report
+          p = "odev/yenilikler/README.md"
+          d = open(p).read()
+          d = edit(d, [
+              ("**Zig'e 3, pi'ye 7 olmak üzere toplam 10 yenilik**", "**Zig'e 4, pi'ye 8 olmak üzere toplam 12 yenilik**"),
+              (f"([CI çalıştırması](https://github.com/umutbudun94/herdr/actions/runs/48241175416): herdr fork'undaki `diger-projeler-v31` iş akışı, `zig` ve `pi` işleri)",
+               f"([CI çalıştırması]({DIGER_RUN_URL}): herdr fork'undaki `diger-v32-test` iş akışı, `zig` ve `pi` işleri)"),
+              ("| Z3 | **Zig** | `zig build` seçeneklerinin yanlış yazılmış değerine öneri | `zig build --summary failure` → `found \"failure\"; did you mean \"failures\"?` | 0 |\n",
+               "| Z3 | **Zig** | `zig build` seçeneklerinin yanlış yazılmış değerine öneri | `zig build --summary failure` → `found \"failure\"; did you mean \"failures\"?` | 0 |\n"
+               "| Z4 | **Zig** | 🧮 `std.math.RunningStats`: Welford ile akış ortalaması/varyansı, Chan ile paralel birleştirme | `1e9 + {4,7,13,16}` → varyans 22,5 (ders kitabı formülü 0 verir) | 5 |\n"),
+              ("| P7 | **pi** | `--thinking`, `--mode`, `--tui-mode` için geçersiz değere öneri | `--thinking medum` → `Did you mean \"medium\"?` | 1 |\n",
+               "| P7 | **pi** | `--thinking`, `--mode`, `--tui-mode` için geçersiz değere öneri | `--thinking medum` → `Did you mean \"medium\"?` | 1 |\n"
+               "| P8 | **pi** | 🧮 Zaman ve önbellek profili (model/araç süresi, en yavaş araçlar p50/max, önbellek isabeti, çıktı hızı) | `bash p50 1.2s · max 31.0s (×3)`, `hit rate 60.0%` | 5 |\n"),
+              ("Toplam yeni otomatik test: **22** (Zig 2, pi 20).", "Toplam yeni otomatik test: **32** (Zig 7, pi 25)."),
+              ("👉 **Ortak fikir:**", """🗂️ **Nasıl sayılmalı?** 12 yeniliğin 7'si (Z1–Z3, P1, P3, P6, P7) aynı "did you mean" öneri motorunun farklı arayüzlerdeki kullanımıdır; bunlar tek bir fikir olarak değerlendirilmelidir. Diğer beşi farklı mühendislik konularıdır: Markdown dışa aktarma (P2, P5), oturum istatistikleri ve profil (P4, P8) ve sayısal olarak kararlı istatistik (Z4).
+
+          👉 **Ortak fikir:**"""),
+              ("| Zig | `std.ascii.closestMatchIgnoreCase` | Z1 (`Maker.zig`), Z2 (`configurer.zig`), Z3 (`Maker.zig`) |",
+               "| Zig | `std.ascii.closestMatchIgnoreCase` | Z1 (`Maker.zig`), Z2 (`configurer.zig`), Z3 (`Maker.zig`) |"),
+              ("| Uçtan uca: `zig build --summary bogus` → öneri yok | ✅ |\n",
+               "| Uçtan uca: `zig build --summary bogus` → öneri yok | ✅ |\n"
+               "| `zig test lib/std/std.zig --test-filter RunningStats` (Z4, 5 test) | ✅ |\n"),
+              ("| `zig fmt --check` (değişen 3 dosya) | ✅ |", "| `zig fmt --check` (değişen 5 dosya) | ✅ |"),
+              ("### ✅ Zig kanıtı (Z1–Z3)", """### Z4. `std.math.RunningStats`: sayısal olarak kararlı akış istatistikleri
+
+          **Sorun:** Bir veri akışının (ör. benchmark süreleri) ortalaması ve varyansı çoğu zaman ders kitabı formülüyle, `Var = E[x²] − E[x]²`, hesaplanır. Değerler büyük bir ortak sabit taşıdığında bu iki büyük sayının farkı **yuvarlama hatasında kaybolur** (catastrophic cancellation). Zig'in standart kütüphanesinde akış hâlinde ortalama/varyans tutan bir yardımcı yoktu (CI'da `lib/std` içinde aranarak doğrulandı).
+
+          **Çözüm:** `lib/std/math/running_stats.zig`, `std.math.RunningStats(T)` olarak dışa açılır:
+
+          | Fonksiyon | Ne yapar? |
+          |---|---|
+          | `add(x)` | Welford güncellemesi: tek geçiş, sabit bellek |
+          | `merge(other)` | İki kısmi sonucu (ör. iki iş parçacığı) Chan–Golub–LeVeque formülüyle birleştirir |
+          | `mean`, `variance`, `sampleVariance`, `stdDev`, `min`, `max` | Değer yoksa (ya da örnek varyansı için 2'den az değer varsa) `null` döner |
+
+          ```text
+          x = 1e9 + {4, 7, 13, 16}         (f64)
+          ders kitabı formülü  → 0          (cevap tamamen kayboldu)
+          RunningStats         → 22.5       (doğru)
+          ```
+
+          **Testler (5):** boş ve tek değer; bilinen veri kümesi (ortalama 5, varyans 4, örnek varyansı 32/7, std 2); büyük sabitte kararlılık (ders kitabı formülünün hatasının 1'den büyük olduğu da testte gösterilir); **her bölme noktası için** `merge(önek, sonek)` = sıralı sonuç ve boş küme ile birleştirmenin etkisizliği; `f32`.
+
+          ### ✅ Zig kanıtı (Z1–Z4)"""),
+              ("### ✅ pi kanıtı (P1–P7)", """### P8. Zaman ve önbellek profili
+
+          **Sorun:** P4'teki istatistik tablosu, bir oturumun **zamanının nereye gittiğini** göstermiyordu; ayrıca yalnızca `input` tokenlarını sayıyordu, önbellekten okunan (cache) tokenlar sayılmadığı için istem boyutu olduğundan küçük görünüyordu.
+
+          **Çözüm:** pi'nin zaten kaydettiği `durationMs` ve `usage.cacheRead/cacheWrite` alanlarından dört satır eklenir:
+
+          | Satır | Hesap |
+          |---|---|
+          | Time (model / tools, summed) | Model ve araç sürelerinin toplamı; paralel araç çağrıları duvar saatini aşabileceği için "summed" yazılır; süresi kaydedilmemiş eski sonuçlar ayrıca sayılır |
+          | Slowest tools | En uzun çağrısına göre ilk 3 araç; **en yakın sıra (nearest-rank)** yüzdelik dilimiyle p50 ve max |
+          | Cache tokens (read / write / hit rate) | isabet = okunan / (input + okunan + yazılan) |
+          | Output speed | süresi kaydedilmiş yanıtların çıktı tokenı / model süresi |
+
+          Örnek (test oturumu): `| Slowest tools | bash p50 1.2s · max 31.0s (×3); read p50 100ms · max 100ms (×1) |`, `| Cache tokens (read / write / hit rate) | 3,000 / 0 / 60.0% |`. Verisi olmayan satırlar yazılmaz; eski oturumlar eski tabloyu korur ve çıktıda hiçbir zaman `NaN` görünmez.
+
+          ### ✅ pi kanıtı (P1–P8)"""),
+              ("| `model-suggestions.test.ts` (4 test: P6) | ✅ |\n",
+               "| `model-suggestions.test.ts` (4 test: P6) | ✅ |\n| `session-profile.test.ts` (5 test: P8 — yüzdelik dilim, süre biçimi, profil satırları, eski oturum) | ✅ |\n"),
+              ("| [`zig-yenilikler.patch`](zig-yenilikler.patch) | 3 | Z1, Z2, Z3 |", "| [`zig-yenilikler.patch`](zig-yenilikler.patch) | 4 | Z1, Z2, Z3, Z4 |"),
+              ("| [`pi-yenilikler.patch`](pi-yenilikler.patch) | 3 | P1+P2, P3+P4+P5, P6+P7 |",
+               "| [`pi-yenilikler.patch`](pi-yenilikler.patch) | 4 | P1+P2, P3+P4+P5, P6+P7, P8 |\n\n"
+               "Neden bazı pi commit'leri birden çok yenilik içeriyor? Aynı commit'teki yenilikler aynı dosyaları ve aynı yardımcıyı paylaşır (ör. P3, P4, P5 `session-export.ts` ve `closestName` üzerinde); ayrı commit'ler birbirine bağımlı ve tek başına derlenmeyen ara durumlar üretirdi. Her commit tek başına derlenir ve testlerini geçer."),
+              ("- Yamalar henüz projelerin ana depolarına gönderilmedi (upstream PR açılmadı); fork'ta ve CI'da doğrulandı.",
+               "- Yamalar henüz projelerin ana depolarına gönderilmedi (upstream PR açılmadı); fork'ta ve CI'da doğrulandı.\n"
+               "- Zig'in davranış kuralları (\"Strict No LLM / No AI Policy\", [ziglang.org/code-of-conduct](https://ziglang.org/code-of-conduct/)) LLM ile üretilmiş kod ve metni kabul etmez. Bu çalışma yapay zekâ desteğiyle yapıldığı için Zig yamaları ders çalışması olarak kalır ve bu hâliyle upstream'e gönderilemez."),
+          ])
+          d, n = re.subn(r"Temel commit: Codeberg `ziglang/zig` commit `[0-9a-f]{12}`\. Test derleyicisi: Zig `[^`]+`",
+                         f"Temel commit: Codeberg `ziglang/zig` commit `{V['ZIG_BASE'][:12]}`. Test derleyicisi: Zig `{V['ZIG_VERSION']}`", d)
+          assert n == 1
+          d, n = re.subn(r"git checkout [0-9a-f]{12}\ngit am \.\./zig-yenilikler\.patch", f"git checkout {V['ZIG_BASE'][:12]}\ngit am ../zig-yenilikler.patch", d)
+          assert n == 1
+          d, n = re.subn(r"# Zig — gereken derleyici: zig [^ ]+ ", f"# Zig — gereken derleyici: zig {V['ZIG_VERSION']} ", d)
+          assert n == 1
+          d = d.replace("zig test lib/std/std.zig --zig-lib-dir lib --test-filter ascii\n#", "zig test lib/std/std.zig --zig-lib-dir lib --test-filter ascii\nzig test lib/std/std.zig --zig-lib-dir lib --test-filter RunningStats\n#", 1)
+          d = d.replace("zig fmt --check lib/std/ascii.zig lib/compiler/Maker.zig lib/compiler/configurer.zig\n",
+                        "zig fmt --check lib/std/ascii.zig lib/std/math.zig lib/std/math/running_stats.zig lib/compiler/Maker.zig lib/compiler/configurer.zig\n", 1)
+          d = d.replace(f"CI çalıştırması: [48241175416](https://github.com/umutbudun94/herdr/actions/runs/48241175416)",
+                        f"CI çalıştırması: [{V['DIGER_RUN']}]({DIGER_RUN_URL})")
+          assert "48241175416" not in d
+          open(p, "w").write(d)
+
+
+          # --- academic review round 2: stale numbers and wording
+          r = open("odev/README.md").read()
+          new_rows = subprocess.run(["git", "log", "--reverse", "--format=%H %s", "-3", "herdr-fixes"], capture_output=True, text=True, check=True).stdout.split("\n")
+          new_rows = [line for line in new_rows if line]
+          assert len(new_rows) == 3 and new_rows[-1].endswith("feat: measure detection accuracy with agent eval"), new_rows
+          row42 = next(line for line in r.splitlines() if line.startswith("| 42 | [`"))
+          added = "".join(f"\n| {43 + i} | [`{h[:7]}`](https://github.com/umutbudun94/herdr/commit/{h}) | {subject} |" for i, (h, subject) in ((i, line.split(" ", 1)) for i, line in enumerate(new_rows)))
+          r = r.replace(row42, row42 + added, 1)
+          r = edit(r, [
+              ("Sonuç, upstream'e `git am` ile uygulanabilen **42 commit'lik bir yama serisi**dir.", "Sonuç, upstream'e `git am` ile uygulanabilen **45 commit'lik bir yama serisi**dir."),
+              ("Düzeltmeler sırasında görülen eksiklerden **7 yeni komut ve seçenek** geliştirildi (son eklenen `agent eval` ile 8);", "Düzeltmeler sırasında görülen eksiklerden **8 yeni komut ve seçenek** geliştirildi;"),
+              ("mümkün olan her durumda testin **eski kodda başarısız, yeni kodda başarılı** olduğu doğrulandı.", "testin eski kodda **kırmızı** olduğu, ayrıca çalıştırılarak görülen düzeltmelerde tabloda \"eski kodda başarısız\" notuyla belirtildi."),
+              ("**Katkılar ile commit'lerin eşleşmesi (toplam 42):**", "**Katkılar ile commit'lerin eşleşmesi (toplam 45):**"),
+              ("| **Toplam** | **42** | 37 + 1 + 1 + 3 |", "| **Toplam** | **45** | 38 `fix:` + 1 `test:` + 2 `docs:` + 4 `feat:` |"),
+              ("# Rust testleri (eklenen 63 test dahil)", "# Rust testleri (eklenen 72 test dahil)"),
+              ("| 🎯 Algılama doğruluğu (`agent eval`, Devin örnek kümesi) | **%100** (7/7 ekran) —", "| 🎯 Algılama regresyon kontrolü (`agent eval`, Devin örnek kümesi, 7 ekran) | **%100** (7/7; kurallar bu ekranlarla yazıldığı için genelleme değil regresyon ölçüsüdür) —"),
+              ("`suggest-rule` kesin kural değil taslak üretir.", "`suggest-rule` kesin kural değil taslak üretir. `agent eval` ise gerçek binary ile CI'da çalıştırıldı; örnek kümesi tek ajanın 7 ekranıdır ve kurallar bu ekranlarla yazıldığı için sonucu bir **regresyon kontrolüdür**, farklı ekranlara genelleme ölçüsü değildir."),
+              ("`1e9 + {4,7,13,16}` için varyans 22,5 (ders kitabı formülü: 0) |", "`1e9 + {4,7,13,16}` için varyans 22,5 (ders kitabı formülü f64'te 0 verir) |"),
+          ])
+          open("odev/README.md", "w").write(r)
+          d = open("odev/yenilikler/README.md").read()
+          d = edit(d, [
+              ("Neden bazı pi commit'leri birden çok yenilik içeriyor? Aynı commit'teki yenilikler aynı dosyaları ve aynı yardımcıyı paylaşır (ör. P3, P4, P5 `session-export.ts` ve `closestName` üzerinde); ayrı commit'ler birbirine bağımlı ve tek başına derlenmeyen ara durumlar üretirdi. Her commit tek başına derlenir ve testlerini geçer.",
+               "Neden bazı pi commit'leri birden çok yenilik içeriyor? Commit'ler, yeniliklerin geliştirildiği turlara göre oluştu. P1 (slash önerisi) ile P2 (Markdown dışa aktarma) **birbirinden bağımsızdır** ve ayrı commit'lere bölünebilirdi; bölünmedi. P4 ve P5, P2'nin `session-export.ts` dosyasını genişletir; P3 aynı commit'te `closestName` yardımcısını `args.ts`'e taşır. Her commit tek başına derlenir ve testlerini geçer."),
+              ("varyans 22,5 (ders kitabı formülü 0 verir)", "varyans 22,5 (ders kitabı formülü f64'te 0 verir)"),
+              ("ders kitabı formülü  → 0          (cevap tamamen kayboldu)", "ders kitabı formülü  → 0          (cevap tamamen kayboldu; test, hatanın > 1 olduğunu kontrol eder)"),
+          ])
+          open("odev/yenilikler/README.md", "w").write(d)
+
+          # ----------------------------------------------------------------------------- spreadsheet
+          wb = openpyxl.load_workbook("odev/herdr-odev-duzeltmeler.xlsx")
+          ws = wb["Yeni Özellikler"]
+          assert ws.max_row == 8 and ws.cell(8, 1).value == 7
+          styles = [copy.copy(ws.cell(8, c)._style) for c in range(1, 9)]
+          row = [8, "herdr agent eval DIR --agent LABEL [--json]",
+                 "Etiketli ekran kümesinde (DIR/<durum>/*.txt) algılama kurallarının doğruluğunu ölçer: doğruluk, karışıklık matrisi, durum başına kesinlik/duyarlılık, yanlış sınıflanan ekranlar ve eşleyen kural.",
+                 "Her ekran kurulu kurallarla sınıflanır (explain_for_label); kesinlik hiç algılanmayan durumda tanımsızdır ('-'); tek hata çıkış kodu 1 verir (CI kapısı).",
+                 "src/detect/manifest.rs, src/cli/agent.rs, src/cli/agent/bindings.rs, tests/fixtures/detection-corpus/devin",
+                 "8 birim testi + gerçek binary ile CI: Devin örnek kümesi %100 (7/7); kasıtlı hatalı kümede çıkış kodu 1.",
+                 "feat: measure detection accuracy with agent eval", "Eklendi"]
+          for col, v in enumerate(row, 1):
+              ws.cell(9, col, v)._style = copy.copy(styles[col - 1])
+          race = next(r for r in range(2, 10) if str(ws.cell(r, 2).value).startswith("herdr agent race"))
+          ws.cell(race, 6).value = str(ws.cell(race, 6).value).rstrip(".") + ". Ayrıca: her yarışçının süresi kendi isteminden ölçülür (fix: time each agent race racer from its own prompt, birim testli)."
+
+          ws = wb["Diğer Projeler"]
+          assert [ws.cell(r, 1).value for r in range(2, ws.max_row + 1)] == ["Z1", "Z2", "Z3", "P1", "P2", "P3", "P4", "P5", "P6", "P7"]
+          styles = [copy.copy(ws.cell(2, c)._style) for c in range(1, 8)]
+          ZP, PP = "odev/yenilikler/zig-yenilikler.patch", "odev/yenilikler/pi-yenilikler.patch"
+          ws.insert_rows(5)
+          for col, v in enumerate(["Z4", "Zig", "std.math.RunningStats: sayısal olarak kararlı akış ortalaması/varyansı",
+                                   "1e9 + {4,7,13,16} için varyans 22,5; ders kitabı formülü E[x²]−E[x]² aynı veride 0 verir.",
+                                   "Welford güncellemesi (tek geçiş, sabit bellek); merge() Chan–Golub–LeVeque paralel birleştirme; değer yoksa null.",
+                                   "5 std testi (zig test --test-filter RunningStats): bilinen veri, büyük sabit, her bölme noktasında merge, f32", ZP], 1):
+              ws.cell(5, col, v)._style = copy.copy(styles[col - 1])
+          last = ws.max_row + 1
+          for col, v in enumerate(["P8", "pi", "Markdown istatistiklerinde zaman ve önbellek profili",
+                                   "Model/araç süresi, en yavaş 3 araç (p50, max), önbellek isabet oranı, çıktı hızı.",
+                                   "durationMs ve usage.cacheRead/cacheWrite alanlarından; en yakın sıra yüzdelik dilimi; verisi olmayan satır yazılmaz.",
+                                   "5 Vitest testi (session-profile.test.ts)", PP], 1):
+              ws.cell(last, col, v)._style = copy.copy(styles[col - 1])
+          assert [ws.cell(r, 1).value for r in range(2, ws.max_row + 1)] == ["Z1", "Z2", "Z3", "Z4", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"]
+          wb.save("odev/herdr-odev-duzeltmeler.xlsx")
+          print("published")
+          PY
+          "$RUNNER_TEMP/venv/bin/python" -I "$RUNNER_TEMP/publish.py"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add odev
+          git commit -m "docs: add agent eval, Zig RunningStats and pi profiling, and address the academic review"
+          git push origin master
+
+      - name: Refresh the releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="Patch series for herdrdev/herdr (45 commits): fixes #5970 (all bundled Python hooks), #6309, #6276, #5607, #5570, #5778, #5777, #6146, #6145, #6129, #6234, #6259, #6351, #5994, #6291, #6360, #6269, #6270, #5775, #5648, #5934, #5667, #5834, #5744, #5675, #5627, #5767, #5888, #6208, #5659, #5786, #6141, #6133, #6209, #5924, #6063, #6104, #5890; documents #5968; adds regression tests for #6344 and #6255; adds the CLI commands agent list --status, agent summary, agent top, agent wait-all, agent check-manifest, agent race, agent suggest-rule and agent eval (detection accuracy with a confusion matrix, precision and recall); times each agent race racer from its own prompt; lists every fix in CHANGELOG.md. The spreadsheet lists every change with its cause, fix and test evidence. Apply with: git am herdr-fixes.patch"
+          gh release upload herdr-fixes-final "$RUNNER_TEMP/herdr-fixes.patch" odev/herdr-odev-duzeltmeler.xlsx --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit herdr-fixes-final --repo "$GITHUB_REPOSITORY" --notes "$notes"
+          gh release create herdr-fixes-v18 "$RUNNER_TEMP/herdr-fixes.patch" odev/herdr-odev-duzeltmeler.xlsx \
+            --repo "$GITHUB_REPOSITORY" --target herdr-fixes \
+            --title "herdr fixes v18 (adds agent eval)" --notes "$notes"
+          gh release create diger-projeler-v4 odev/yenilikler/zig-yenilikler.patch odev/yenilikler/pi-yenilikler.patch \
+            --repo "$GITHUB_REPOSITORY" --target master \
+            --title "Zig and pi innovations (12)" \
+            --notes "Zig (4 commits): zig build suggests the closest step, -D option and enum option value (std.ascii.closestMatchIgnoreCase), and std.math.RunningStats adds numerically stable streaming mean and variance (Welford) with parallel merge (Chan et al.). pi (4 commits): did-you-mean suggestions for slash commands, command-line options, models, providers and option values; Markdown session export from /export and pi --export with a statistics table and a time and cache profile. Each series was applied and tested with the project's own checks in CI. Apply with git am."
