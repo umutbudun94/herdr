@@ -305,7 +305,52 @@ Her teslim, `apply-fixes` dalındaki bir GitHub Actions iş akışında **temiz 
 | Entegrasyon | `just integration-assets-test` (Bun) | Ajan eklentileri; eklenen 4 TypeScript testi |
 | Doküman | `just docs-contract-test` + çeviri eşliği | Doküman sözleşmesi, 3 dilde başlık uyumu |
 
-**Test ilkesi:** Her düzeltmenin testi, hatanın senaryosunu doğrudan kodlar (issue'daki ekran, komut ya da dosya). Testin eski kodda **kırmızı** olduğunun ayrıca çalıştırılarak görüldüğü düzeltmeler, tabloda "eski kodda başarısız, yenisinde geçti" notuyla işaretlidir; bu not taşımayan satırlarda yalnızca yeni kodda geçtiği kanıtlanmıştır.
+**Test ilkesi:** Her düzeltmenin testi, hatanın senaryosunu doğrudan kodlar. Bunun gerçekten hatayı yakaladığı **CI'da ölçüldü** ([çalıştırma 48378845512](https://github.com/umutbudun94/herdr/actions/runs/48378845512)): her `fix:` commit'inde yeni testler önce düzeltmeyle, sonra yalnızca düzeltme geri alınmışken çalıştırıldı (testler aynen kaldı; geri alınan: kural `.toml`'ları, hook betikleri ve Rust dosyalarında test modülü dışındaki değişiklikler). Sonuç (38 commit): **22** commit'te test düzeltmesiz kırmızı, düzeltmeyle yeşil; 11 commit'te test, düzeltmenin eklediği koda dayandığı için düzeltmesiz derlenmiyor; 1 commit'te test düzeltmesiz de geçiyor (yani hatayı tek başına yakalamıyor); 2 commit ölçülemedi (geri alma testi de kaldırdı); 2 commit'te yeni test yok (mevcut test güncellendi). Ayrıntı aşağıdaki tabloda; ham sonuçlar: [`kanit/failbefore.json`](kanit/failbefore.json).
+
+<details><summary>🔬 Düzeltmesiz test sonuçları (38 commit)</summary>
+
+| Commit | Düzeltme | Sonuç | Düzeltmesiz test çıktısı |
+|---|---|---|---|
+| [`61bcd69`](https://github.com/umutbudun94/herdr/commit/61bcd697f9ee8e551ebda060c2e3ba0e7b829a87) | report claude sessions on python without time.time_ns | 🔴→🟢 düzeltmesiz kırmızı, düzeltmeyle yeşil | 1 run, 0 passed, 1 failed |
+| [`7b21aff`](https://github.com/umutbudun94/herdr/commit/7b21afffcb3d0f42ce64caacf16d9ee2859e8ab0) | edit commented config section headers in place | 🔴→🟢 düzeltmesiz kırmızı, düzeltmeyle yeşil | 7 run, 1 passed, 6 failed |
+| [`1f3b3c0`](https://github.com/umutbudun94/herdr/commit/1f3b3c0a985f4cb97253522d3066199ca5d222eb) | keep empty arguments in linux process argv | 🧱 test, düzeltmenin eklediği koda dayanıyor (düzeltmesiz derlenmez) |  |
+| [`04de487`](https://github.com/umutbudun94/herdr/commit/04de4873110f54ac9c7c7db2612db151093d91d5) | merge codex hooks flag into quoted features table | 🔴→🟢 düzeltmesiz kırmızı, düzeltmeyle yeşil | 3 run, 1 passed, 2 failed |
+| [`b9d97fd`](https://github.com/umutbudun94/herdr/commit/b9d97fdbbb77768c82d8bc3c1d890fe7548abb9a) | treat unquoted bash hook commands as herdr-owned | 🔴→🟢 düzeltmesiz kırmızı, düzeltmeyle yeşil | 2 run, 0 passed, 2 failed |
+| [`4aea754`](https://github.com/umutbudun94/herdr/commit/4aea7542c354f560174f3771d3c6f707f5a45427) | run every python hook on python without time.time_ns | 🔴→🟢 düzeltmesiz kırmızı, düzeltmeyle yeşil | 1 run, 0 passed, 1 failed |
+| [`716859e`](https://github.com/umutbudun94/herdr/commit/716859e0b9459f9e8856af7d10e64f0e45fcda15) | exit non-zero when server reload-config fails | 🧱 test, düzeltmenin eklediği koda dayanıyor (düzeltmesiz derlenmez) |  |
+| [`7ae90da`](https://github.com/umutbudun94/herdr/commit/7ae90daf22cc8049e26f9797b2e771f6324703fe) | report an unusable default_shell in config check | ❔ ölçülemedi (geri alma, testi de kaldırdı) |  |
+| [`2c2cca5`](https://github.com/umutbudun94/herdr/commit/2c2cca5396af50f2a537fd2b8f23e0e5012ad2fd) | report opencode tool calls and prune its child session map | 🔴→🟢 düzeltmesiz kırmızı, düzeltmeyle yeşil | 3 fail |
+| [`26b674f`](https://github.com/umutbudun94/herdr/commit/26b674faa423362c96db963838f2492db5bf4ba2) | keep a managed agent ready after agent rename --clear | 🧱 test, düzeltmenin eklediği koda dayanıyor (düzeltmesiz derlenmez) |  |
+| [`dbf587c`](https://github.com/umutbudun94/herdr/commit/dbf587c460e54ffd47ab67cab6c90b2abf0ddbf1) | emit workspace.closed when the last pane exits | 🔴→🟢 düzeltmesiz kırmızı, düzeltmeyle yeşil | 2 run, 1 passed, 1 failed |
+| [`8980de6`](https://github.com/umutbudun94/herdr/commit/8980de6278d874fe358ff63f455041375089ba5b) | don't end an alternate-screen read at the first slow redraw | 🧱 test, düzeltmenin eklediği koda dayanıyor (düzeltmesiz derlenmez) |  |
+| [`c7db658`](https://github.com/umutbudun94/herdr/commit/c7db65869bb09967c07000189180e4b65525b76c) | stop a closing pane from holding up other requests | 🧱 test, düzeltmenin eklediği koda dayanıyor (düzeltmesiz derlenmez) |  |
+| [`f45afd1`](https://github.com/umutbudun94/herdr/commit/f45afd1df35ffb52675efad5f7f064877a8ab8a5) | wake the idle server on client connections instead of polling | 🧱 test, düzeltmenin eklediği koda dayanıyor (düzeltmesiz derlenmez) |  |
+| [`ccdeffa`](https://github.com/umutbudun94/herdr/commit/ccdeffa72ab1cf60682ced0da93c0ea9b081d7b8) | sweep ssh dirs and sockets left by exited remote CLI calls | 🧱 test, düzeltmenin eklediği koda dayanıyor (düzeltmesiz derlenmez) |  |
+| [`40efbbe`](https://github.com/umutbudun94/herdr/commit/40efbbe700c68688059f242beec050319c6049c0) | detect devin's workspace trust prompt as blocked | 🔴→🟢 düzeltmesiz kırmızı, düzeltmeyle yeşil | 1 run, 0 passed, 1 failed |
+| [`daae371`](https://github.com/umutbudun94/herdr/commit/daae371c2d0981baea491b58ea55a02e2cca240b) | trim machine labels on rename and refuse taken labels | 🔴→🟢 düzeltmesiz kırmızı, düzeltmeyle yeşil | 1 run, 0 passed, 1 failed |
+| [`632451b`](https://github.com/umutbudun94/herdr/commit/632451bdc064be9ba15428e5552c3025aad29b07) | report codex pickers that end in esc to go back as blocked | 🔴→🟢 düzeltmesiz kırmızı, düzeltmeyle yeşil | 1 run, 0 passed, 1 failed |
+| [`e01cc28`](https://github.com/umutbudun94/herdr/commit/e01cc28818574bcd673066b56d9d171f69355c4f) | recognize the current devin thinking, queued and question footers | 🔴→🟢 düzeltmesiz kırmızı, düzeltmeyle yeşil | 1 run, 0 passed, 1 failed |
+| [`afe9e41`](https://github.com/umutbudun94/herdr/commit/afe9e4123bc847bcafd8144bf04d8de06b22e688) | read muse panes at the ❯ prompt as idle | ⚪ düzeltmesiz de yeşil (test hatayı yakalamıyor) |  |
+| [`da79ff0`](https://github.com/umutbudun94/herdr/commit/da79ff0f3ca36eff2e77ec69b19f7ca340dbf4a8) | keep claude permission dialogs blocked below a stray rule | 🔴→🟢 düzeltmesiz kırmızı, düzeltmeyle yeşil | 1 run, 0 passed, 1 failed |
+| [`3bb042e`](https://github.com/umutbudun94/herdr/commit/3bb042e9b2c4e92fe87fe7d5509392c795143cf5) | let agent prompt reach a reported agent under another binary name | ❔ ölçülemedi (geri alma, testi de kaldırdı) |  |
+| [`d67b5da`](https://github.com/umutbudun94/herdr/commit/d67b5da1fe63870310eeb64f0ea96e82452f21bd) | accept brush and other POSIX shells as available pane shells | — yeni test yok (mevcut test güncellendi) |  |
+| [`c2b4827`](https://github.com/umutbudun94/herdr/commit/c2b48276c102e6a1e2c1b4bd9e6e337fd258f737) | skip a paplay that is pacat when playing linux sounds | 🧱 test, düzeltmenin eklediği koda dayanıyor (düzeltmesiz derlenmez) |  |
+| [`2e7376e`](https://github.com/umutbudun94/herdr/commit/2e7376e5ec1e0b15965cf441c1ac8d8ce983b340) | keep an agent's name when its first turn outlasts agent start | 🔴→🟢 düzeltmesiz kırmızı, düzeltmeyle yeşil | 1 run, 0 passed, 1 failed |
+| [`ef71300`](https://github.com/umutbudun94/herdr/commit/ef7130016f29f55b478dd3445aa9a815c827da41) | restore a resumed agent in the directory it ran in | 🧱 test, düzeltmenin eklediği koda dayanıyor (düzeltmesiz derlenmez) |  |
+| [`1b886cc`](https://github.com/umutbudun94/herdr/commit/1b886ccd7cd0b157ce901e62dc0f95d410a5d0e7) | report claude and codex first-run screens as blocked | 🔴→🟢 düzeltmesiz kırmızı, düzeltmeyle yeşil | 1 run, 0 passed, 1 failed |
+| [`74d2a33`](https://github.com/umutbudun94/herdr/commit/74d2a33b1c3d5fb9cf318348d20290c0fdc1ed0a) | let a devin session switched in-process replace the stored one | 🔴→🟢 düzeltmesiz kırmızı, düzeltmeyle yeşil | 1 run, 0 passed, 1 failed |
+| [`13d07fb`](https://github.com/umutbudun94/herdr/commit/13d07fb3db7c71fea8b5a3497ea2b135e012d303) | reveal the focused workspace's agents after a workspace switch | 🧱 test, düzeltmenin eklediği koda dayanıyor (düzeltmesiz derlenmez) |  |
+| [`c939955`](https://github.com/umutbudun94/herdr/commit/c939955ef52b318cbb7b646710e5f96937951b88) | send kitty keyboard stack changes only to hosts that support them | — yeni test yok (mevcut test güncellendi) |  |
+| [`239a260`](https://github.com/umutbudun94/herdr/commit/239a260c72129b83a2f4d1819753abe84620b385) | block agy file create and edit permission dialogs | 🔴→🟢 düzeltmesiz kırmızı, düzeltmeyle yeşil | 1 run, 0 passed, 1 failed |
+| [`74f9947`](https://github.com/umutbudun94/herdr/commit/74f9947cfa568b1a9bb7132abe4f3435ab5af452) | block kimi folder trust and grok sign-in screens | 🔴→🟢 düzeltmesiz kırmızı, düzeltmeyle yeşil | 2 run, 0 passed, 2 failed |
+| [`2bd160e`](https://github.com/umutbudun94/herdr/commit/2bd160e5a4adbbabcdb761ce7e925574d1f97d40) | report omp as working while it compacts the context | 🔴→🟢 düzeltmesiz kırmızı, düzeltmeyle yeşil | 1 fail |
+| [`151a885`](https://github.com/umutbudun94/herdr/commit/151a88581262e31b99e108cfaf84bc8b62aff547) | identify qoder's versioned cli binaries | 🔴→🟢 düzeltmesiz kırmızı, düzeltmeyle yeşil | 1 run, 0 passed, 1 failed |
+| [`515a041`](https://github.com/umutbudun94/herdr/commit/515a041f4d5c7f23a53775052c502c840ebf726d) | block claude permission dialogs in named sessions | 🔴→🟢 düzeltmesiz kırmızı, düzeltmeyle yeşil | 1 run, 0 passed, 1 failed |
+| [`c65bf54`](https://github.com/umutbudun94/herdr/commit/c65bf54791a2a1f5fa357795dd586b9b55aea6a6) | find claude's prompt box under a truncated session name | 🔴→🟢 düzeltmesiz kırmızı, düzeltmeyle yeşil | 1 run, 0 passed, 1 failed |
+| [`412d412`](https://github.com/umutbudun94/herdr/commit/412d41269355f9cf43f102dba882b295169abe07) | block cursor's workspace trust modal | 🔴→🟢 düzeltmesiz kırmızı, düzeltmeyle yeşil | 1 run, 0 passed, 1 failed |
+| [`1fe28d1`](https://github.com/umutbudun94/herdr/commit/1fe28d112ef62eb001c5970a21ed4142b496b931) | time each agent race racer from its own prompt | 🧱 test, düzeltmenin eklediği koda dayanıyor (düzeltmesiz derlenmez) |  |
+
+</details>
 
 <a id="bolum-7"></a>
 

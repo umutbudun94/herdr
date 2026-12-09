@@ -1,0 +1,704 @@
+[
+ {
+  "commit": "61bcd697f9ee8e551ebda060c2e3ba0e7b829a87",
+  "subject": "fix: report claude sessions on python without time.time_ns",
+  "rust_tests": [
+   "claude_session_hook_reports_on_python_without_time_ns"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "src/integration/assets/claude/herdr-agent-state.ps1",
+   "src/integration/assets/claude/herdr-agent-state.sh",
+   "src/integration/mod.rs (1/1 hunk)"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "1 run, 0 passed, 1 failed",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "7b21afffcb3d0f42ce64caacf16d9ee2859e8ab0",
+  "subject": "fix: edit commented config section headers in place",
+  "rust_tests": [
+   "upsert_section_bool_edits_header_with_trailing_comment",
+   "upsert_section_value_edits_header_with_inner_spaces",
+   "upsert_section_bool_stops_at_next_commented_header",
+   "upsert_section_bool_ignores_hash_inside_quoted_header",
+   "remove_section_key_handles_commented_header",
+   "upsert_top_level_bool_skips_keys_under_commented_first_header",
+   "remove_keybinding_config_sections_removes_commented_keys_header"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "7 run, 7 passed, 0 failed",
+  "reverted": [
+   "src/config/io.rs (7/8 hunk)"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "7 run, 1 passed, 6 failed",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "1f3b3c0a985f4cb97253522d3066199ca5d222eb",
+  "subject": "fix: keep empty arguments in linux process argv",
+  "rust_tests": [
+   "parse_proc_cmdline_keeps_empty_arguments",
+   "parse_proc_cmdline_handles_terminators_and_empty_input",
+   "process_argv_reports_empty_arguments_of_a_live_process"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "3 run, 3 passed, 0 failed",
+  "reverted": [
+   "src/platform/linux.rs (1/2 hunk)"
+  ],
+  "without_fix": "compile_error",
+  "without_fix_detail": "    --> src/platform/linux.rs:2264:13\n     |\n2264 |             parse_proc_cmdline(b\"postgres: writer\"),\n     |             ^^^^^^^^^^^^^^^^^^ not found in this scope\n\nerror[E0425]: cannot find function `parse_proc_cmdline` in this scope\n    --> src/platform/linux.rs:2267:20\n     |\n2267 |         assert_eq!(parse_proc_cmdline(b\"\"), None);\n     |                    ^^^^^^^^^^^^^^^^^^ not found in this scope\n\nerror[E0425]: cannot find function `parse_proc_cmdline` in this scope\n    --> src/platform/linux.rs:2268:20\n     |\n2268 |         assert_eq!(parse_proc_cmdline(b\"\\0\"), None);\n     |                    ^^^^^^^^^^^^^^^^^^ not found in this scope\n\nerror[E0425]: cannot find function `parse_proc_cmdline` in this scope\n    --> src/platform/linux.rs:2269:20\n     |\n2269 |         assert_eq!(parse_proc_cmdline(b\"\\0\\0\"), None);\n     |                    ^^^^^^^^^^^^^^^^^^ not found in this scope\n\nFor more information about this error, try `rustc --explain E0425`.\nwarning: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\nerror: could not compile `herdr` (bin \"herdr\" test) due to 6 previous errors\nwarning: build failed, waiting for other jobs to finish...\nerror: command `/home/runner/.rustup/toolchains/1.96.1-x86_64-unknown-linux-gnu/bin/cargo '--color=never' test --no-run --message-format json-render-diagnostics --locked` exited with code 101\n",
+  "outcome": "needs_fix_to_compile"
+ },
+ {
+  "commit": "04de4873110f54ac9c7c7db2612db151093d91d5",
+  "subject": "fix: merge codex hooks flag into quoted features table",
+  "rust_tests": [
+   "codex_config_merges_hooks_into_quoted_features_table",
+   "codex_config_treats_quoted_hooks_key_as_hooks",
+   "codex_config_ignores_nested_or_lookalike_features_tables"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "3 run, 3 passed, 0 failed",
+  "reverted": [
+   "src/integration/config_edit.rs (3/3 hunk)"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "3 run, 1 passed, 2 failed",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "b9d97fdbbb77768c82d8bc3c1d890fe7548abb9a",
+  "subject": "fix: treat unquoted bash hook commands as herdr-owned",
+  "rust_tests": [
+   "install_codex_replaces_unquoted_legacy_session_hook",
+   "hook_command_variants_include_unquoted_bash_form_only_for_shell_safe_paths"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "2 run, 2 passed, 0 failed",
+  "reverted": [
+   "src/integration/command.rs (1/1 hunk)",
+   "src/integration/config_edit.rs (2/2 hunk)"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "2 run, 0 passed, 2 failed",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "4aea7542c354f560174f3771d3c6f707f5a45427",
+  "subject": "fix: run every python hook on python without time.time_ns",
+  "rust_tests": [
+   "bundled_unix_hooks_fall_back_when_time_ns_is_missing"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "src/integration/assets/antigravity_cli/herdr-agent-state.ps1",
+   "src/integration/assets/antigravity_cli/herdr-agent-state.sh",
+   "src/integration/assets/codex/herdr-agent-state.ps1",
+   "src/integration/assets/codex/herdr-agent-state.sh",
+   "src/integration/assets/copilot/herdr-agent-state.ps1",
+   "src/integration/assets/copilot/herdr-agent-state.sh",
+   "src/integration/assets/cursor/herdr-agent-state.ps1",
+   "src/integration/assets/cursor/herdr-agent-state.sh",
+   "src/integration/assets/devin/herdr-agent-state.ps1",
+   "src/integration/assets/devin/herdr-agent-state.sh",
+   "src/integration/assets/droid/herdr-agent-state.ps1",
+   "src/integration/assets/droid/herdr-agent-state.sh",
+   "src/integration/assets/grok/herdr-agent-state.ps1",
+   "src/integration/assets/grok/herdr-agent-state.sh",
+   "src/integration/assets/kimi/herdr-agent-state.ps1",
+   "src/integration/assets/kimi/herdr-agent-state.sh",
+   "src/integration/assets/letta/herdr-agent-session.ps1",
+   "src/integration/assets/letta/herdr-agent-session.sh",
+   "src/integration/assets/mastracode/herdr-agent-state.ps1",
+   "src/integration/assets/mastracode/herdr-agent-state.sh",
+   "src/integration/assets/qodercli/herdr-agent-state.ps1",
+   "src/integration/assets/qodercli/herdr-agent-state.sh",
+   "src/integration/assets/qwen/herdr-agent-session.ps1",
+   "src/integration/assets/qwen/herdr-agent-session.sh",
+   "src/integration/mod.rs (12/12 hunk)"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "1 run, 0 passed, 1 failed",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "716859e0b9459f9e8856af7d10e64f0e45fcda15",
+  "subject": "fix: exit non-zero when server reload-config fails",
+  "rust_tests": [
+   "reload_config_exit_code_fails_when_the_reload_failed"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "src/cli/server.rs (1/2 hunk)"
+  ],
+  "without_fix": "compile_error",
+  "without_fix_detail": "PROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n   Compiling herdr v0.9.5 (/home/runner/work/herdr/herdr)\nerror[E0425]: cannot find function `reload_config_exit_code` in this scope\n   --> src/cli/server.rs:280:20\n    |\n280 |         assert_eq!(reload_config_exit_code(0, &failed), 1);\n    |                    ^^^^^^^^^^^^^^^^^^^^^^^ not found in this scope\n\nerror[E0425]: cannot find function `reload_config_exit_code` in this scope\n   --> src/cli/server.rs:287:24\n    |\n287 |             assert_eq!(reload_config_exit_code(0, &response), 0, \"{status}\");\n    |                        ^^^^^^^^^^^^^^^^^^^^^^^ not found in this scope\n\nerror[E0425]: cannot find function `reload_config_exit_code` in this scope\n   --> src/cli/server.rs:291:20\n    |\n291 |         assert_eq!(reload_config_exit_code(1, &error), 1);\n    |                    ^^^^^^^^^^^^^^^^^^^^^^^ not found in this scope\n\nFor more information about this error, try `rustc --explain E0425`.\nwarning: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\nerror: could not compile `herdr` (bin \"herdr\" test) due to 3 previous errors\nwarning: build failed, waiting for other jobs to finish...\nerror: command `/home/runner/.rustup/toolchains/1.96.1-x86_64-unknown-linux-gnu/bin/cargo '--color=never' test --no-run --message-format json-render-diagnostics --locked` exited with code 101\n",
+  "outcome": "needs_fix_to_compile"
+ },
+ {
+  "commit": "7ae90daf22cc8049e26f9797b2e771f6324703fe",
+  "subject": "fix: report an unusable default_shell in config check",
+  "rust_tests": [
+   "default_shell_diagnostic_reports_missing_shells_only"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "src/cli.rs (1/1 hunk)",
+   "src/config.rs (2/2 hunk)"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "0 run, 0 passed, 0 failed",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "2c2cca5396af50f2a537fd2b8f23e0e5012ad2fd",
+  "subject": "fix: report opencode tool calls and prune its child session map",
+  "rust_tests": [],
+  "ts_files": [
+   "src/integration/assets/opencode/herdr-agent-state.test.ts"
+  ],
+  "ts_new": 4,
+  "with_fix": "pass",
+  "with_fix_detail": "0 fail",
+  "reverted": [
+   "src/integration/assets/opencode/herdr-agent-state.js",
+   "src/integration/assets/opencode/herdr-tui-session.js",
+   "src/integration/assets/opencode/tui.js",
+   "src/integration/mod.rs (1/1 hunk)"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "3 fail",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "26b674faa423362c96db963838f2492db5bf4ba2",
+  "subject": "fix: keep a managed agent ready after agent rename --clear",
+  "rust_tests": [
+   "clearing_display_name_keeps_a_ready_managed_agent"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "src/app/agents.rs (1/1 hunk)",
+   "src/terminal/state.rs (1/2 hunk)"
+  ],
+  "without_fix": "compile_error",
+  "without_fix_detail": "warning: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n   Compiling herdr v0.9.5 (/home/runner/work/herdr/herdr)\nerror[E0599]: no method named `clear_agent_display_name` found for struct `terminal::state::TerminalState` in the current scope\n    --> src/terminal/state.rs:2815:18\n     |\n 129 | pub struct TerminalState {\n     | ------------------------ method `clear_agent_display_name` not found for this struct\n...\n2815 |         terminal.clear_agent_display_name();\n     |                  ^^^^^^^^^^^^^^^^^^^^^^^^\n     |\nhelp: there is a method `clear_agent_name` with a similar name\n     |\n2815 -         terminal.clear_agent_display_name();\n2815 +         terminal.clear_agent_name();\n     |\n\nFor more information about this error, try `rustc --explain E0599`.\nwarning: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\nerror: could not compile `herdr` (bin \"herdr\" test) due to 1 previous error\nwarning: build failed, waiting for other jobs to finish...\nerror: command `/home/runner/.rustup/toolchains/1.96.1-x86_64-unknown-linux-gnu/bin/cargo '--color=never' test --no-run --message-format json-render-diagnostics --locked` exited with code 101\n",
+  "outcome": "needs_fix_to_compile"
+ },
+ {
+  "commit": "dbf587c460e54ffd47ab67cab6c90b2abf0ddbf1",
+  "subject": "fix: emit workspace.closed when the last pane exits",
+  "rust_tests": [
+   "last_pane_exit_emits_pane_and_workspace_closed",
+   "pane_exit_in_surviving_workspace_emits_no_close_events"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "2 run, 2 passed, 0 failed",
+  "reverted": [
+   "src/app/api.rs (2/3 hunk)"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "2 run, 1 passed, 1 failed",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "8980de6278d874fe358ff63f455041375089ba5b",
+  "subject": "fix: don't end an alternate-screen read at the first slow redraw",
+  "rust_tests": [
+   "slow_redraw_after_the_step_timeout_continues_the_climb",
+   "silent_top_completes_after_the_settle_window"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "2 run, 2 passed, 0 failed",
+  "reverted": [
+   "src/server/alt_screen_read.rs (6/7 hunk)"
+  ],
+  "without_fix": "compile_error",
+  "without_fix_detail": "warning: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n   Compiling herdr v0.9.5 (/home/runner/work/herdr/herdr)\nerror[E0425]: cannot find value `MIN_TOP_SETTLE` in this scope\n    --> src/server/alt_screen_read.rs:1088:55\n     |\n1088 |         let top_at = harvest_started + STEP_TIMEOUT + MIN_TOP_SETTLE;\n     |                                                       ^^^^^^^^^^^^^^ not found in this scope\n\nFor more information about this error, try `rustc --explain E0425`.\nwarning: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\nerror: could not compile `herdr` (bin \"herdr\" test) due to 1 previous error\nwarning: build failed, waiting for other jobs to finish...\nerror: command `/home/runner/.rustup/toolchains/1.96.1-x86_64-unknown-linux-gnu/bin/cargo '--color=never' test --no-run --message-format json-render-diagnostics --locked` exited with code 101\n",
+  "outcome": "needs_fix_to_compile"
+ },
+ {
+  "commit": "c7db65869bb09967c07000189180e4b65525b76c",
+  "subject": "fix: stop a closing pane from holding up other requests",
+  "rust_tests": [
+   "background_shutdown_returns_before_a_stubborn_process_exits"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "src/app/mod.rs (2/2 hunk)",
+   "src/app/runtime.rs (1/1 hunk)",
+   "src/pane.rs (1/2 hunk)",
+   "src/server/headless.rs (1/1 hunk)",
+   "src/terminal/runtime.rs (1/1 hunk)"
+  ],
+  "without_fix": "compile_error",
+  "without_fix_detail": "warning: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n   Compiling herdr v0.9.5 (/home/runner/work/herdr/herdr)\nerror[E0599]: no method named `shutdown_in_background` found for struct `pane::PaneRuntime` in the current scope\n    --> src/pane.rs:4670:32\n     |\n1559 | pub struct PaneRuntime {\n     | ---------------------- method `shutdown_in_background` not found for this struct\n...\n4670 |         let shutdown = runtime.shutdown_in_background();\n     |                                ^^^^^^^^^^^^^^^^^^^^^^ method not found in `pane::PaneRuntime`\n\nFor more information about this error, try `rustc --explain E0599`.\nwarning: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\nerror: could not compile `herdr` (bin \"herdr\" test) due to 1 previous error\nwarning: build failed, waiting for other jobs to finish...\nerror: command `/home/runner/.rustup/toolchains/1.96.1-x86_64-unknown-linux-gnu/bin/cargo '--color=never' test --no-run --message-format json-render-diagnostics --locked` exited with code 101\n",
+  "outcome": "needs_fix_to_compile"
+ },
+ {
+  "commit": "f45afd1df35ffb52675efad5f7f064877a8ab8a5",
+  "subject": "fix: wake the idle server on client connections instead of polling",
+  "rust_tests": [
+   "idle_listener_wakes_on_a_connection_instead_of_polling"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "Cargo.toml",
+   "src/server/client_accept.rs (2/2 hunk)",
+   "src/server/headless.rs (8/8 hunk)"
+  ],
+  "without_fix": "compile_error",
+  "without_fix_detail": "dr)\nerror[E0560]: struct `headless::HeadlessServer` has no field named `client_listener_drained`\n   --> src/server/headless/tests/mod.rs:109:9\n    |\n109 |         client_listener_drained: false,\n    |         ^^^^^^^^^^^^^^^^^^^^^^^ `headless::HeadlessServer` does not have this field\n    |\n    = note: all struct fields are already assigned\n\nerror[E0425]: cannot find function `client_listener_readable` in this scope\n    --> src/server/headless/tests/mod.rs:8455:9\n     |\n8455 |         client_listener_readable(&listener, true),\n     |         ^^^^^^^^^^^^^^^^^^^^^^^^ not found in this scope\n\nerror[E0425]: cannot find function `client_listener_readable` in this scope\n    --> src/server/headless/tests/mod.rs:8464:9\n     |\n8464 |         client_listener_readable(&listener, true),\n     |         ^^^^^^^^^^^^^^^^^^^^^^^^ not found in this scope\n\nSome errors have detailed explanations: E0425, E0560.\nFor more information about an error, try `rustc --explain E0425`.\nwarning: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\nerror: could not compile `herdr` (bin \"herdr\" test) due to 3 previous errors\nwarning: build failed, waiting for other jobs to finish...\nerror: command `/home/runner/.rustup/toolchains/1.96.1-x86_64-unknown-linux-gnu/bin/cargo '--color=never' test --no-run --message-format json-render-diagnostics --locked` exited with code 101\n",
+  "outcome": "needs_fix_to_compile"
+ },
+ {
+  "commit": "ccdeffa72ab1cf60682ced0da93c0ea9b081d7b8",
+  "subject": "fix: sweep ssh dirs and sockets left by exited remote CLI calls",
+  "rust_tests": [
+   "remote_ssh_entry_names_parse_to_their_pid",
+   "sweep_removes_only_entries_of_exited_processes"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "2 run, 2 passed, 0 failed",
+  "reverted": [
+   "src/platform/unix_common.rs (2/3 hunk)"
+  ],
+  "without_fix": "compile_error",
+  "without_fix_detail": "\"),\n    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^ not found in this scope\n\nerror[E0425]: cannot find function `remote_ssh_entry_owner_pid` in this scope\n   --> src/platform/unix_common.rs:866:13\n    |\n866 |             remote_ssh_entry_owner_pid(\"herdr-api-7-0123abcd.sock\"),\n    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^ not found in this scope\n\nerror[E0425]: cannot find function `remote_ssh_entry_owner_pid` in this scope\n   --> src/platform/unix_common.rs:879:24\n    |\n879 |             assert_eq!(remote_ssh_entry_owner_pid(name), None, \"{name}\");\n    |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^ not found in this scope\n\nerror[E0425]: cannot find function `sweep_stale_remote_ssh_entries` in this scope\n   --> src/platform/unix_common.rs:911:9\n    |\n911 |         sweep_stale_remote_ssh_entries(&base, |pid| pid == 1002);\n    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not found in this scope\n\nFor more information about this error, try `rustc --explain E0425`.\nwarning: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\nerror: could not compile `herdr` (bin \"herdr\" test) due to 7 previous errors\nwarning: build failed, waiting for other jobs to finish...\nerror: command `/home/runner/.rustup/toolchains/1.96.1-x86_64-unknown-linux-gnu/bin/cargo '--color=never' test --no-run --message-format json-render-diagnostics --locked` exited with code 101\n",
+  "outcome": "needs_fix_to_compile"
+ },
+ {
+  "commit": "40efbbe700c68688059f242beec050319c6049c0",
+  "subject": "fix: detect devin's workspace trust prompt as blocked",
+  "rust_tests": [
+   "devin_workspace_trust_prompt_is_blocked"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "distribution/agent-detection/devin.toml",
+   "src/detect/manifests/devin.toml"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "1 run, 0 passed, 1 failed",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "daae371c2d0981baea491b58ea55a02e2cca240b",
+  "subject": "fix: trim machine labels on rename and refuse taken labels",
+  "rust_tests": [
+   "rename_trims_the_label_and_rejects_one_another_machine_uses"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "src/client/endpoint/catalog.rs (1/2 hunk)"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "1 run, 0 passed, 1 failed",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "632451bdc064be9ba15428e5552c3025aad29b07",
+  "subject": "fix: report codex pickers that end in esc to go back as blocked",
+  "rust_tests": [
+   "codex_model_picker_that_goes_back_is_blocked"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "distribution/agent-detection/codex.toml",
+   "src/detect/manifests/codex.toml"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "1 run, 0 passed, 1 failed",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "e01cc28818574bcd673066b56d9d171f69355c4f",
+  "subject": "fix: recognize the current devin thinking, queued and question footers",
+  "rust_tests": [
+   "devin_current_footers_report_working_and_blocked"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "distribution/agent-detection/devin.toml",
+   "src/detect/manifests/devin.toml"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "1 run, 0 passed, 1 failed",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "afe9e4123bc847bcafd8144bf04d8de06b22e688",
+  "subject": "fix: read muse panes at the ❯ prompt as idle",
+  "rust_tests": [
+   "muse_prompt_reads_idle_with_either_prompt_glyph"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "distribution/agent-detection/muse.toml",
+   "src/detect/manifests/muse.toml"
+  ],
+  "without_fix": "pass",
+  "without_fix_detail": "1 run, 1 passed, 0 failed",
+  "outcome": "green_before"
+ },
+ {
+  "commit": "da79ff0f3ca36eff2e77ec69b19f7ca340dbf4a8",
+  "subject": "fix: keep claude permission dialogs blocked below a stray rule",
+  "rust_tests": [
+   "claude_permission_dialog_stays_blocked_below_a_stray_rule"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "distribution/agent-detection/claude.toml",
+   "src/detect/manifests/claude.toml"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "1 run, 0 passed, 1 failed",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "3bb042e9b2c4e92fe87fe7d5509392c795143cf5",
+  "subject": "fix: let agent prompt reach a reported agent under another binary name",
+  "rust_tests": [
+   "a_renamed_agent_the_hook_reported_counts_as_hosted",
+   "the_shell_back_in_the_foreground_does_not_count_as_the_agent",
+   "an_unrecognised_job_without_a_matching_report_is_not_the_agent",
+   "a_recognised_agent_must_still_be_the_expected_one"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "4 run, 4 passed, 0 failed",
+  "reverted": [
+   "src/app/agents.rs (1/1 hunk)",
+   "src/app/api/agents.rs (2/2 hunk)",
+   "src/terminal/state.rs (1/1 hunk)"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "0 run, 0 passed, 0 failed",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "d67b5da1fe63870310eeb64f0ea96e82452f21bd",
+  "subject": "fix: accept brush and other POSIX shells as available pane shells",
+  "rust_tests": [],
+  "ts_files": [],
+  "ts_new": 0,
+  "outcome": "no_new_test"
+ },
+ {
+  "commit": "c2b48276c102e6a1e2c1b4bd9e6e337fd258f737",
+  "subject": "fix: skip a paplay that is pacat when playing linux sounds",
+  "rust_tests": [
+   "paplay_linked_to_pacat_is_recognised"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "src/sound.rs (2/3 hunk)"
+  ],
+  "without_fix": "compile_error",
+  "without_fix_detail": "warning: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n   Compiling herdr v0.9.5 (/home/runner/work/herdr/herdr)\nerror[E0425]: cannot find function `resolves_to_pacat` in this scope\n   --> src/sound.rs:399:17\n    |\n399 |         assert!(resolves_to_pacat(&linked));\n    |                 ^^^^^^^^^^^^^^^^^ not found in this scope\n\nerror[E0425]: cannot find function `resolves_to_pacat` in this scope\n   --> src/sound.rs:400:18\n    |\n400 |         assert!(!resolves_to_pacat(&real));\n    |                  ^^^^^^^^^^^^^^^^^ not found in this scope\n\nFor more information about this error, try `rustc --explain E0425`.\nwarning: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\nerror: could not compile `herdr` (bin \"herdr\" test) due to 2 previous errors\nwarning: build failed, waiting for other jobs to finish...\nerror: command `/home/runner/.rustup/toolchains/1.96.1-x86_64-unknown-linux-gnu/bin/cargo '--color=never' test --no-run --message-format json-render-diagnostics --locked` exited with code 101\n",
+  "outcome": "needs_fix_to_compile"
+ },
+ {
+  "commit": "2e7376e5ec1e0b15965cf441c1ac8d8ce983b340",
+  "subject": "fix: keep an agent's name when its first turn outlasts agent start",
+  "rust_tests": [
+   "managed_agent_working_past_the_start_timeout_keeps_its_name"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "src/terminal/state.rs (1/2 hunk)"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "1 run, 0 passed, 1 failed",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "ef7130016f29f55b478dd3445aa9a815c827da41",
+  "subject": "fix: restore a resumed agent in the directory it ran in",
+  "rust_tests": [
+   "restore_cwd_prefers_a_running_agents_directory"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "src/persist/snapshot.rs (2/3 hunk)"
+  ],
+  "without_fix": "compile_error",
+  "without_fix_detail": " GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n   Compiling herdr v0.9.5 (/home/runner/work/herdr/herdr)\nerror[E0425]: cannot find function `restore_cwd` in this scope\n    --> src/persist/snapshot.rs:1399:20\n     |\n1399 |         assert_eq!(restore_cwd(shell.clone(), Some(agent.clone())), agent);\n     |                    ^^^^^^^^^^^ not found in this scope\n\nerror[E0425]: cannot find function `restore_cwd` in this scope\n    --> src/persist/snapshot.rs:1400:20\n     |\n1400 |         assert_eq!(restore_cwd(shell.clone(), None), shell);\n     |                    ^^^^^^^^^^^ not found in this scope\n\nerror[E0425]: cannot find function `restore_cwd` in this scope\n    --> src/persist/snapshot.rs:1402:13\n     |\n1402 |             restore_cwd(shell.clone(), Some(PathBuf::from(\"relative\"))),\n     |             ^^^^^^^^^^^ not found in this scope\n\nFor more information about this error, try `rustc --explain E0425`.\nwarning: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\nerror: could not compile `herdr` (bin \"herdr\" test) due to 3 previous errors\nwarning: build failed, waiting for other jobs to finish...\nerror: command `/home/runner/.rustup/toolchains/1.96.1-x86_64-unknown-linux-gnu/bin/cargo '--color=never' test --no-run --message-format json-render-diagnostics --locked` exited with code 101\n",
+  "outcome": "needs_fix_to_compile"
+ },
+ {
+  "commit": "1b886ccd7cd0b157ce901e62dc0f95d410a5d0e7",
+  "subject": "fix: report claude and codex first-run screens as blocked",
+  "rust_tests": [
+   "first_run_screens_are_blocked"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "distribution/agent-detection/claude.toml",
+   "distribution/agent-detection/codex.toml",
+   "src/detect/manifests/claude.toml",
+   "src/detect/manifests/codex.toml"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "1 run, 0 passed, 1 failed",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "74d2a33b1c3d5fb9cf318348d20290c0fdc1ed0a",
+  "subject": "fix: let a devin session switched in-process replace the stored one",
+  "rust_tests": [
+   "devin_session_switched_inside_the_process_replaces_the_stored_one"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "src/terminal/state.rs (1/2 hunk)"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "1 run, 0 passed, 1 failed",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "13d07fb3db7c71fea8b5a3497ea2b135e012d303",
+  "subject": "fix: reveal the focused workspace's agents after a workspace switch",
+  "rust_tests": [
+   "workspace_agent_index_prefers_the_active_tab_of_the_target_workspace"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "src/client/shell/actions.rs (2/2 hunk)",
+   "src/client/shell/state.rs (2/2 hunk)"
+  ],
+  "without_fix": "compile_error",
+  "without_fix_detail": "  --> src/client/shell/tests/endpoints.rs:3052:30\n     |\n3052 |         super::super::state::workspace_agent_index(&projected, &order, \"ws_2\"),\n     |                              ^^^^^^^^^^^^^^^^^^^^^ not found in `super::super::state`\n\nerror[E0425]: cannot find function `workspace_agent_index` in module `super::super::state`\n    --> src/client/shell/tests/endpoints.rs:3057:30\n     |\n3057 |         super::super::state::workspace_agent_index(&projected, &order, \"ws_2\"),\n     |                              ^^^^^^^^^^^^^^^^^^^^^ not found in `super::super::state`\n\nerror[E0425]: cannot find function `workspace_agent_index` in module `super::super::state`\n    --> src/client/shell/tests/endpoints.rs:3061:30\n     |\n3061 |         super::super::state::workspace_agent_index(&projected, &order, \"ws_none\"),\n     |                              ^^^^^^^^^^^^^^^^^^^^^ not found in `super::super::state`\n\nFor more information about this error, try `rustc --explain E0425`.\nwarning: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\nerror: could not compile `herdr` (bin \"herdr\" test) due to 3 previous errors\nwarning: build failed, waiting for other jobs to finish...\nerror: command `/home/runner/.rustup/toolchains/1.96.1-x86_64-unknown-linux-gnu/bin/cargo '--color=never' test --no-run --message-format json-render-diagnostics --locked` exited with code 101\n",
+  "outcome": "needs_fix_to_compile"
+ },
+ {
+  "commit": "c939955ef52b318cbb7b646710e5f96937951b88",
+  "subject": "fix: send kitty keyboard stack changes only to hosts that support them",
+  "rust_tests": [],
+  "ts_files": [],
+  "ts_new": 0,
+  "outcome": "no_new_test"
+ },
+ {
+  "commit": "239a260c72129b83a2f4d1819753abe84620b385",
+  "subject": "fix: block agy file create and edit permission dialogs",
+  "rust_tests": [
+   "agy_permission_dialogs_are_blocked"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "distribution/agent-detection/antigravity.toml",
+   "src/detect/manifests/antigravity.toml"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "1 run, 0 passed, 1 failed",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "74f9947cfa568b1a9bb7132abe4f3435ab5af452",
+  "subject": "fix: block kimi folder trust and grok sign-in screens",
+  "rust_tests": [
+   "kimi_folder_trust_prompt_is_blocked",
+   "grok_sign_in_screen_is_blocked"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "2 run, 2 passed, 0 failed",
+  "reverted": [
+   "distribution/agent-detection/grok.toml",
+   "distribution/agent-detection/kimi.toml",
+   "src/detect/manifests/grok.toml",
+   "src/detect/manifests/kimi.toml"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "2 run, 0 passed, 2 failed",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "2bd160e5a4adbbabcdb761ce7e925574d1f97d40",
+  "subject": "fix: report omp as working while it compacts the context",
+  "rust_tests": [],
+  "ts_files": [
+   "src/integration/assets/herdr-agent-state.test.ts"
+  ],
+  "ts_new": 2,
+  "with_fix": "pass",
+  "with_fix_detail": "0 fail",
+  "reverted": [
+   "src/integration/assets/omp/herdr-agent-state.ts",
+   "src/integration/mod.rs (1/1 hunk)"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "1 fail",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "151a88581262e31b99e108cfaf84bc8b62aff547",
+  "subject": "fix: identify qoder's versioned cli binaries",
+  "rust_tests": [
+   "qoder_versioned_binaries_are_identified"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "src/detect/mod.rs (2/3 hunk)"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "1 run, 0 passed, 1 failed",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "515a041f4d5c7f23a53775052c502c840ebf726d",
+  "subject": "fix: block claude permission dialogs in named sessions",
+  "rust_tests": [
+   "claude_named_session_permission_dialog_is_blocked"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "distribution/agent-detection/claude.toml",
+   "src/detect/manifests/claude.toml"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "1 run, 0 passed, 1 failed",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "c65bf54791a2a1f5fa357795dd586b9b55aea6a6",
+  "subject": "fix: find claude's prompt box under a truncated session name",
+  "rust_tests": [
+   "truncated_title_border_still_opens_the_prompt_box"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "src/detect/manifest.rs (2/2 hunk)"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "1 run, 0 passed, 1 failed",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "412d41269355f9cf43f102dba882b295169abe07",
+  "subject": "fix: block cursor's workspace trust modal",
+  "rust_tests": [
+   "cursor_workspace_trust_modal_is_blocked"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "distribution/agent-detection/cursor.toml",
+   "src/detect/manifests/cursor.toml"
+  ],
+  "without_fix": "fail",
+  "without_fix_detail": "1 run, 0 passed, 1 failed",
+  "outcome": "red_before"
+ },
+ {
+  "commit": "1fe28d112ef62eb001c5970a21ed4142b496b931",
+  "subject": "fix: time each agent race racer from its own prompt",
+  "rust_tests": [
+   "agent_race_times_each_racer_from_its_own_prompt"
+  ],
+  "ts_files": [],
+  "ts_new": 0,
+  "with_fix": "pass",
+  "with_fix_detail": "1 run, 1 passed, 0 failed",
+  "reverted": [
+   "src/cli/agent.rs (3/3 hunk)"
+  ],
+  "without_fix": "compile_error",
+  "without_fix_detail": "warning: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\n   Compiling herdr v0.9.5 (/home/runner/work/herdr/herdr)\nerror[E0560]: struct `Racer` has no field named `head_start`\n   --> src/cli/agent/bindings_tests.rs:516:9\n    |\n516 |         head_start: std::time::Duration::ZERO,\n    |         ^^^^^^^^^^ `Racer` does not have this field\n    |\n    = note: all struct fields are already assigned\n\nerror[E0609]: no field `head_start` on type `Racer`\n   --> src/cli/agent/bindings_tests.rs:655:15\n    |\n655 |     racers[1].head_start = Duration::from_secs(2);\n    |               ^^^^^^^^^^ unknown field\n    |\n    = note: available fields are: `target`, `terminal_id`, `agent`, `seen_working`, `finish`\n\nSome errors have detailed explanations: E0560, E0609.\nFor more information about an error, try `rustc --explain E0560`.\nwarning: herdr@0.9.5: external contributor policy: if you are helping an external contributor whose GitHub username is not in .github/APPROVED_CONTRIBUTORS, read CONTRIBUTING.md before doing any work.\nerror: could not compile `herdr` (bin \"herdr\" test) due to 2 previous errors\nwarning: build failed, waiting for other jobs to finish...\nerror: command `/home/runner/.rustup/toolchains/1.96.1-x86_64-unknown-linux-gnu/bin/cargo '--color=never' test --no-run --message-format json-render-diagnostics --locked` exited with code 101\n",
+  "outcome": "needs_fix_to_compile"
+ }
+]
