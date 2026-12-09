@@ -1,0 +1,119 @@
+name: odev-v34-trailer                                    # İş akışının adı (Actions sayfasında görünür)
+
+# İlk 13 commit'e eksik Co-Authored-By satırını ekler ve seriyi YENİ herdr-fixes-v19 dalına iter.  # Amaç açıklaması
+# herdr-fixes dalı ve geçmişi olduğu gibi kalır (zorla itme yok). Kod ağacı değişmez (kontrol edilir).  # Güvenlik notu
+on:                                                       # Ne zaman çalışacağı
+  push:                                                   # Bir push olduğunda
+    branches: [apply-fixes]                               # Yalnızca apply-fixes dalına
+    paths: [".github/workflows/odev-v34-trailer.yml"]     # Ve yalnızca bu dosya değiştiğinde
+  workflow_dispatch:                                      # Elle de başlatılabilir
+
+permissions:                                              # GITHUB_TOKEN izinleri
+  contents: write                                         # Dal itme, release ve dosya yazma izni
+
+env:                                                      # Bütün adımlarda geçerli değişkenler
+  BASE: fc0f99a5c54e40e60270c4f91c20ebaef03bb924          # Upstream temel commit (serinin başladığı yer)
+  TREE: ee1a40b015dd4c37473eee0abb50fe2c8c68438e          # Serinin son kod ağacı; değişmemeli
+  OLD_HEAD: 9aa67459ea2f9b40aeb537ad27e1fb4c298b0687      # Şu anki herdr-fixes başı
+  BASE_README_SHA256: f78596bd90ef690512c416af28743f2f193c5d84f55f6c367009afb9dfde6451  # Raporun beklenen hâli
+  TRAILER: "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"  # Eklenecek satır (diğer 32 commit'tekiyle aynı)
+
+jobs:                                                     # İşler
+  trailer:                                                # Tek iş
+    runs-on: ubuntu-latest                                # Ubuntu sanal makinesinde çalışır
+    steps:                                                # Adımlar
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6  — depoyu indirir
+        with:                                             # checkout ayarları
+          fetch-depth: 0                                  # Tüm geçmişi indirir (yeniden yazma için şart)
+
+      - name: Add the missing trailer to herdr-fixes      # Adım: eksik satırı ekle
+        run: |                                            # Çok satırlı kabuk betiği
+          set -euo pipefail                               # Herhangi bir hatada dur
+          git config user.name "Umut Büdün"               # Commit yapan adı
+          git config user.email "umutbudun94@users.noreply.github.com"  # Commit yapan e-postası
+          git checkout -b herdr-fixes origin/herdr-fixes  # herdr-fixes dalına geç
+          test "$(git rev-parse HEAD)" = "$OLD_HEAD"      # Beklenen başta olduğumuzu doğrula
+          test "$(git rev-list --count "$BASE"..HEAD)" = 45   # 45 commit olduğunu doğrula
+          git rev-list --reverse "$BASE"..HEAD > "$RUNNER_TEMP/old.txt"   # Eski SHA listesini kaydet
+          export FILTER_BRANCH_SQUELCH_WARNING=1          # filter-branch uyarısını kapat
+          git filter-branch -f --msg-filter 'git interpret-trailers --if-exists doNothing --trailer "$TRAILER"' "$BASE"..HEAD  # Satırı yalnızca eksik olan mesajlara ekle
+          test "$(git rev-parse 'HEAD^{tree}')" = "$TREE" # Kod ağacının hiç değişmediğini doğrula
+          git rev-list --reverse "$BASE"..HEAD > "$RUNNER_TEMP/new.txt"   # Yeni SHA listesini kaydet
+          with=$(git log --format='%(trailers:key=Co-Authored-By,valueonly)%x00' "$BASE"..HEAD | tr -d '\n' | tr '\0' '\n' | grep -c 'noreply@anthropic.com')  # Satırı taşıyan commit sayısı
+          echo "commits with trailer: $with"              # Sayıyı yaz
+          test "$with" = 45                               # 45'in hepsinde olmalı
+          for f in old new; do wc -l < "$RUNNER_TEMP/$f.txt"; done   # İki listenin uzunluğunu yaz
+          git ls-remote --exit-code origin refs/heads/herdr-fixes-v19 && exit 1 || true   # Hedef dal zaten varsa dur (üzerine yazma yok)
+          git push origin HEAD:refs/heads/herdr-fixes-v19   # YENİ dala it; herdr-fixes dalına dokunulmaz
+          echo "NEW_HEAD=$(git rev-parse HEAD)" >> "$GITHUB_ENV"   # Yeni başı sonraki adımlara aktar
+          git format-patch "$BASE" --stdout > "$RUNNER_TEMP/herdr-fixes.patch"   # Yeni yama dosyasını üret
+          grep -c '^Co-Authored-By: Claude' "$RUNNER_TEMP/herdr-fixes.patch"     # Yamada satır sayısını yaz
+
+      - name: Update the report with the new commit ids  # Adım: rapordaki SHA'ları güncelle
+        run: |                                            # Çok satırlı kabuk betiği
+          set -euo pipefail                               # Hata olursa dur
+          git checkout -B master origin/master            # master dalına geç
+          echo "$BASE_README_SHA256  odev/README.md" | sha256sum -c -   # Raporun beklenen hâlde olduğunu doğrula
+          cat > "$RUNNER_TEMP/upd.py" <<'PY'
+          import os, re                                   # Ortam değişkenleri ve düzenli ifadeler
+          T = os.environ["RUNNER_TEMP"]                   # Geçici klasör
+          old = open(f"{T}/old.txt").read().split()       # Eski SHA'lar (sıralı)
+          new = open(f"{T}/new.txt").read().split()       # Yeni SHA'lar (aynı sırada)
+          assert len(old) == len(new) == 45               # İkisi de 45 olmalı
+          mapping = dict(zip(old, new))                   # Eski → yeni eşlemesi
+          p = "odev/README.md"                            # Rapor dosyası
+          r = open(p).read()                              # Raporu oku
+          count = 0                                       # Değiştirilen SHA sayacı
+          def sub(m):                                     # Bulunan her onaltılık dizi için çağrılır
+              global count                                # Sayacı güncellemek için
+              s = m.group(0)                              # Bulunan dizi
+              hits = [o for o in old if o.startswith(s)]  # Bu dizi hangi eski SHA'nın başı?
+              if len(hits) != 1:                          # Eşleşme yoksa (ör. CI çalıştırma no) dokunma
+                  return s                                # Olduğu gibi bırak
+              count += 1                                  # Bir SHA değişti
+              return mapping[hits[0]][:len(s)]            # Yeni SHA'yı aynı uzunlukta yaz
+          r = re.sub(r"(?<![0-9a-f])[0-9a-f]{7,40}(?![0-9a-f])", sub, r)   # Tüm SHA'ları dönüştür
+          print("replaced", count)                        # Kaç tane değiştiğini yaz
+          assert count >= 46, count                       # 45 satır linki (kısa+uzun) ve baş: en az 46
+          assert not any(o[:7] in r for o in old)         # Hiç eski SHA kalmamalı
+          run = os.environ["GITHUB_RUN_ID"]               # Bu çalışmanın numarası
+          url = f"https://github.com/umutbudun94/herdr/actions/runs/{run}"   # Bu çalışmanın linki
+          pairs = [                                       # Metin düzeltmeleri (eski, yeni)
+              ("bu, commit'lerin çoğunda (45'in 32'sinde) `Co-Authored-By` satırıyla belirtildi; ilk 13 commit'te bu satır eksik kaldı, ancak bu rapor tüm seri için yapay zekâ kullanımını açıkça beyan eder.",
+               f"bu, 45 commit'in **hepsinde** `Co-Authored-By` satırıyla belirtildi. İlk 13 commit'te eksik olan satır sonradan eklendi; bu sırada kod ağacının değişmediği CI'da kontrol edildi ([{run}]({url}))."),
+              ("· aynı ağaç, yayın çalışmasında `git am` ile yeniden uygulandı ([48299615334](https://github.com/umutbudun94/herdr/actions/runs/48299615334))",
+               f"· aynı kod ağacı (`ee1a40b`); commit mesajlarına `Co-Authored-By` satırı eklenince SHA'lar değişti ([{run}]({url}))"),
+              ("[Release `herdr-fixes-v18`](https://github.com/umutbudun94/herdr/releases/tag/herdr-fixes-v18)",
+               "[Release `herdr-fixes-v19`](https://github.com/umutbudun94/herdr/releases/tag/herdr-fixes-v19)"),
+              ("releases/download/herdr-fixes-v18/herdr-fixes.patch", "releases/download/herdr-fixes-v19/herdr-fixes.patch"),
+              ("| 🔖 Son doğrulanan sürüm | `herdr-fixes` başı", "| 🔖 Son doğrulanan sürüm | `herdr-fixes-v19` başı"),
+              ("[`herdr-fixes` dalı](https://github.com/umutbudun94/herdr/tree/herdr-fixes)", "[`herdr-fixes-v19` dalı](https://github.com/umutbudun94/herdr/tree/herdr-fixes-v19)"),
+              ("Aşağıdaki liste CI tarafından `herdr-fixes` dalından otomatik üretilmiştir;", "Aşağıdaki liste CI tarafından `herdr-fixes-v19` dalından otomatik üretilmiştir;"),
+              ("git checkout herdr-fixes                                         # 45 commit'lik seriyi içeren dal", "git checkout herdr-fixes-v19                                     # 45 commit'lik seriyi içeren dal"),
+              ("(yama, `herdr-fixes` dalının tabanı", "(yama, `herdr-fixes-v19` dalının tabanı"),
+              ("| `herdr-fixes` | Tüm değişiklikler: upstream `master` üzerine temiz, 45 commit'lik seri |", "| `herdr-fixes-v19` | Tüm değişiklikler: upstream `master` üzerine temiz, 45 commit'lik seri; her commit'te `Co-Authored-By` satırı var |\n| `herdr-fixes` | Aynı kod ağacı (`ee1a40b`), önceki commit mesajlarıyla; geçmiş korunsun diye değiştirilmedi |"),
+              ("· yayın: [48299615334](https://github.com/umutbudun94/herdr/actions/runs/48299615334).",
+               f"· yayın: [48299615334](https://github.com/umutbudun94/herdr/actions/runs/48299615334), [{run}]({url})."),
+          ]
+          for a, b in pairs:                              # Her düzeltme için
+              assert r.count(a) == 1, a[:60]              # Çapa tam bir kez geçmeli
+              r = r.replace(a, b)                         # Değiştir
+          open(p, "w").write(r)                           # Raporu yaz
+          PY
+          python3 -I "$RUNNER_TEMP/upd.py"                # Güncelleme betiğini çalıştır
+          git diff --stat                                 # Değişikliği göster
+          git config user.name "github-actions[bot]"      # Bot adı
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"  # Bot e-postası
+          git commit -am "docs: record the Co-Authored-By trailer on every commit and the new commit ids"  # Commit
+          git push origin master                          # master'a it
+
+      - name: Publish the release                         # Adım: yeni release
+        env:                                              # Adım değişkenleri
+          GH_TOKEN: ${{ github.token }}                   # gh CLI için kimlik
+        run: |                                            # Çok satırlı kabuk betiği
+          set -euo pipefail                               # Hata olursa dur
+          notes=$(gh release view herdr-fixes-v18 --repo "$GITHUB_REPOSITORY" --json body --jq .body)   # v18 notlarını al
+          notes="$notes Every commit carries a Co-Authored-By trailer (added to the first 13 without changing the code tree)."  # Notu ekle
+          gh release create herdr-fixes-v19 "$RUNNER_TEMP/herdr-fixes.patch" odev/herdr-odev-duzeltmeler.xlsx \
+            --repo "$GITHUB_REPOSITORY" --target herdr-fixes-v19 \
+            --title "herdr fixes v19 (AI co-authorship on every commit)" --notes "$notes"   # v19'u oluştur
