@@ -1,0 +1,27 @@
+name: herdr-failbefore-sonuc                              # İş akışının adı
+
+# herdr-failbefore çalışmasının sonuç dosyasını apply-fixes dalına commit'ler (incelemek için).  # Amaç
+on:                                                       # Ne zaman çalışacağı
+  push:                                                   # Push olduğunda
+    branches: [apply-fixes]                               # Yalnızca apply-fixes dalına
+    paths: [".github/workflows/herdr-failbefore-sonuc.yml"]   # Yalnızca bu dosya değiştiğinde
+
+permissions:                                              # İzinler
+  contents: write                                         # Commit izni
+  actions: read                                           # Artifact okuma izni
+
+jobs:                                                     # İşler
+  sonuc:                                                  # Tek iş
+    runs-on: ubuntu-latest                                # Ubuntu makinesi
+    steps:                                                # Adımlar
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6  — apply-fixes dalını indirir
+      - env:                                              # Adım değişkenleri
+          GH_TOKEN: ${{ github.token }}                   # gh CLI kimliği
+        run: |                                            # Kabuk betiği
+          set -euo pipefail                               # Hata olursa dur
+          gh run download 48360384187 --repo "$GITHUB_REPOSITORY" -n failbefore -D sonuc   # Artifact'i indir
+          git config user.name "github-actions[bot]"      # Bot adı
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"   # Bot e-postası
+          git add sonuc/failbefore.json                   # Sonuç dosyasını ekle
+          git commit -m "chore: store herdr-failbefore results (run 48360384187)"   # Commit
+          git push origin HEAD:apply-fixes                # apply-fixes'e it
