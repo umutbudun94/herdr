@@ -400,7 +400,7 @@ git -c user.name="Ad" -c user.email="e@posta" am herdr-fixes.patch
 
 ## 12. 🌐 Diğer projelere yenilikler: Zig ve pi
 
-Ders kapsamında verilen listedeki diğer iki projeye ([Zig](https://codeberg.org/ziglang/zig), [pi](https://pi.dev/)) toplam **10 yenilik** getirildi: Zig'e 3, pi'ye 7. Hepsi CI'da doğrulandı: pi'de projenin kendi kontrolleri ve tüm `coding-agent` test takımı, Zig'de `std.ascii` testleri ve `zig build` uçtan uca senaryoları ([CI çalıştırması](https://github.com/umutbudun94/herdr/actions/runs/48241175416)). Ayrıntılı açıklama, kanıt tabloları ve yamalar [`odev/yenilikler/`](yenilikler/README.md) klasöründe.
+Ders kapsamında verilen diğer iki projeye ([Zig](https://codeberg.org/ziglang/zig), [pi](https://pi.dev/)) toplam **10 yenilik** getirildi: Zig'e 3, pi'ye 7. Hepsi CI'da doğrulandı: pi'de projenin kendi kontrolleri ve tüm `coding-agent` test takımı, Zig'de `std.ascii` testleri ve `zig build` uçtan uca senaryoları ([CI çalıştırması](https://github.com/umutbudun94/herdr/actions/runs/48241175416)). Ayrıntılı açıklama, kanıt tabloları ve yamalar [`odev/yenilikler/`](yenilikler/README.md) klasöründe.
 
 | # | Proje | Yenilik | Örnek |
 |---|---|---|---|
@@ -415,4 +415,4 @@ Ders kapsamında verilen listedeki diğer iki projeye ([Zig](https://codeberg.or
 | P6 | pi | Yanlış yazılmış model ve sağlayıcı adına öneri | `claude-sonet-4-5` → `Did you mean "claude-sonnet-4-5"?` |
 | P7 | pi | `--thinking`, `--mode`, `--tui-mode` geçersiz değerine öneri | `medum` → `Did you mean "medium"?` |
 
-👉 Ortak fikir: herdr'daki `suggest-rule` gibi, **kullanıcının elle yaptığı düzeltmeyi araca yaptırmak**. Her dilde tek bir yardımcı fonksiyon yazıldı ve birden çok yerde kullanıldı: Zig'de `std.ascii.closestMatchIgnoreCase` (3 özellik), pi'de `closestName` (4 özellik).
+👉 Ortak fikir: herdr'daki `suggest-rule` gibi, **kullanıcının elle yaptığı düzeltmeyi araca yaptırmak**. Her dilde tek bir ortak öneri fonksiyonu birden çok yerde kullanıldı: Zig'de `std.ascii.closestMatchIgnoreCase` (3 özellik), pi'de `closestName` (4 özellik).
