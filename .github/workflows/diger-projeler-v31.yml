@@ -15,7 +15,7 @@ permissions:
 env:
   PI_BASE: 475d8087b4cb7d3f1caba5da0a9e720b40a4ee2a
   PI_SERIES_SHA256: 2e2ab47c5a19bf7431e9dfc8e1cf67d145a0b06b5edfb7e7a13aa3f94981889d
-  PI_PATCH3_SHA256: 47428f771bed854df0b78ff689d4877b5e64e06450cd259175e2c2090880fc20
+  PI_PATCH3_SHA256: ceb56ed9ce41132fe6f17cca8a9cb68af3950d05c75ab5207dc68e7019981327
   ZIG_SERIES_SHA256: 9979338f6349beb2e1ff444dd9817e24c6bb91030d2d93427fa6af6f5a4150a3
   BASE_README_SHA256: b401a6a9d3dce46505e4b11d9f4870b230f94d645f5c4302c27a15efc717c757
   BASE_XLSX_SHA256: 378c32806119f28fa19ee36204611fc85fb1509a4bd83dc6774ca02420ebfcf3
@@ -316,7 +316,7 @@ jobs:
           |---|---|
           | Model bulunamadı | `Model "claude-sonet-4-5" not found. Did you mean "claude-sonnet-4-5"? Use --list-models ...` |
           | Sağlayıcı bulunamadı | `Unknown provider "antropic". Did you mean "anthropic"? ...` |
-          | Sağlayıcı doğru, model yok (özel model kimliğine düşer) | `Model "gpt-4" not found for provider "openai". Did you mean "gpt-4o"? Using custom model id.` |
+          | Sağlayıcı doğru, model yok (özel model kimliğine düşer) | `Model "gtp-4o" not found for provider "openai". Did you mean "gpt-4o"? Using custom model id.` |
 
           Son durumda davranış değişmez (özel model kimliği hâlâ kullanılır); yalnızca uyarı daha yardımcı olur.
 
