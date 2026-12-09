@@ -11,6 +11,44 @@
 - `herdr agent suggest-rule --file PATH --agent LABEL` drafts a detection rule from a saved screen: it picks the screen's most distinctive lines, sets a priority above the rule that matches today, and checks the draft against the screen.
 - `herdr agent check-manifest PATH` checks a custom agent detection manifest before you install it, and says which agent it covers and where to copy it.
 
+### Fixed
+- Claude Code sessions and every other bundled Python hook work on Python versions without `time.time_ns`. (#5970)
+- Changing sound alerts or popups no longer adds a second `[ui.sound]` or `[ui.toast]` table when the existing header has a trailing comment or inner spaces, which made `config.toml` invalid. (#6309)
+- On Linux, empty-string arguments are kept in pane process info instead of being dropped. (#6276)
+- Enabling Codex hooks merges the flag into an existing quoted `[features]` table instead of writing a second one. (#5607)
+- Installing the Codex integration recognizes an unquoted `bash <path> <action>` hook command as Herdr's own instead of adding a duplicate. (#5570)
+- `herdr server reload-config` exits with a non-zero status when the reload fails. (#5778)
+- `herdr config check` reports a `default_shell` that does not exist or cannot run. (#5777)
+- OpenCode tool calls refresh the pane state, and child sessions are pruned from Herdr's session map. (#6145, #6146)
+- An agent started with `agent start` stays ready after `agent rename --clear`. (#6129)
+- The `workspace.closed` event is sent when the last pane of a workspace exits. (#6234)
+- Reading an alternate-screen program no longer stops at the first slow redraw. (#6259)
+- A pane that is closing no longer holds up other requests to the server. (#6351)
+- An idle server wakes on new client connections instead of polling. (#5994)
+- SSH folders and sockets left behind by exited remote CLI calls are cleaned up. (#6291)
+- Devin's workspace trust prompt shows as blocked. (#6360)
+- Machine labels are trimmed when renamed, and a label that is already taken is refused. (#6269, #6270)
+- Codex pickers that end with "esc to go back" show as blocked. (#5775)
+- Devin's current thinking, queued-message and question footers are recognized. (#5648)
+- Muse panes at the `❯` prompt show as idle. (#5934)
+- Claude permission dialogs stay blocked when a stray horizontal rule is drawn below them. (#5667)
+- `agent prompt` and `agent send-keys` reach an agent whose own hook reported it, even when its executable has a name Herdr does not recognize. (#5834)
+- `agent start` accepts panes running brush, ash, yash or oksh as interactive shells. (#5744)
+- On Linux, sounds play when `paplay` is really `pacat`. (#5675)
+- An agent keeps its name when its first turn takes longer than `agent start`. (#5627)
+- A resumed agent is restored in the directory it ran in. (#5767)
+- Claude Code and Codex first-run screens show as blocked. (#5888)
+- A Devin session started or switched inside a running Devin process replaces the stored one, so restore resumes the right session. (#6208)
+- Switching workspaces scrolls an overflowing agent panel to show the new workspace's agent. (#5659)
+- Pressing the prefix no longer prints kitty keyboard escape codes in terminals that do not support the kitty protocol, such as older GNOME Terminal. (#5786)
+- Antigravity file create and edit permission dialogs show as blocked. (#6141)
+- Kimi's folder trust screen and Grok's sign-in screen show as blocked. (#6133)
+- omp shows as working while it compacts its context. (#6209)
+- Qoder's versioned CLI binaries are recognized. (#5924)
+- Claude permission dialogs show as blocked in named sessions. (#6063)
+- Claude's prompt box is found when the session name is truncated. (#6104)
+- Cursor's workspace trust modal shows as blocked. (#5890)
+
 ## [0.9.5] - 2026-10-14
 
 This is a hotfix release for v0.9.4. See the v0.9.4 notes for the full feature release: https://github.com/herdrdev/herdr/releases/tag/v0.9.4
