@@ -1,0 +1,36 @@
+name: zig-kesif-v28
+
+# Read-only discovery: shows how current Zig reports unknown -D options and unknown zig build arguments.
+on:
+  push:
+    branches: [apply-fixes]
+    paths: [".github/workflows/zig-kesif-v28.yml"]
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Show the messages and their surroundings
+        run: |
+          git clone -q --filter=blob:none --no-checkout https://codeberg.org/ziglang/zig zig
+          cd zig
+          git checkout -q 1261d08ff
+          for pat in 'unrecognized argument' 'invalid option' 'nvalid option' 'no option named' 'unknown option' 'available_options'; do
+            echo "##### $pat"
+            grep -rn "$pat" lib/compiler lib/std/Build.zig lib/std/Build | head -12
+          done
+          f=lib/compiler/Maker.zig
+          for pat in 'unrecognized argument' 'nvalid option'; do
+            for n in $(grep -n "$pat" $f | cut -d: -f1 | head -2); do
+              echo "=== $f around $n ($pat)"
+              sed -n "$((n-25)),$((n+8))p" $f
+            done
+          done
+          for f in lib/std/Build.zig lib/compiler/build_runner.zig lib/compiler/configure_runner.zig; do
+            [ -f $f ] || continue
+            for n in $(grep -n 'nvalid option\|unrecognized argument' $f | cut -d: -f1 | head -2); do
+              echo "=== $f around $n"
+              sed -n "$((n-25)),$((n+8))p" $f
+            done
+          done
+          ls lib/compiler | head -40
