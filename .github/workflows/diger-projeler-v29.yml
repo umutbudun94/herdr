@@ -146,36 +146,24 @@ jobs:
           path = f"{root}/lib/compiler/configurer.zig"
           src = open(path).read()
           pat = re.compile(
-              r'^(?P<i>[ ]*)log\.err\("invalid option: \{q\}", \.\{name\}\);\n(?P<flag>(?P=i)builder\.invalid_user_input = true;\n)',
+              r'^(?P<i>[ ]*)log\.err\("invalid option: \{q\}", \.\{name\}\);\n(?P<flag>(?P=i)(?P<obj>\w+)\.invalid_user_input = true;\n)',
               re.M,
           )
           ms = list(pat.finditer(src))
           assert len(ms) == 1, ("configurer", len(ms))
           m = ms[0]
-          assert "if (!builder.available_options_map.contains(name)) {" in src[max(0, m.start() - 200):m.start()]
-          src = src[: m.start()] + suggest_block(m.group("i"), "arena", "builder.available_options_map.keys()", m.group("flag")) + src[m.end():]
+          obj = m.group("obj")
+          assert f"if (!{obj}.available_options_map.contains(name)) {{" in src[max(0, m.start() - 200):m.start()]
+          assert re.search(r"^    const arena = ", src, re.M)
+          src = src[: m.start()] + suggest_block(m.group("i"), "arena", f"{obj}.available_options_map.keys()", m.group("flag")) + src[m.end():]
           open(path, "w").write(src)
 
-          # std/Build.zig: the same check for dependency packages.
-          path = f"{root}/lib/std/Build.zig"
-          src = open(path).read()
-          pat = re.compile(
-              r'^(?P<i>[ ]*)log\.err\("invalid option: \{q\}", \.\{name\}\);\n(?P<flag>(?P=i)b\.markInvalidUserInput\(\);\n)',
-              re.M,
-          )
-          ms = list(pat.finditer(src))
-          assert len(ms) == 1, ("Build.zig", len(ms))
-          m = ms[0]
-          assert "fn validateUserInputDidItFail(b: *Build) bool {" in src[max(0, m.start() - 500):m.start()]
-          assert re.search(r"^allocator: Allocator,", src, re.M)
-          src = src[: m.start()] + suggest_block(m.group("i"), "b.allocator", "b.available_options_map.keys()", m.group("flag")) + src[m.end():]
-          open(path, "w").write(src)
           print("zig -D option edits applied")
           PY
           python3 -I "$RUNNER_TEMP/zig_edit2.py" "$PWD"
-          zig fmt lib/compiler/configurer.zig lib/std/Build.zig
-          zig fmt --check lib/std/ascii.zig lib/compiler/Maker.zig lib/compiler/configurer.zig lib/std/Build.zig
-          git add lib/compiler/configurer.zig lib/std/Build.zig
+          zig fmt lib/compiler/configurer.zig
+          zig fmt --check lib/std/ascii.zig lib/compiler/Maker.zig lib/compiler/configurer.zig
+          git add lib/compiler/configurer.zig
           git commit -q -F - <<'MSG'
           build: suggest the closest option for an unknown -D option
 
@@ -185,10 +173,8 @@ jobs:
 
               error: invalid option: "enable-tsets"; did you mean "enable-tests"?
 
-          Both places that check user options use std.ascii.closestMatchIgnoreCase:
-          the configurer, for the root package, and
-          std.Build.validateUserInputDidItFail, for dependencies. Without a
-          close match the message is unchanged.
+          The configurer uses std.ascii.closestMatchIgnoreCase, added in the
+          previous commit. Without a close match the message is unchanged.
 
           Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
           Claude-Session: https://claude.ai/code/session_018Vad4ZQkAzPTApy5bzUqM7
@@ -293,7 +279,7 @@ jobs:
 
           | Dil | Ortak yardımcı | Kullanan yerler |
           |---|---|---|
-          | Zig | `std.ascii.closestMatchIgnoreCase` | Z1 (`Maker.zig`), Z2 (`configurer.zig`, `std/Build.zig`) |
+          | Zig | `std.ascii.closestMatchIgnoreCase` | Z1 (`Maker.zig`), Z2 (`configurer.zig`) |
           | TypeScript | `closestName` (`slash-commands.ts`) | P1 (slash komutu), P3 (komut satırı seçeneği) |
 
           ## 🔧 Zig
@@ -319,12 +305,7 @@ jobs:
           error: invalid option: "enable-tsets"; did you mean "enable-tests"?
           ```
 
-          Değişiklik iki yerde yapıldı, çünkü Zig 0.18'de bu kontrol iki kez yazılmıştır:
-
-          | Dosya | Hangi paket için? |
-          |---|---|
-          | `lib/compiler/configurer.zig` | kök paket (`zig build` çalıştırılan proje) |
-          | `lib/std/Build.zig` (`validateUserInputDidItFail`) | bağımlılık paketleri |
+          Değişiklik `lib/compiler/configurer.zig` dosyasındadır: Zig 0.18'de komut satırında verilen `-D` seçenekleri, kök paketin yapılandırma (configure) aşamasında burada denetlenir. Yardımcı fonksiyon Z1'de eklenen `closestMatchIgnoreCase`'tir; yeni algoritma kodu yazılmadı.
 
           Eşleşme yoksa mesaj ve seçenek listesi eskisi gibidir.
 
@@ -332,7 +313,7 @@ jobs:
 
           | Kontrol | Sonuç |
           |---|---|
-          | `zig fmt --check` (değişen 4 dosya) | ✅ |
+          | `zig fmt --check` (değişen 3 dosya) | ✅ |
           | `zig test lib/std/std.zig --test-filter ascii` (yeni 2 test dahil) | ✅ |
           | Uçtan uca: `zig build tset` → `did you mean 'test'?` | ✅ |
           | Uçtan uca: `zig build benchmark` → öneri yok | ✅ |
@@ -451,14 +432,14 @@ jobs:
           | # | Proje | Yenilik | Örnek |
           |---|---|---|---|
           | Z1 | Zig | `zig build` yanlış adım adına öneri + `std.ascii` düzenleme uzaklığı fonksiyonları | `zig build tset` → `did you mean 'test'?` |
-          | Z2 | Zig | Yanlış yazılmış `-D` seçeneğine öneri (kök paket ve bağımlılıklar) | `-Denable-tsets` → `did you mean "enable-tests"?` |
+          | Z2 | Zig | Yanlış yazılmış `-D` seçeneğine öneri | `-Denable-tsets` → `did you mean "enable-tests"?` |
           | P1 | pi | Yanlış yazılmış slash komutu modele gönderilmez, en yakın komut önerilir | `/setings` → `Did you mean /settings?` |
           | P2 | pi | `/export oturum.md` ile Markdown transkript | Kullanıcı, yanıt, araç çağrısı ve sonucu |
           | P3 | pi | Bilinmeyen komut satırı seçeneğine öneri (yerleşik + eklenti seçenekleri) | `--mdoel` → `did you mean --model?` |
           | P4 | pi | Markdown dışa aktarmada istatistik tablosu | Mesaj, araç çağrısı, hata, token, maliyet |
           | P5 | pi | Komut satırından Markdown dışa aktarma | `pi --export oturum.jsonl oturum.md` |
 
-          👉 Ortak fikir: herdr'daki `suggest-rule` gibi, **kullanıcının elle yaptığı düzeltmeyi araca yaptırmak**. Her dilde tek bir yardımcı fonksiyon yazıldı ve birden çok yerde kullanıldı: Zig'de `std.ascii.closestMatchIgnoreCase` (3 dosya), pi'de `closestName` (2 özellik).
+          👉 Ortak fikir: herdr'daki `suggest-rule` gibi, **kullanıcının elle yaptığı düzeltmeyi araca yaptırmak**. Her dilde tek bir yardımcı fonksiyon yazıldı ve birden çok yerde kullanıldı: Zig'de `std.ascii.closestMatchIgnoreCase` (2 özellik), pi'de `closestName` (2 özellik).
           """
           open("odev/README.md", "w").write(r)
 
@@ -482,7 +463,7 @@ jobs:
                "zig fmt; std.ascii testleri (2 yeni test); uçtan uca zig build tset / benchmark", ZP],
               ["Z2", "Zig", "Yanlış yazılmış -D seçeneğine öneri",
                "zig build -Denable-tsets → invalid option: \"enable-tsets\"; did you mean \"enable-tests\"?",
-               "configurer.zig (kök paket) ve std/Build.zig (bağımlılıklar) aynı closestMatchIgnoreCase yardımcısını kullanır; eşleşme yoksa mesaj değişmez.",
+               "configurer.zig, -D seçeneklerini denetlerken Z1'deki closestMatchIgnoreCase yardımcısını kullanır; eşleşme yoksa mesaj değişmez.",
                "zig fmt; uçtan uca zig build -Denable-tsets / -Dfrobnicate", ZP],
               ["P1", "pi", "Yanlış yazılmış slash komutuna öneri",
                "/setings modele istem olarak gitmez; 'Did you mean /settings?' uyarısı; Enter'a tekrar basılırsa olduğu gibi gönderilir.",
