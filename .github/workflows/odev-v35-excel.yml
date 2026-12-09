@@ -1,0 +1,51 @@
+name: odev-v35-excel                                      # İş akışının adı
+
+# Excel'in "Özet" sayfasındaki dal linkini (B6) herdr-fixes-v19'a çevirir,  # Amaç
+# master'a commit'ler ve herdr-fixes-v19 release'indeki Excel kopyasını günceller.  # Amaç (devam)
+on:                                                       # Ne zaman çalışacağı
+  push:                                                   # Bir push olduğunda
+    branches: [apply-fixes]                               # Yalnızca apply-fixes dalına
+    paths: [".github/workflows/odev-v35-excel.yml"]       # Ve yalnızca bu dosya değiştiğinde
+  workflow_dispatch:                                      # Elle de başlatılabilir
+
+permissions:                                              # GITHUB_TOKEN izinleri
+  contents: write                                         # Commit ve release yükleme izni
+
+env:                                                      # Değişkenler
+  BASE_XLSX_SHA256: 74bc398fa681ea76f0673e7856ebef646145973438d668d5e74a074a9fec5ec1  # Excel'in beklenen hâli
+  OLD: https://github.com/umutbudun94/herdr/tree/herdr-fixes        # Eski link
+  NEW: https://github.com/umutbudun94/herdr/tree/herdr-fixes-v19    # Yeni link
+
+jobs:                                                     # İşler
+  excel:                                                  # Tek iş
+    runs-on: ubuntu-latest                                # Ubuntu makinesi
+    steps:                                                # Adımlar
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6  — depoyu indirir
+        with:                                             # checkout ayarları
+          ref: master                                     # master dalını indir
+      - name: Point the summary sheet at herdr-fixes-v19  # Adım: B6'yı düzelt
+        env:                                              # Adım değişkenleri
+          GH_TOKEN: ${{ github.token }}                   # gh CLI kimliği
+        run: |                                            # Kabuk betiği
+          set -euo pipefail                               # Hata olursa dur
+          f=odev/herdr-odev-duzeltmeler.xlsx              # Excel dosyası
+          echo "$BASE_XLSX_SHA256  $f" | sha256sum -c -   # Beklenen hâlde olduğunu doğrula
+          python3 -m venv "$RUNNER_TEMP/v"                # Ayrı Python ortamı
+          "$RUNNER_TEMP/v/bin/pip" install --quiet openpyxl==3.1.5   # openpyxl kur
+          "$RUNNER_TEMP/v/bin/python" -I - "$f" <<'PY'
+          import os, sys, openpyxl                        # Gerekli modüller
+          f = sys.argv[1]                                 # Dosya yolu
+          wb = openpyxl.load_workbook(f)                  # Excel'i aç (formüller korunur)
+          c = wb["Özet"]["B6"]                            # Düzeltme dalı hücresi
+          assert wb["Özet"]["A6"].value == "Düzeltme dalı"   # Doğru satırda olduğumuzu doğrula
+          assert c.value == os.environ["OLD"], c.value    # Eski değeri doğrula
+          c.value = os.environ["NEW"]                     # Yeni linki yaz
+          c.hyperlink = os.environ["NEW"]                 # Tıklanınca da yeni dala gitsin
+          wb.save(f)                                      # Kaydet
+          print("B6 ->", c.value)                         # Sonucu yaz
+          PY
+          git config user.name "github-actions[bot]"      # Bot adı
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"  # Bot e-postası
+          git commit -am "docs: point the spreadsheet summary at herdr-fixes-v19"   # Commit
+          git push origin HEAD:master                     # master'a it
+          gh release upload herdr-fixes-v19 "$f" --repo "$GITHUB_REPOSITORY" --clobber   # v19 release'indeki Excel'i değiştir
