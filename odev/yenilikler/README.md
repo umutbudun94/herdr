@@ -1,6 +1,6 @@
 # 🌐 Diğer projelere yenilikler: Zig ve pi
 
-Hocanın listelediği üç projeden ([herdr](https://herdr.dev/), [Zig](https://codeberg.org/ziglang/zig), [pi](https://pi.dev/)) herdr'a ek olarak **Zig'e 2, pi'ye 5 olmak üzere toplam 7 yenilik** getirildi. Her yenilik, projenin **kendi** kontrolleri ve testleriyle temiz bir CI makinesinde doğrulandı ve `git am` ile uygulanabilen yama serisi olarak yayımlandı.
+Hocanın listelediği üç projeden ([herdr](https://herdr.dev/), [Zig](https://codeberg.org/ziglang/zig), [pi](https://pi.dev/)) herdr'a ek olarak **Zig'e 3, pi'ye 7 olmak üzere toplam 10 yenilik** getirildi. Her yenilik, projenin **kendi** kontrolleri ve testleriyle temiz bir CI makinesinde doğrulandı ve `git am` ile uygulanabilen yama serisi olarak yayımlandı.
 
 ## 📊 Özet
 
@@ -8,18 +8,21 @@ Hocanın listelediği üç projeden ([herdr](https://herdr.dev/), [Zig](https://
 |---|---|---|---|---|
 | Z1 | **Zig** | `zig build` yanlış adım adına öneri + `std.ascii` düzenleme uzaklığı | `zig build tset` → `no such step: tset; did you mean 'test'?` | 2 std testi + uçtan uca |
 | Z2 | **Zig** | Yanlış yazılmış `-D` seçeneğine öneri | `zig build -Denable-tsets` → `invalid option: "enable-tsets"; did you mean "enable-tests"?` | uçtan uca |
+| Z3 | **Zig** | `zig build` seçeneklerinin yanlış yazılmış değerine öneri | `zig build --summary failure` → `found "failure"; did you mean "failures"?` | uçtan uca |
 | P1 | **pi** | Yanlış yazılmış slash komutu modele gitmez, en yakın komut önerilir | `/setings` → `Did you mean /settings?` | 5 |
 | P2 | **pi** | `/export oturum.md` ile Markdown transkript | Okunabilir oturum: kullanıcı, yanıt, araç çağrısı, katlanabilir sonuç | 3 |
 | P3 | **pi** | Bilinmeyen komut satırı seçeneğine öneri | `pi --mdoel x` → `Unknown option: --mdoel (did you mean --model?)` | 5 |
 | P4 | **pi** | Markdown dışa aktarmada oturum istatistikleri tablosu | Mesaj, araç çağrısı (araç başına), hata, token ve maliyet toplamları | 1 |
 | P5 | **pi** | Komut satırından Markdown dışa aktarma | `pi --export oturum.jsonl oturum.md` | 1 |
+| P6 | **pi** | Yanlış yazılmış model ve sağlayıcı adına öneri | `--model claude-sonet-4-5` → `Did you mean "claude-sonnet-4-5"?` | 4 |
+| P7 | **pi** | `--thinking`, `--mode`, `--tui-mode` için geçersiz değere öneri | `--thinking medum` → `Did you mean "medium"?` | 1 |
 
-👉 **Ortak fikir:** herdr'daki `suggest-rule` gibi, kullanıcının elle yaptığı düzeltmeyi araca yaptırmak. Aynı Levenshtein (düzenleme uzaklığı) fikri iki dilde (Zig, TypeScript) ve dört farklı arayüzde (derleme adımı, `-D` seçeneği, sohbet komutu, komut satırı seçeneği) tek bir yardımcı fonksiyonla uygulandı:
+👉 **Ortak fikir:** herdr'daki `suggest-rule` gibi, kullanıcının elle yaptığı düzeltmeyi araca yaptırmak. Aynı Levenshtein (düzenleme uzaklığı) fikri iki dilde (Zig, TypeScript) ve yedi farklı yerde (derleme adımı, `-D` seçeneği, `zig build` seçenek değeri, sohbet komutu, komut satırı seçeneği, model/sağlayıcı adı, seçenek değeri) her dilde tek bir yardımcı fonksiyonla uygulandı:
 
 | Dil | Ortak yardımcı | Kullanan yerler |
 |---|---|---|
-| Zig | `std.ascii.closestMatchIgnoreCase` | Z1 (`Maker.zig`), Z2 (`configurer.zig`) |
-| TypeScript | `closestName` (`slash-commands.ts`) | P1 (slash komutu), P3 (komut satırı seçeneği) |
+| Zig | `std.ascii.closestMatchIgnoreCase` | Z1 (`Maker.zig`), Z2 (`configurer.zig`), Z3 (`Maker.zig`) |
+| TypeScript | `closestName` (`slash-commands.ts`) | P1 (slash komutu), P3 (komut satırı seçeneği), P6 (model/sağlayıcı), P7 (seçenek değeri) |
 
 ## 🔧 Zig
 
@@ -58,8 +61,21 @@ Eşleşme yoksa mesaj ve seçenek listesi eskisi gibidir.
 | Uçtan uca: `zig build benchmark` → öneri yok | ✅ |
 | Uçtan uca: `zig build -Denable-tsets` → `did you mean "enable-tests"?` | ✅ |
 | Uçtan uca: `zig build -Dfrobnicate` → öneri yok, `invalid option` | ✅ |
+| Uçtan uca: `zig build --summary failure` → `did you mean "failures"?` | ✅ |
+| Uçtan uca: `zig build --color atuo` → `did you mean "auto"?` | ✅ |
+| Uçtan uca: `zig build --summary bogus` → öneri yok | ✅ |
 
 Taban: Codeberg `ziglang/zig` commit `99ab0934a5bc`. Test derleyicisi: Zig `0.18.0-dev.1708+99ab0934a` (aynı commit'ten üretilmiş gece sürümü; `lib/` klasörü değiştirilmiş kaynakla değiştirildi).
+
+### Z3. `zig build` seçeneklerinin yanlış yazılmış değerine öneri
+
+**Sorun:** `zig build --summary failure` yazan kullanıcı `expected [all|new|failures|...] after "--summary"; found "failure"` hatasını görür. Doğru değeri listeden kendisi bulmak zorundadır.
+
+**Çözüm:** `Maker.zig` içindeki ortak `fatalEnumHint` fonksiyonuna öneri eklendi. Bu fonksiyon, değeri bir `enum` olan **bütün** `zig build` seçenekleri için çağrılır (`--summary`, `--color` ve diğerleri). Aday listesi elle yazılmadı; `enum`'un alan adlarından **derleme zamanında (comptime)** üretilir. Bu yüzden Zig'e yeni bir değer eklendiğinde öneri listesi kendiliğinden güncel kalır.
+
+```text
+error: expected [all|new|failures|...] after "--summary"; found "failure"; did you mean "failures"?
+```
 
 ## 🤖 pi
 
@@ -108,6 +124,24 @@ Araçlar en çok kullanılandan aza sıralanır; maliyet sıfırsa satır göste
 
 **Çözüm:** `pi --export oturum.jsonl oturum.md` artık Markdown yazar (çıktı adı `.md` ile bitiyorsa). Diğer adlar eskisi gibi HTML üretir. Yardım metni ve `docs/cli.md` güncellendi. Bulunamayan dosya için açık bir hata verilir.
 
+### P6. Yanlış yazılmış model ve sağlayıcı adına öneri
+
+**Sorun:** pi'nin model eşleştirmesi alt dize (substring) aramasıdır. `claude-sonet-4-5` gibi tek harflik bir yazım hatası hiçbir modelle eşleşmez ve kullanıcı yalnızca `not found` görür.
+
+**Çözüm:** Üç hata yoluna öneri eklendi:
+
+| Durum | Yeni mesaj |
+|---|---|
+| Model bulunamadı | `Model "claude-sonet-4-5" not found. Did you mean "claude-sonnet-4-5"? Use --list-models ...` |
+| Sağlayıcı bulunamadı | `Unknown provider "antropic". Did you mean "anthropic"? ...` |
+| Sağlayıcı doğru, model yok (özel model kimliğine düşer) | `Model "gtp-4o" not found for provider "openai". Did you mean "gpt-4o"? Using custom model id.` |
+
+Son durumda davranış değişmez (özel model kimliği hâlâ kullanılır); yalnızca uyarı daha yardımcı olur.
+
+### P7. Geçersiz seçenek değerine öneri
+
+`--thinking medum` → `Invalid thinking level "medum". Did you mean "medium"? Valid values: ...`. Aynı öneri `--mode` ve `--tui-mode` için de vardır.
+
 **Kanıt (CI, pi'nin kendi kontrolleri):**
 
 | Kontrol | Sonuç |
@@ -116,7 +150,8 @@ Araçlar en çok kullanılandan aza sıralanır; maliyet sıfırsa satır göste
 | `npm run check` (Biome, `tsc --noEmit` ve diğer depo kontrolleri) | ✅ |
 | `slash-command-suggestions.test.ts` (5 test) | ✅ |
 | `export-markdown.test.ts` (5 test: P2 + P4 + P5) | ✅ |
-| `cli-option-suggestions.test.ts` (5 test: P3) | ✅ |
+| `cli-option-suggestions.test.ts` (6 test: P3 + P7) | ✅ |
+| `model-suggestions.test.ts` (4 test: P6) | ✅ |
 | `packages/coding-agent` test takımının tamamı (Vitest) | ✅ |
 
 Taban: GitHub `earendil-works/pi` commit `475d8087b4cb`. Dokümanlar (`docs/usage.md`, `docs/sessions.md`, `docs/slash-commands.md`, `docs/cli.md`) ve `CHANGELOG.md` güncellendi.
@@ -125,8 +160,8 @@ Taban: GitHub `earendil-works/pi` commit `475d8087b4cb`. Dokümanlar (`docs/usag
 
 | Dosya | Commit sayısı | İçerik |
 |---|---|---|
-| [`zig-yenilikler.patch`](zig-yenilikler.patch) | 2 | Z1, Z2 |
-| [`pi-yenilikler.patch`](pi-yenilikler.patch) | 2 | P1+P2, P3+P4+P5 |
+| [`zig-yenilikler.patch`](zig-yenilikler.patch) | 3 | Z1, Z2, Z3 |
+| [`pi-yenilikler.patch`](pi-yenilikler.patch) | 3 | P1+P2, P3+P4+P5, P6+P7 |
 
 ## ▶️ Yeniden üretme
 

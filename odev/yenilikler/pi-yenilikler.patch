@@ -1,8 +1,8 @@
-From eb2f96ac8655005346bb64b303a6c285f971a766 Mon Sep 17 00:00:00 2001
+From b00e24589e65ce7f05a84f5fbf354e8975073bdd Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Umut=20B=C3=BCd=C3=BCn?=
  <umutbudun94@users.noreply.github.com>
 Date: Tue, 8 Dec 2026 22:10:46 +0300
-Subject: [PATCH 1/2] feat(coding-agent): Markdown session export and slash
+Subject: [PATCH 1/3] feat(coding-agent): Markdown session export and slash
  command suggestions
 
 - `/export session.md` writes the current branch as a readable Markdown
@@ -477,11 +477,11 @@ index 000000000..db845a542
 2.56.1
 
 
-From 898580681c12b8032cc90f57ba004870d045a561 Mon Sep 17 00:00:00 2001
+From 54330898fd7947bbcd58f18e5aa23f284f8f8a24 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Umut=20B=C3=BCd=C3=BCn?=
  <umutbudun94@users.noreply.github.com>
 Date: Wed, 9 Dec 2026 08:28:12 +0300
-Subject: [PATCH 2/2] feat(coding-agent): CLI option suggestions, Markdown
+Subject: [PATCH 2/3] feat(coding-agent): CLI option suggestions, Markdown
  session statistics, and Markdown export from the CLI
 
 - An unknown command-line option names the closest built-in or extension
@@ -974,6 +974,261 @@ index 4ca1f22df..dd3566afc 100644
 +		expect(() => exportMarkdownFromFile(join(tempDirs[0], "missing.jsonl"))).toThrow("File not found");
 +	});
  });
+-- 
+2.56.1
+
+
+From 6401b1a40382a42b69fbd88dfb51aff975368eb6 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Umut=20B=C3=BCd=C3=BCn?=
+ <umutbudun94@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 08:56:03 +0300
+Subject: [PATCH 3/3] feat(coding-agent): suggest model, provider, and option
+ value names
+
+- `--model claude-sonet-4-5` reports `Model "claude-sonet-4-5" not found.
+  Did you mean "claude-sonnet-4-5"?`, and a mistyped `--provider` names
+  the closest provider.
+- `--model openai/gpt-4` still falls back to a custom model id, and the
+  warning names the closest model of that provider first.
+- Invalid `--thinking`, `--mode`, and `--tui-mode` values name the
+  closest valid value.
+
+All of these use closestName, so they share the edit-distance limits of
+the slash-command and option suggestions.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018Vad4ZQkAzPTApy5bzUqM7
+---
+ packages/coding-agent/CHANGELOG.md            |  2 +
+ packages/coding-agent/docs/cli.md             |  2 +-
+ packages/coding-agent/src/cli/args.ts         | 12 +++-
+ .../coding-agent/src/core/model-resolver.ts   | 22 ++++++-
+ .../test/cli-option-suggestions.test.ts       | 21 +++++++
+ .../test/model-suggestions.test.ts            | 58 +++++++++++++++++++
+ 6 files changed, 110 insertions(+), 7 deletions(-)
+ create mode 100644 packages/coding-agent/test/model-suggestions.test.ts
+
+diff --git a/packages/coding-agent/CHANGELOG.md b/packages/coding-agent/CHANGELOG.md
+index 24d8fb8e8..cb88dff24 100644
+--- a/packages/coding-agent/CHANGELOG.md
++++ b/packages/coding-agent/CHANGELOG.md
+@@ -7,6 +7,8 @@
+ - `/export session.md` writes the current branch as a readable Markdown transcript: user turns, replies, tool calls with their arguments, and collapsible tool results. Thinking is left out. A statistics table at the top counts user turns, replies, tool calls per tool, tool errors, input and output tokens, and cost
+ - `pi --export session.jsonl session.md` writes a saved session as Markdown from the command line; other output names still produce HTML
+ - An unknown command-line option names the closest built-in or extension option: `Unknown option: --mdoel (did you mean --model?)`
++- A mistyped `--model` or `--provider` names the closest known one (`Model "claude-sonet-4-5" not found. Did you mean "claude-sonnet-4-5"?`), including a model of the named provider before Pi falls back to a custom model id
++- Invalid `--thinking`, `--mode`, and `--tui-mode` values name the closest valid value: `Invalid thinking level "medum". Did you mean "medium"?`
+ - A mistyped slash command such as `/setings` is no longer sent to the model as a prompt: Pi suggests the closest built-in, prompt template, extension, or skill command, and pressing Enter again sends the text as written
+ - `pi.getAllTools()` reports each tool's `outputSchema`
+ - Codemode scripts can call `api(...)`: a namespace's signatures (an index of its tools when large), tools by name in any spelling (`github`, `mcp__github__get_me`, `github.get_me`), or a search (`{ query, namespace? }`), as compact TypeScript
+diff --git a/packages/coding-agent/docs/cli.md b/packages/coding-agent/docs/cli.md
+index d29096277..8a32119f8 100644
+--- a/packages/coding-agent/docs/cli.md
++++ b/packages/coding-agent/docs/cli.md
+@@ -65,7 +65,7 @@ See [Choose a Model](models.md) for model selection and [Providers](providers.md
+ - `--provider <name>`<br>
+   Restricts `--model` lookup to one provider. It requires `--model`.
+ - `--model <pattern>`<br>
+-  Selects by exact ID or fuzzy ID/name match. It accepts `provider/id` and an optional `:<thinking>` suffix. If several providers match, Pi prefers the one with credentials, otherwise it asks for `--provider`.
++  Selects by exact ID or fuzzy ID/name match. It accepts `provider/id` and an optional `:<thinking>` suffix. If several providers match, Pi prefers the one with credentials, otherwise it asks for `--provider`. When nothing matches, the error names the closest model ID or provider within two edits, such as `Did you mean "claude-sonnet-4-5"?`.
+ - `--api-key <key>`<br>
+   Uses a non-persistent API-key override. It requires a model selected through `--model` or `--models`. It does not choose between providers that offer the same model.
+ - `--thinking <level>`<br>
+diff --git a/packages/coding-agent/src/cli/args.ts b/packages/coding-agent/src/cli/args.ts
+index b9c9bcd75..d689f44fa 100644
+--- a/packages/coding-agent/src/cli/args.ts
++++ b/packages/coding-agent/src/cli/args.ts
+@@ -160,6 +160,12 @@ export const BUILTIN_LONG_OPTIONS: readonly string[] = [
+ 	"version",
+ ];
+ 
++/** ` Did you mean "x"?` for the valid value closest to a mistyped one, or an empty string. */
++export function didYouMeanValue(value: string, validValues: readonly string[]): string {
++	const suggestion = closestName(value, validValues);
++	return suggestion ? ` Did you mean "${suggestion}"?` : "";
++}
++
+ /**
+  * The error for options nobody recognized, with the closest known option for each likely typo:
+  * `Unknown option: --mdoel (did you mean --model?)`.
+@@ -208,7 +214,7 @@ export function parseArgs(args: string[]): Args {
+ 			if (mode !== "text" && mode !== "json" && mode !== "rpc") {
+ 				result.diagnostics.push({
+ 					type: "error",
+-					message: `Invalid mode "${mode}". Valid values: text, json, rpc`,
++					message: `Invalid mode "${mode}".${didYouMeanValue(mode, ["text", "json", "rpc"])} Valid values: text, json, rpc`,
+ 				});
+ 				continue;
+ 			}
+@@ -276,7 +282,7 @@ export function parseArgs(args: string[]): Args {
+ 			} else {
+ 				result.diagnostics.push({
+ 					type: "warning",
+-					message: `Invalid thinking level "${level}". Valid values: ${VALID_THINKING_LEVELS.join(", ")}`,
++					message: `Invalid thinking level "${level}".${didYouMeanValue(level, VALID_THINKING_LEVELS)} Valid values: ${VALID_THINKING_LEVELS.join(", ")}`,
+ 				});
+ 			}
+ 		} else if (arg === "--print" || arg === "-p") {
+@@ -338,7 +344,7 @@ export function parseArgs(args: string[]): Args {
+ 				i++;
+ 				result.diagnostics.push({
+ 					type: "error",
+-					message: `Invalid TUI mode "${mode}". Valid values: regular, fullscreen`,
++					message: `Invalid TUI mode "${mode}".${didYouMeanValue(mode, ["regular", "fullscreen"])} Valid values: regular, fullscreen`,
+ 				});
+ 			}
+ 		} else if (arg === "--verbose") {
+diff --git a/packages/coding-agent/src/core/model-resolver.ts b/packages/coding-agent/src/core/model-resolver.ts
+index 73b5a213d..6f47f14e4 100644
+--- a/packages/coding-agent/src/core/model-resolver.ts
++++ b/packages/coding-agent/src/core/model-resolver.ts
+@@ -14,6 +14,7 @@ import { minimatch } from "minimatch";
+ import { isValidThinkingLevel } from "../cli/args.ts";
+ import { DEFAULT_THINKING_LEVEL } from "./defaults.ts";
+ import type { ModelRuntime } from "./model-runtime.ts";
++import { closestName } from "./slash-commands.ts";
+ 
+ /** Default chat model IDs for providers with built-in chat models. */
+ export const defaultModelPerProvider: Partial<Record<KnownProvider, string>> = {
+@@ -467,7 +468,7 @@ export function resolveCliModel(options: {
+ 		return {
+ 			model: undefined,
+ 			warning: undefined,
+-			error: `Unknown provider "${cliProvider}". Use --list-models to see available providers/models.`,
++			error: `Unknown provider "${cliProvider}".${didYouMean(cliProvider, [...new Set(models.map((m) => m.provider))])} Use --list-models to see available providers/models.`,
+ 		};
+ 	}
+ 
+@@ -502,7 +503,7 @@ export function resolveCliModel(options: {
+ 		return {
+ 			model: undefined,
+ 			warning: undefined,
+-			error: `Model "${cliModel}" not found. Use --list-models to see available models.`,
++			error: `Model "${cliModel}" not found.${didYouMean(cliModel, modelNames(cliModel, models))} Use --list-models to see available models.`,
+ 		};
+ 	}
+ 
+@@ -516,11 +517,26 @@ export function resolveCliModel(options: {
+ 	return {
+ 		model: requestedThinking && requestedThinking !== "off" ? { ...fallbackModel, reasoning: true } : fallbackModel,
+ 		thinkingLevel: fallbackThinking,
+-		warning: `Model "${modelId}" not found for provider "${target.provider}". Using custom model id.`,
++		warning: `Model "${modelId}" not found for provider "${target.provider}".${didYouMean(
++			modelId,
++			target.providerModels.map((m) => m.id),
++		)} Using custom model id.`,
+ 		error: undefined,
+ 	};
+ }
+ 
++/** ` Did you mean "x"?` for the known name closest to a mistyped one, or an empty string. */
++function didYouMean(text: string, names: readonly string[]): string {
++	const suggestion = closestName(text, names);
++	return suggestion ? ` Did you mean "${suggestion}"?` : "";
++}
++
++/** Candidate spellings for a model reference: `provider/id` when the text names a provider, else bare ids. */
++function modelNames(text: string, models: readonly Model<Api>[]): string[] {
++	const names = models.map((m) => (text.includes("/") ? `${m.provider}/${m.id}` : m.id));
++	return [...new Set(names)];
++}
++
+ export interface InitialModelResult {
+ 	model: Model<Api> | undefined;
+ 	thinkingLevel: ThinkingLevel;
+diff --git a/packages/coding-agent/test/cli-option-suggestions.test.ts b/packages/coding-agent/test/cli-option-suggestions.test.ts
+index 68db84451..9c1475df0 100644
+--- a/packages/coding-agent/test/cli-option-suggestions.test.ts
++++ b/packages/coding-agent/test/cli-option-suggestions.test.ts
+@@ -44,3 +44,24 @@ describe("formatUnknownOptions", () => {
+ 		);
+ 	});
+ });
++
++describe("option value suggestions", () => {
++	it("suggests the closest valid value for --thinking, --mode, and --tui-mode", () => {
++		expect(parseArgs(["--thinking", "medum"]).diagnostics).toEqual([
++			{
++				type: "warning",
++				message:
++					'Invalid thinking level "medum". Did you mean "medium"? Valid values: off, minimal, low, medium, high, xhigh, max',
++			},
++		]);
++		expect(parseArgs(["--mode", "jsn"]).diagnostics).toEqual([
++			{ type: "error", message: 'Invalid mode "jsn". Did you mean "json"? Valid values: text, json, rpc' },
++		]);
++		expect(parseArgs(["--tui-mode", "fulscreen"]).diagnostics).toEqual([
++			{
++				type: "error",
++				message: 'Invalid TUI mode "fulscreen". Did you mean "fullscreen"? Valid values: regular, fullscreen',
++			},
++		]);
++	});
++});
+diff --git a/packages/coding-agent/test/model-suggestions.test.ts b/packages/coding-agent/test/model-suggestions.test.ts
+new file mode 100644
+index 000000000..57b4c15bc
+--- /dev/null
++++ b/packages/coding-agent/test/model-suggestions.test.ts
+@@ -0,0 +1,58 @@
++import type { Model } from "@earendil-works/pi-ai";
++import { describe, expect, it } from "vitest";
++import { resolveCliModel } from "../src/core/model-resolver.ts";
++
++function model(provider: string, id: string): Model<"anthropic-messages"> {
++	return {
++		id,
++		name: id,
++		api: "anthropic-messages",
++		provider,
++		baseUrl: "https://example.invalid",
++		reasoning: false,
++		input: ["text"],
++		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
++		contextWindow: 100000,
++		maxTokens: 4096,
++	};
++}
++
++const models = [
++	model("anthropic", "claude-sonnet-4-5"),
++	model("anthropic", "claude-opus-4-1"),
++	model("openai", "gpt-4o"),
++];
++const modelRuntime = { getModels: () => models, hasConfiguredAuth: () => true } as unknown as Parameters<
++	typeof resolveCliModel
++>[0]["modelRuntime"];
++
++describe("model and provider suggestions", () => {
++	it("suggests the closest model id for a mistyped --model", () => {
++		const result = resolveCliModel({ cliModel: "claude-sonet-4-5", modelRuntime });
++		expect(result.model).toBeUndefined();
++		expect(result.error).toBe(
++			'Model "claude-sonet-4-5" not found. Did you mean "claude-sonnet-4-5"? Use --list-models to see available models.',
++		);
++	});
++
++	it("suggests the closest provider for a mistyped --provider", () => {
++		const result = resolveCliModel({ cliProvider: "antropic", cliModel: "claude-sonnet-4-5", modelRuntime });
++		expect(result.error).toBe(
++			'Unknown provider "antropic". Did you mean "anthropic"? Use --list-models to see available providers/models.',
++		);
++	});
++
++	it("suggests a model of the named provider before falling back to a custom id", () => {
++		const result = resolveCliModel({ cliModel: "openai/gtp-4o", modelRuntime });
++		expect(result.error).toBeUndefined();
++		expect(result.model?.id).toBe("gtp-4o");
++		expect(result.warning).toBe(
++			'Model "gtp-4o" not found for provider "openai". Did you mean "gpt-4o"? Using custom model id.',
++		);
++	});
++
++	it("adds no suggestion when nothing is close", () => {
++		const result = resolveCliModel({ cliModel: "totally-different", modelRuntime });
++		expect(result.error).toBe('Model "totally-different" not found. Use --list-models to see available models.');
++	});
++});
 -- 
 2.56.1
 

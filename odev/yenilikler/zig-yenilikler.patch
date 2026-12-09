@@ -1,8 +1,8 @@
-From 067a0c9834301b427676a7899b38339477806114 Mon Sep 17 00:00:00 2001
+From 836ad790239e0807870a676f708a15a1ba459fa1 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Umut=20B=C3=BCd=C3=BCn?=
  <umutbudun94@users.noreply.github.com>
 Date: Tue, 8 Dec 2026 19:38:02 +0000
-Subject: [PATCH 1/2] build: suggest the closest step for an unknown step name
+Subject: [PATCH 1/3] build: suggest the closest step for an unknown step name
 
 `zig build tset` used to stop with only "no such step: tset". The
 maker now suggests the closest top-level step within two edits:
@@ -116,11 +116,11 @@ index a79e460f3..dd6d4a1a1 100644
 2.56.1
 
 
-From e85a5b483e9dc481d025b0776cc353d8aa08223a Mon Sep 17 00:00:00 2001
+From 3ee0336d663c9378840f12d357affe26dc74d86d Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Umut=20B=C3=BCd=C3=BCn?=
  <umutbudun94@users.noreply.github.com>
 Date: Wed, 9 Dec 2026 05:46:38 +0000
-Subject: [PATCH 2/2] build: suggest the closest option for an unknown -D
+Subject: [PATCH 2/3] build: suggest the closest option for an unknown -D
  option
 
 `zig build -Denable-tsets` used to list every option the package
@@ -157,6 +157,55 @@ index 4c7907def..1cf37c466 100644
              root_package.invalid_user_input = true;
          }
      }
+-- 
+2.56.1
+
+
+From 310154315664615b49959b51c6f9f593a8ccfbe4 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Umut=20B=C3=BCd=C3=BCn?=
+ <umutbudun94@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 06:07:31 +0000
+Subject: [PATCH 3/3] build: suggest the closest value for a mistyped enum
+ option
+
+`zig build --summary failure` used to stop with the list of valid
+values. fatalEnumHint, which every enum-valued zig build option
+uses (--summary, --color, ...), now also names the closest value
+within two edits:
+
+    expected [all|new|failures|...] after "--summary"; found "failure"; did you mean "failures"?
+
+The candidates are the enum's field names, collected at comptime,
+so the suggestion stays in step with the options themselves.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018Vad4ZQkAzPTApy5bzUqM7
+---
+ lib/compiler/Maker.zig | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/lib/compiler/Maker.zig b/lib/compiler/Maker.zig
+index 3b7a209fe..d7983d725 100644
+--- a/lib/compiler/Maker.zig
++++ b/lib/compiler/Maker.zig
+@@ -5013,6 +5013,17 @@ fn fatalEnumHint(comptime E: type, arg: []const u8, param: ?[]const u8) noreturn
+     const buffered = w.buffered();
+     const enum_options_text = buffered[0 .. buffered.len - 1];
+     if (param) |p| {
++        // Suggest the closest value for a likely typo, such as `--summary failure`.
++        const enum_field_names = comptime names_blk: {
++            const names = @typeInfo(E).@"enum".field_names;
++            var list: [names.len][]const u8 = undefined;
++            for (names, 0..) |enum_name, j| list[j] = enum_name;
++            const final = list;
++            break :names_blk final;
++        };
++        if (std.ascii.closestMatchIgnoreCase(std.heap.page_allocator, p, &enum_field_names, 2) catch null) |suggestion_index| {
++            fatalWithHint("expected [{s}] after {q}; found {q}; did you mean {q}?", .{ enum_options_text, arg, p, enum_field_names[suggestion_index] });
++        }
+         fatalWithHint("expected [{s}] after {q}; found {q}", .{ enum_options_text, arg, p });
+     } else {
+         fatalWithHint("expected [{s}] after {q}", .{ enum_options_text, arg });
 -- 
 2.56.1
 
