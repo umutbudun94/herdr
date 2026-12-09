@@ -1,6 +1,6 @@
 # herdr — Açık Kaynak Katkı Çalışması
 
-### 38 hata düzeltmesi · 7 yeni özellik · 67 yeni otomatik test · Zig ve pi'ye 10 yenilik · tamamı CI ile doğrulandı
+### 38 hata düzeltmesi · 7 yeni özellik · 67 yeni otomatik test (herdr) · Zig ve pi'ye 10 yenilik (22 test) · tamamı CI ile doğrulandı
 
 | | |
 |---|---|
@@ -51,6 +51,7 @@
 | 🌿 Kod (temiz commit serisi) | [`herdr-fixes` dalı](https://github.com/umutbudun94/herdr/tree/herdr-fixes) |
 | 🩹 Yama dosyası + Excel | [Release `herdr-fixes-final`](https://github.com/umutbudun94/herdr/releases/tag/herdr-fixes-final) |
 | ⚙️ CI çalıştırmaları | [GitHub Actions](https://github.com/umutbudun94/herdr/actions) |
+| 🌐 Zig ve pi yenilikleri (rapor + 2 yama serisi) | [`odev/yenilikler/`](yenilikler/README.md) · [Release `diger-projeler-v3`](https://github.com/umutbudun94/herdr/releases/tag/diger-projeler-v3) |
 
 <a id="bolum-2"></a>
 
@@ -399,7 +400,7 @@ git -c user.name="Ad" -c user.email="e@posta" am herdr-fixes.patch
 
 ## 12. 🌐 Diğer projelere yenilikler: Zig ve pi
 
-Hocanın listesindeki diğer iki projeye ([Zig](https://codeberg.org/ziglang/zig), [pi](https://pi.dev/)) toplam **10 yenilik** getirildi: Zig'e 3, pi'ye 7. Hepsi projenin kendi kontrolleri ve testleriyle CI'da doğrulandı. Ayrıntılı açıklama, kanıt tabloları ve yamalar [`odev/yenilikler/`](yenilikler/README.md) klasöründe.
+Ders kapsamında verilen listedeki diğer iki projeye ([Zig](https://codeberg.org/ziglang/zig), [pi](https://pi.dev/)) toplam **10 yenilik** getirildi: Zig'e 3, pi'ye 7. Hepsi CI'da doğrulandı: pi'de projenin kendi kontrolleri ve tüm `coding-agent` test takımı, Zig'de `std.ascii` testleri ve `zig build` uçtan uca senaryoları ([CI çalıştırması](https://github.com/umutbudun94/herdr/actions/runs/48241175416)). Ayrıntılı açıklama, kanıt tabloları ve yamalar [`odev/yenilikler/`](yenilikler/README.md) klasöründe.
 
 | # | Proje | Yenilik | Örnek |
 |---|---|---|---|
