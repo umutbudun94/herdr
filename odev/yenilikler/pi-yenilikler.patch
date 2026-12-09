@@ -1,9 +1,9 @@
-From 436d5d1d4c31a13fae24351d370e803a39a77ad7 Mon Sep 17 00:00:00 2001
+From eb2f96ac8655005346bb64b303a6c285f971a766 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Umut=20B=C3=BCd=C3=BCn?=
  <umutbudun94@users.noreply.github.com>
 Date: Tue, 8 Dec 2026 22:10:46 +0300
-Subject: [PATCH] feat(coding-agent): Markdown session export and slash command
- suggestions
+Subject: [PATCH 1/2] feat(coding-agent): Markdown session export and slash
+ command suggestions
 
 - `/export session.md` writes the current branch as a readable Markdown
   transcript: user turns, replies, tool calls with their arguments as
@@ -473,6 +473,507 @@ index 000000000..db845a542
 +		expect(suggestSlashCommand("/skill:pfd", names)).toBe("skill:pdf");
 +	});
 +});
+-- 
+2.56.1
+
+
+From 898580681c12b8032cc90f57ba004870d045a561 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Umut=20B=C3=BCd=C3=BCn?=
+ <umutbudun94@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 08:28:12 +0300
+Subject: [PATCH 2/2] feat(coding-agent): CLI option suggestions, Markdown
+ session statistics, and Markdown export from the CLI
+
+- An unknown command-line option names the closest built-in or extension
+  option: "Unknown option: --mdoel (did you mean --model?)". The built-in
+  list is exported from args.ts and a test keeps it equal to the options
+  parseArgs handles.
+- A Markdown export starts with a statistics table: user turns, replies,
+  tool calls per tool, tool errors, input/output tokens, and cost.
+- `pi --export session.jsonl out.md` writes Markdown from a saved session.
+- The slash-command and option suggestions share one closestName helper.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018Vad4ZQkAzPTApy5bzUqM7
+---
+ packages/coding-agent/CHANGELOG.md            |  4 +-
+ packages/coding-agent/docs/cli.md             |  2 +-
+ packages/coding-agent/docs/sessions.md        |  2 +-
+ packages/coding-agent/src/cli/args.ts         | 63 ++++++++++++-
+ .../src/core/agent-session-services.ts        |  3 +-
+ .../coding-agent/src/core/session-export.ts   | 91 +++++++++++++++++--
+ .../coding-agent/src/core/slash-commands.ts   | 33 ++++---
+ packages/coding-agent/src/main.ts             |  5 +-
+ .../test/cli-option-suggestions.test.ts       | 46 ++++++++++
+ .../coding-agent/test/export-markdown.test.ts | 48 +++++++++-
+ 10 files changed, 270 insertions(+), 27 deletions(-)
+ create mode 100644 packages/coding-agent/test/cli-option-suggestions.test.ts
+
+diff --git a/packages/coding-agent/CHANGELOG.md b/packages/coding-agent/CHANGELOG.md
+index 1eec0f8cb..24d8fb8e8 100644
+--- a/packages/coding-agent/CHANGELOG.md
++++ b/packages/coding-agent/CHANGELOG.md
+@@ -4,7 +4,9 @@
+ 
+ ### Added
+ 
+-- `/export session.md` writes the current branch as a readable Markdown transcript: user turns, replies, tool calls with their arguments, and collapsible tool results. Thinking is left out
++- `/export session.md` writes the current branch as a readable Markdown transcript: user turns, replies, tool calls with their arguments, and collapsible tool results. Thinking is left out. A statistics table at the top counts user turns, replies, tool calls per tool, tool errors, input and output tokens, and cost
++- `pi --export session.jsonl session.md` writes a saved session as Markdown from the command line; other output names still produce HTML
++- An unknown command-line option names the closest built-in or extension option: `Unknown option: --mdoel (did you mean --model?)`
+ - A mistyped slash command such as `/setings` is no longer sent to the model as a prompt: Pi suggests the closest built-in, prompt template, extension, or skill command, and pressing Enter again sends the text as written
+ - `pi.getAllTools()` reports each tool's `outputSchema`
+ - Codemode scripts can call `api(...)`: a namespace's signatures (an index of its tools when large), tools by name in any spelling (`github`, `mcp__github__get_me`, `github.get_me`), or a search (`{ query, namespace? }`), as compact TypeScript
+diff --git a/packages/coding-agent/docs/cli.md b/packages/coding-agent/docs/cli.md
+index 8308d7808..d29096277 100644
+--- a/packages/coding-agent/docs/cli.md
++++ b/packages/coding-agent/docs/cli.md
+@@ -48,7 +48,7 @@ Pi resolves `@path` from the current working directory. The working directory al
+ | `--mode text` | Select text output; still open the terminal UI when stdin and stdout are terminals |
+ | `--mode json` | Run the supplied prompts, write JSONL events to stdout, then exit |
+ | `--mode rpc` | Read JSONL commands from stdin and write responses and events to stdout until shutdown |
+-| `--export <input> [output]` | Export a session file to HTML and exit; derive the destination when `output` is omitted |
++| `--export <input> [output]` | Export a session file to HTML and exit, or to Markdown when `output` ends in `.md`; derive the destination when `output` is omitted |
+ 
+ RPC mode rejects `@file` arguments. JSON and RPC modes reserve stdout for protocol records. See [JSON Event Stream](json.md) and [RPC Protocol](rpc.md).
+ 
+diff --git a/packages/coding-agent/docs/sessions.md b/packages/coding-agent/docs/sessions.md
+index 892f5d54f..428f1aa24 100644
+--- a/packages/coding-agent/docs/sessions.md
++++ b/packages/coding-agent/docs/sessions.md
+@@ -71,7 +71,7 @@ Use `--no-session` for an ephemeral run. An ephemeral session cannot be resumed
+ 
+ ## Export or share a session
+ 
+-Use `/export` to write the current session as HTML, JSONL, or Markdown (`/export session.md`). Use `/share` to upload it and get a viewer link. By default, Pi uses a Radius artifact when Radius authentication is configured; otherwise, it uses a private GitHub gist. Set [`sessionShareDestination`](settings.md#sessions-and-context) to `gist` or `radius` to force one destination.
++Use `/export` to write the current session as HTML, JSONL, or Markdown (`/export session.md`). A Markdown export starts with a table of message, tool-call, token, and cost totals. From the command line, `pi --export <session.jsonl> session.md` writes the same Markdown from a saved session file. Use `/share` to upload it and get a viewer link. By default, Pi uses a Radius artifact when Radius authentication is configured; otherwise, it uses a private GitHub gist. Set [`sessionShareDestination`](settings.md#sessions-and-context) to `gist` or `radius` to force one destination.
+ 
+ Review exported or shared sessions first. They can contain prompts, model responses, tool arguments, command output, file contents, and extension messages.
+ 
+diff --git a/packages/coding-agent/src/cli/args.ts b/packages/coding-agent/src/cli/args.ts
+index a06f72fe5..b9c9bcd75 100644
+--- a/packages/coding-agent/src/cli/args.ts
++++ b/packages/coding-agent/src/cli/args.ts
+@@ -7,6 +7,7 @@ import chalk from "chalk";
+ import { APP_NAME, CONFIG_DIR_NAME, ENV_AGENT_DIR, ENV_SESSION_DIR } from "../config.ts";
+ import type { ExtensionFlag } from "../core/extensions/types.ts";
+ import { getToolListError, type TuiMode } from "../core/settings-manager.ts";
++import { closestName } from "../core/slash-commands.ts";
+ 
+ export type Mode = "text" | "json" | "rpc";
+ 
+@@ -111,6 +112,66 @@ const RESUME_FLAGS = new Set([
+ 	"--models",
+ ]);
+ 
++/**
++ * Long options parseArgs handles itself, without the leading `--`. A test keeps this list in step with
++ * the parser. Options outside it are treated as extension flags until extensions load.
++ */
++export const BUILTIN_LONG_OPTIONS: readonly string[] = [
++	"api-key",
++	"append-system-prompt",
++	"approve",
++	"continue",
++	"exclude-tools",
++	"export",
++	"extension",
++	"fork",
++	"help",
++	"list-models",
++	"mode",
++	"model",
++	"models",
++	"name",
++	"no-approve",
++	"no-builtin-tools",
++	"no-context-files",
++	"no-extensions",
++	"no-mcp",
++	"no-prompt-templates",
++	"no-session",
++	"no-skills",
++	"no-themes",
++	"no-tools",
++	"offline",
++	"print",
++	"prompt-template",
++	"provider",
++	"resume",
++	"session",
++	"session-dir",
++	"session-id",
++	"skill",
++	"system-prompt",
++	"theme",
++	"thinking",
++	"tools",
++	"tui-mode",
++	"use-theme",
++	"verbose",
++	"version",
++];
++
++/**
++ * The error for options nobody recognized, with the closest known option for each likely typo:
++ * `Unknown option: --mdoel (did you mean --model?)`.
++ */
++export function formatUnknownOptions(unknownNames: readonly string[], knownNames: readonly string[]): string {
++	const described = unknownNames.map((name) => {
++		const suggestion = closestName(name, knownNames);
++		return suggestion ? `--${name} (did you mean --${suggestion}?)` : `--${name}`;
++	});
++	return `Unknown option${unknownNames.length === 1 ? "" : "s"}: ${described.join(", ")}`;
++}
++
+ export function parseArgs(args: string[]): Args {
+ 	const result: Args = {
+ 		messages: [],
+@@ -385,7 +446,7 @@ ${chalk.bold("Options:")}
+   --use-theme <name[/name]>      Set the initial interactive theme for this run
+   --no-themes                    Disable theme discovery and loading
+   --no-context-files, -nc        Disable AGENTS.md and CLAUDE.md discovery and loading
+-  --export <file> [output]       Export session file to HTML and exit
++  --export <file> [output]       Export session file to HTML (or Markdown if output ends in .md) and exit
+   --list-models [search]         List available models (with optional fuzzy search)
+   --verbose                      Force verbose startup (overrides quietStartup setting)
+   --tui-mode <mode>              TUI mode: fullscreen (default) or regular
+diff --git a/packages/coding-agent/src/core/agent-session-services.ts b/packages/coding-agent/src/core/agent-session-services.ts
+index 49c7e3594..2100aa835 100644
+--- a/packages/coding-agent/src/core/agent-session-services.ts
++++ b/packages/coding-agent/src/core/agent-session-services.ts
+@@ -1,6 +1,7 @@
+ import { join } from "node:path";
+ import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
+ import type { Model } from "@earendil-works/pi-ai";
++import { BUILTIN_LONG_OPTIONS, formatUnknownOptions } from "../cli/args.ts";
+ import { getAgentDir } from "../config.ts";
+ import { resolvePath } from "../utils/paths.ts";
+ import type { SessionStartEvent, ToolDefinition } from "./extensions/index.ts";
+@@ -120,7 +121,7 @@ function applyExtensionFlagValues(
+ 	if (unknownFlags.length > 0) {
+ 		diagnostics.push({
+ 			type: "error",
+-			message: `Unknown option${unknownFlags.length === 1 ? "" : "s"}: ${unknownFlags.map((name) => `--${name}`).join(", ")}`,
++			message: formatUnknownOptions(unknownFlags, [...BUILTIN_LONG_OPTIONS, ...registeredFlags.keys()]),
+ 		});
+ 	}
+ 
+diff --git a/packages/coding-agent/src/core/session-export.ts b/packages/coding-agent/src/core/session-export.ts
+index 0d1d45e29..d3a1433ef 100644
+--- a/packages/coding-agent/src/core/session-export.ts
++++ b/packages/coding-agent/src/core/session-export.ts
+@@ -1,12 +1,7 @@
+ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+ import { dirname } from "node:path";
+ import { resolvePath } from "../utils/paths.ts";
+-import {
+-	CURRENT_SESSION_VERSION,
+-	type SessionEntry,
+-	type SessionHeader,
+-	type SessionManager,
+-} from "./session-manager.ts";
++import { CURRENT_SESSION_VERSION, type SessionEntry, type SessionHeader, SessionManager } from "./session-manager.ts";
+ 
+ type TrailingEntries = (parentId: string | null, timestamp: string) => readonly object[];
+ 
+@@ -103,13 +98,86 @@ function markdownForEntry(entry: SessionEntry): string | undefined {
+ 	}
+ }
+ 
++/** Counts that summarize one session branch, shown at the top of a Markdown export. */
++export interface SessionBranchStats {
++	userMessages: number;
++	assistantReplies: number;
++	toolCalls: Map<string, number>;
++	toolErrors: number;
++	inputTokens: number;
++	outputTokens: number;
++	cost: number;
++}
++
++/** Tally messages, tool calls per tool, tool errors, token usage, and cost over a branch. */
++export function collectSessionBranchStats(entries: readonly SessionEntry[]): SessionBranchStats {
++	const stats: SessionBranchStats = {
++		userMessages: 0,
++		assistantReplies: 0,
++		toolCalls: new Map(),
++		toolErrors: 0,
++		inputTokens: 0,
++		outputTokens: 0,
++		cost: 0,
++	};
++	for (const entry of entries) {
++		if (entry.type !== "message") continue;
++		const message = entry.message;
++		if (message.role === "user") {
++			stats.userMessages++;
++		} else if (message.role === "assistant") {
++			stats.assistantReplies++;
++			for (const block of message.content) {
++				if (block.type === "toolCall") {
++					stats.toolCalls.set(block.name, (stats.toolCalls.get(block.name) ?? 0) + 1);
++				}
++			}
++			stats.inputTokens += message.usage?.input ?? 0;
++			stats.outputTokens += message.usage?.output ?? 0;
++			stats.cost += message.usage?.cost?.total ?? 0;
++		} else if (message.role === "toolResult" && message.isError) {
++			stats.toolErrors++;
++		}
++	}
++	return stats;
++}
++
++/** A Markdown table of branch statistics; tools are listed by call count, most used first. */
++function markdownStats(stats: SessionBranchStats): string {
++	const totalCalls = [...stats.toolCalls.values()].reduce((sum, count) => sum + count, 0);
++	const perTool = [...stats.toolCalls.entries()]
++		.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
++		.map(([name, count]) => `\`${name}\` ×${count}`)
++		.join(", ");
++	const rows = [
++		["User messages", `${stats.userMessages}`],
++		["Assistant replies", `${stats.assistantReplies}`],
++		["Tool calls", perTool ? `${totalCalls} (${perTool})` : `${totalCalls}`],
++		["Tool errors", `${stats.toolErrors}`],
++		[
++			"Tokens (input / output)",
++			`${stats.inputTokens.toLocaleString("en-US")} / ${stats.outputTokens.toLocaleString("en-US")}`,
++		],
++	];
++	if (stats.cost > 0) rows.push(["Cost", `$${stats.cost.toFixed(4)}`]);
++	return [
++		"## Session statistics",
++		"",
++		"| Metric | Value |",
++		"|---|---|",
++		...rows.map(([metric, value]) => `| ${metric} | ${value} |`),
++	].join("\n");
++}
++
+ /** Render the current session branch as a readable Markdown transcript. */
+ export function serializeSessionBranchMarkdown(sessionManager: SessionManager): string {
++	const branch = sessionManager.getBranch();
+ 	const sections = [
+ 		`# Pi session ${sessionManager.getSessionId()}`,
+ 		`- Working directory: \`${sessionManager.getCwd()}\`\n- Exported: ${new Date().toISOString()}`,
++		markdownStats(collectSessionBranchStats(branch)),
+ 	];
+-	for (const entry of sessionManager.getBranch()) {
++	for (const entry of branch) {
+ 		const section = markdownForEntry(entry);
+ 		if (section) sections.push(section);
+ 	}
+@@ -127,3 +195,12 @@ export function exportSessionToMarkdown(sessionManager: SessionManager, outputPa
+ 	writeFileSync(filePath, serializeSessionBranchMarkdown(sessionManager));
+ 	return filePath;
+ }
++
++/** Export a saved session file (the current branch) as Markdown, for `pi --export session.jsonl out.md`. */
++export function exportMarkdownFromFile(inputPath: string, outputPath?: string): string {
++	const resolvedInputPath = resolvePath(inputPath, process.cwd());
++	if (!existsSync(resolvedInputPath)) {
++		throw new Error(`File not found: ${resolvedInputPath}`);
++	}
++	return exportSessionToMarkdown(SessionManager.open(resolvedInputPath), outputPath);
++}
+diff --git a/packages/coding-agent/src/core/slash-commands.ts b/packages/coding-agent/src/core/slash-commands.ts
+index b211fdcd6..a844c304b 100644
+--- a/packages/coding-agent/src/core/slash-commands.ts
++++ b/packages/coding-agent/src/core/slash-commands.ts
+@@ -60,6 +60,25 @@ export function editDistance(a: string, b: string): number {
+ 	return previous[b.length];
+ }
+ 
++/**
++ * Returns the name in `names` closest to `word` by case-insensitive edit distance, or undefined when
++ * `word` already names one of them or none is close enough. Short words allow one edit and longer ones
++ * two, so a three-letter typo never jumps to an unrelated command. Ties go to the earliest name.
++ */
++export function closestName(word: string, names: readonly string[]): string | undefined {
++	const lowered = word.toLowerCase();
++	if (lowered.length === 0 || names.some((name) => name.toLowerCase() === lowered)) return undefined;
++	const maxDistance = lowered.length <= 4 ? 1 : 2;
++	let best: { name: string; distance: number } | undefined;
++	for (const name of names) {
++		const distance = editDistance(lowered, name.toLowerCase());
++		if (distance <= maxDistance && (!best || distance < best.distance)) {
++			best = { name, distance };
++		}
++	}
++	return best?.name;
++}
++
+ /** Command words that look like a mistyped slash command, not a path such as `/usr/bin` or `/`. */
+ const SLASH_COMMAND_WORD = /^[a-z][a-z0-9:_-]*$/i;
+ 
+@@ -70,17 +89,7 @@ const SLASH_COMMAND_WORD = /^[a-z][a-z0-9:_-]*$/i;
+ export function suggestSlashCommand(text: string, knownNames: readonly string[]): string | undefined {
+ 	if (!text.startsWith("/")) return undefined;
+ 	const spaceIndex = text.search(/\s/);
+-	const word = (spaceIndex === -1 ? text.slice(1) : text.slice(1, spaceIndex)).toLowerCase();
++	const word = spaceIndex === -1 ? text.slice(1) : text.slice(1, spaceIndex);
+ 	if (!SLASH_COMMAND_WORD.test(word)) return undefined;
+-	if (knownNames.some((name) => name.toLowerCase() === word)) return undefined;
+-	// Short words allow one edit and longer ones two, so `/new` never turns into `/fork`.
+-	const maxDistance = word.length <= 4 ? 1 : 2;
+-	let best: { name: string; distance: number } | undefined;
+-	for (const name of knownNames) {
+-		const distance = editDistance(word, name.toLowerCase());
+-		if (distance <= maxDistance && (!best || distance < best.distance)) {
+-			best = { name, distance };
+-		}
+-	}
+-	return best?.name;
++	return closestName(word, knownNames);
+ }
+diff --git a/packages/coding-agent/src/main.ts b/packages/coding-agent/src/main.ts
+index dbd72f52b..1ce92c586 100644
+--- a/packages/coding-agent/src/main.ts
++++ b/packages/coding-agent/src/main.ts
+@@ -61,6 +61,7 @@ import {
+ 	getMissingSessionCwdOptions,
+ 	MissingSessionCwdError,
+ } from "./core/session-cwd.ts";
++import { exportMarkdownFromFile } from "./core/session-export.ts";
+ import { assertValidSessionId, SessionManager } from "./core/session-manager.ts";
+ import { collectSettingsDiagnostics, deduplicateDiagnostics } from "./core/settings-diagnostics.ts";
+ import { SettingsManager } from "./core/settings-manager.ts";
+@@ -696,7 +697,9 @@ export async function main(cliArgs: string[], options?: MainOptions) {
+ 		let result: string;
+ 		try {
+ 			const outputPath = parsed.messages.length > 0 ? parsed.messages[0] : undefined;
+-			result = await exportFromFile(parsed.export, outputPath);
++			result = outputPath?.endsWith(".md")
++				? exportMarkdownFromFile(parsed.export, outputPath)
++				: await exportFromFile(parsed.export, outputPath);
+ 		} catch (error: unknown) {
+ 			const message = error instanceof Error ? error.message : "Failed to export session";
+ 			console.error(chalk.red(`Error: ${message}`));
+diff --git a/packages/coding-agent/test/cli-option-suggestions.test.ts b/packages/coding-agent/test/cli-option-suggestions.test.ts
+new file mode 100644
+index 000000000..68db84451
+--- /dev/null
++++ b/packages/coding-agent/test/cli-option-suggestions.test.ts
+@@ -0,0 +1,46 @@
++import { readFileSync } from "node:fs";
++import { describe, expect, it } from "vitest";
++import { BUILTIN_LONG_OPTIONS, formatUnknownOptions, parseArgs } from "../src/cli/args.ts";
++import { closestName } from "../src/core/slash-commands.ts";
++
++describe("closestName", () => {
++	it("returns the nearest name within the edit budget", () => {
++		expect(closestName("mdoel", ["model", "models", "mode"])).toBe("model");
++		expect(closestName("THINKNG", ["thinking", "theme"])).toBe("thinking");
++		expect(closestName("model", ["model", "models"])).toBeUndefined();
++		expect(closestName("xyz", ["model"])).toBeUndefined();
++		expect(closestName("", ["model"])).toBeUndefined();
++	});
++});
++
++describe("BUILTIN_LONG_OPTIONS", () => {
++	it("lists exactly the long options parseArgs handles", () => {
++		const source = readFileSync(new URL("../src/cli/args.ts", import.meta.url), "utf8");
++		const parsed = new Set([...source.matchAll(/arg === "--([a-z][a-z-]*)"/g)].map((match) => match[1]));
++		expect([...BUILTIN_LONG_OPTIONS].sort()).toEqual([...parsed].sort());
++	});
++
++	it("never treats a built-in option as an extension flag", () => {
++		for (const name of BUILTIN_LONG_OPTIONS) {
++			const result = parseArgs([`--${name}`, "value"]);
++			expect(result.unknownFlags.has(name), name).toBe(false);
++		}
++	});
++});
++
++describe("formatUnknownOptions", () => {
++	it("suggests the closest built-in option for a typo", () => {
++		expect(formatUnknownOptions(["mdoel"], BUILTIN_LONG_OPTIONS)).toBe(
++			"Unknown option: --mdoel (did you mean --model?)",
++		);
++		expect(formatUnknownOptions(["no-sesion"], BUILTIN_LONG_OPTIONS)).toBe(
++			"Unknown option: --no-sesion (did you mean --no-session?)",
++		);
++	});
++
++	it("includes extension flags and leaves unrelated options without a suggestion", () => {
++		expect(formatUnknownOptions(["plan-mdoe", "frobnicate"], [...BUILTIN_LONG_OPTIONS, "plan-mode"])).toBe(
++			"Unknown options: --plan-mdoe (did you mean --plan-mode?), --frobnicate",
++		);
++	});
++});
+diff --git a/packages/coding-agent/test/export-markdown.test.ts b/packages/coding-agent/test/export-markdown.test.ts
+index 4ca1f22df..dd3566afc 100644
+--- a/packages/coding-agent/test/export-markdown.test.ts
++++ b/packages/coding-agent/test/export-markdown.test.ts
+@@ -3,7 +3,13 @@ import { tmpdir } from "node:os";
+ import { join } from "node:path";
+ import type { AssistantMessage, ToolResultMessage } from "@earendil-works/pi-ai/compat";
+ import { afterEach, describe, expect, it } from "vitest";
+-import { exportSessionToMarkdown, serializeSessionBranchMarkdown } from "../src/core/session-export.ts";
++import {
++	collectSessionBranchStats,
++	exportMarkdownFromFile,
++	exportSessionToJsonl,
++	exportSessionToMarkdown,
++	serializeSessionBranchMarkdown,
++} from "../src/core/session-export.ts";
+ import { SessionManager } from "../src/core/session-manager.ts";
+ import { assistantMsg, userMsg } from "./utilities.ts";
+ 
+@@ -39,7 +45,15 @@ describe("Markdown session export", () => {
+ 			timestamp: Date.now(),
+ 		};
+ 		sessionManager.appendMessage(result);
+-		sessionManager.appendMessage(assistantMsg("There is one file: README.md"));
++		const reply = assistantMsg("There is one file: README.md");
++		reply.usage = {
++			...reply.usage,
++			input: 1200,
++			output: 340,
++			totalTokens: 1540,
++			cost: { ...reply.usage.cost, total: 0.0125 },
++		};
++		sessionManager.appendMessage(reply);
+ 		return sessionManager;
+ 	}
+ 
+@@ -73,4 +87,34 @@ describe("Markdown session export", () => {
+ 		expect(filePath).toBe(outputPath);
+ 		expect(readFileSync(filePath, "utf8")).toContain("## Assistant\n\nThere is one file: README.md");
+ 	});
++
++	it("summarizes messages, tool calls, errors, tokens, and cost before the transcript", () => {
++		const sessionManager = sessionWithToolCall();
++		const stats = collectSessionBranchStats(sessionManager.getBranch());
++
++		expect(stats.userMessages).toBe(1);
++		expect(stats.assistantReplies).toBe(2);
++		expect([...stats.toolCalls]).toEqual([["bash", 1]]);
++		expect(stats.toolErrors).toBe(0);
++		expect(stats.inputTokens).toBe(1201);
++		expect(stats.outputTokens).toBe(341);
++
++		const markdown = serializeSessionBranchMarkdown(sessionManager);
++		expect(markdown).toContain("| Tool calls | 1 (`bash` ×1) |");
++		expect(markdown).toContain("| Tokens (input / output) | 1,201 / 341 |");
++		expect(markdown).toContain("| Cost | $0.0125 |");
++		expect(markdown.indexOf("## Session statistics")).toBeLessThan(markdown.indexOf("## User"));
++	});
++
++	it("exports a saved session file as Markdown", () => {
++		const sessionManager = sessionWithToolCall();
++		const jsonlPath = exportSessionToJsonl(sessionManager, join(tempDirs[0], "saved.jsonl"));
++
++		const markdownPath = exportMarkdownFromFile(jsonlPath, join(tempDirs[0], "saved.md"));
++
++		const markdown = readFileSync(markdownPath, "utf8");
++		expect(markdown).toContain("## User\n\nList the files");
++		expect(markdown).toContain("## Assistant\n\nThere is one file: README.md");
++		expect(() => exportMarkdownFromFile(join(tempDirs[0], "missing.jsonl"))).toThrow("File not found");
++	});
+ });
 -- 
 2.56.1
 

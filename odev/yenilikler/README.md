@@ -1,53 +1,112 @@
 # 🌐 Diğer projelere yenilikler: Zig ve pi
 
-Hocanın listelediği üç projeden ([herdr](https://herdr.dev/), [Zig](https://codeberg.org/ziglang/zig), [pi](https://pi.dev/)) herdr'a ek olarak **Zig ve pi'ye toplam 3 yenilik** getirildi. Üçü de ortak bir fikre dayanır: **yazım hatası yapan kullanıcıya "bunu mu demek istediniz?" önerisi** (Levenshtein düzenleme uzaklığı). Bu fikir herdr'daki `suggest-rule` çalışmasının devamıdır. pi'ye ayrıca bir dışa aktarma biçimi eklendi.
+Hocanın listelediği üç projeden ([herdr](https://herdr.dev/), [Zig](https://codeberg.org/ziglang/zig), [pi](https://pi.dev/)) herdr'a ek olarak **Zig'e 2, pi'ye 5 olmak üzere toplam 7 yenilik** getirildi. Her yenilik, projenin **kendi** kontrolleri ve testleriyle temiz bir CI makinesinde doğrulandı ve `git am` ile uygulanabilen yama serisi olarak yayımlandı.
 
-| # | Proje | Yenilik | Kullanıcı ne görür? | Yama |
+## 📊 Özet
+
+| # | Proje | Yenilik | Kullanıcı ne görür? | Yeni test |
 |---|---|---|---|---|
-| 1 | **Zig** (derleyici ve std) | `std.ascii.editDistanceIgnoreCase` + `closestMatchIgnoreCase`; `zig build` yanlış adım adına öneri | `zig build tset` → `no such step: tset; did you mean 'test'?` | [`zig-yenilik.patch`](zig-yenilik.patch) |
-| 2 | **pi** (kodlama ajanı) | Yanlış yazılmış slash komutuna öneri | `/setings` model'e gönderilmez → `Did you mean /settings?` | [`pi-yenilikler.patch`](pi-yenilikler.patch) |
-| 3 | **pi** (kodlama ajanı) | `/export oturum.md` ile **Markdown** dışa aktarma | Okunabilir transkript: kullanıcı, yanıt, araç çağrısı (JSON), katlanabilir araç sonucu | [`pi-yenilikler.patch`](pi-yenilikler.patch) |
+| Z1 | **Zig** | `zig build` yanlış adım adına öneri + `std.ascii` düzenleme uzaklığı | `zig build tset` → `no such step: tset; did you mean 'test'?` | 2 std testi + uçtan uca |
+| Z2 | **Zig** | Yanlış yazılmış `-D` seçeneğine öneri | `zig build -Denable-tsets` → `invalid option: "enable-tsets"; did you mean "enable-tests"?` | uçtan uca |
+| P1 | **pi** | Yanlış yazılmış slash komutu modele gitmez, en yakın komut önerilir | `/setings` → `Did you mean /settings?` | 5 |
+| P2 | **pi** | `/export oturum.md` ile Markdown transkript | Okunabilir oturum: kullanıcı, yanıt, araç çağrısı, katlanabilir sonuç | 3 |
+| P3 | **pi** | Bilinmeyen komut satırı seçeneğine öneri | `pi --mdoel x` → `Unknown option: --mdoel (did you mean --model?)` | 5 |
+| P4 | **pi** | Markdown dışa aktarmada oturum istatistikleri tablosu | Mesaj, araç çağrısı (araç başına), hata, token ve maliyet toplamları | 1 |
+| P5 | **pi** | Komut satırından Markdown dışa aktarma | `pi --export oturum.jsonl oturum.md` | 1 |
 
-## 1. Zig: `zig build` için "did you mean" ve std'de düzenleme uzaklığı
+👉 **Ortak fikir:** herdr'daki `suggest-rule` gibi, kullanıcının elle yaptığı düzeltmeyi araca yaptırmak. Aynı Levenshtein (düzenleme uzaklığı) fikri iki dilde (Zig, TypeScript) ve dört farklı arayüzde (derleme adımı, `-D` seçeneği, sohbet komutu, komut satırı seçeneği) tek bir yardımcı fonksiyonla uygulandı:
 
-**Sorun:** `zig build tset` yazan kullanıcı yalnızca `no such step: tset` hatasını görür; doğru adı kendisi bulmak zorundadır.
+| Dil | Ortak yardımcı | Kullanan yerler |
+|---|---|---|
+| Zig | `std.ascii.closestMatchIgnoreCase` | Z1 (`Maker.zig`), Z2 (`configurer.zig`) |
+| TypeScript | `closestName` (`slash-commands.ts`) | P1 (slash komutu), P3 (komut satırı seçeneği) |
+
+## 🔧 Zig
+
+### Z1. `zig build` için "did you mean" ve std'de düzenleme uzaklığı
+
+**Sorun:** `zig build tset` yazan kullanıcı yalnızca `no such step: tset` hatasını görür.
 
 **Çözüm:**
 
 - `lib/std/ascii.zig` dosyasına iki genel fonksiyon eklendi:
-  - `editDistanceIgnoreCase(gpa, a, b)`: Levenshtein uzaklığı, ASCII büyük/küçük harf duyarsız. Yalnızca tek satırlık bellek kullanır (O(len(b))).
-  - `closestMatchIgnoreCase(gpa, needle, candidates, max_distance)`: En yakın adayın indeksini döndürür; uzaklık sınırı aşılırsa `null` döner.
-- `lib/compiler/Maker.zig` (Zig 0.18'in derleme sistemi): Adım bulunamazsa en yakın üst düzey adım (en çok 2 düzenleme) önerilir. Eşleşme yoksa eski mesaj aynen kalır.
+  - `editDistanceIgnoreCase(gpa, a, b)`: Levenshtein uzaklığı, ASCII büyük/küçük harf duyarsız, tek satırlık bellek (O(len(b))).
+  - `closestMatchIgnoreCase(gpa, needle, candidates, max_distance)`: en yakın adayın indeksi; sınır aşılırsa `null`.
+- `lib/compiler/Maker.zig`: adım bulunamazsa en yakın üst düzey adım (en çok 2 düzenleme) önerilir. Eşleşme yoksa eski mesaj aynen kalır.
 
-**Kanıt (CI):**
+### Z2. Yanlış yazılmış `-D` seçeneğine öneri
+
+**Sorun:** `zig build -Denable-tsets` yazıldığında Zig, paketin **tüm** seçeneklerini listeler ve `invalid option` der. Büyük projelerde bu liste uzundur; kullanıcı yazım hatasını listede kendisi arar.
+
+**Çözüm:** Aynı `closestMatchIgnoreCase` ile, bildirilmiş seçenekler arasında en yakın ad hata satırına eklenir:
+
+```text
+error: invalid option: "enable-tsets"; did you mean "enable-tests"?
+```
+
+Değişiklik `lib/compiler/configurer.zig` dosyasındadır: Zig 0.18'de komut satırında verilen `-D` seçenekleri, kök paketin yapılandırma (configure) aşamasında burada denetlenir. Yardımcı fonksiyon Z1'de eklenen `closestMatchIgnoreCase`'tir; yeni algoritma kodu yazılmadı.
+
+Eşleşme yoksa mesaj ve seçenek listesi eskisi gibidir.
+
+**Kanıt (CI, Zig'in kendi araçları):**
 
 | Kontrol | Sonuç |
 |---|---|
-| `zig fmt --check` (değişen 2 dosya) | ✅ |
-| `zig test lib/std/std.zig --test-filter ascii` (yeni 2 test dahil std.ascii testleri) | ✅ |
+| `zig fmt --check` (değişen 3 dosya) | ✅ |
+| `zig test lib/std/std.zig --test-filter ascii` (yeni 2 test dahil) | ✅ |
 | Uçtan uca: `zig build tset` → `did you mean 'test'?` | ✅ |
-| Uçtan uca: `zig build benchmark` → öneri yok, eski mesaj | ✅ |
+| Uçtan uca: `zig build benchmark` → öneri yok | ✅ |
+| Uçtan uca: `zig build -Denable-tsets` → `did you mean "enable-tests"?` | ✅ |
+| Uçtan uca: `zig build -Dfrobnicate` → öneri yok, `invalid option` | ✅ |
 
-Taban: Codeberg `ziglang/zig` commit `1261d08ffd93`. Test derleyicisi: Zig `0.18.0-dev.1452+1261d08ff` (aynı commit'ten üretilmiş gece sürümü).
+Taban: Codeberg `ziglang/zig` commit `99ab0934a5bc`. Test derleyicisi: Zig `0.18.0-dev.1708+99ab0934a` (aynı commit'ten üretilmiş gece sürümü; `lib/` klasörü değiştirilmiş kaynakla değiştirildi).
 
-## 2. pi: yanlış yazılmış slash komutuna öneri
+## 🤖 pi
 
-**Sorun:** pi'de `/setings` gibi bir yazım hatası komut olarak tanınmaz ve **modele istem (prompt) olarak gönderilir**. Bu hem token harcatır hem kafa karıştırır.
+### P1. Yanlış yazılmış slash komutuna öneri
 
-**Çözüm:** Editör, metin bilinen bir komuta en çok 1 düzenleme (4 harfe kadar kelimelerde) ya da 2 düzenleme uzaklığındaysa mesajı göndermez. Uyarı gösterir: `Unknown command. Did you mean /settings? Press Enter again to send it as a message.` Aynı metin tekrar gönderilirse olduğu gibi iletilir; kullanıcının kontrolü elinde kalır. Aday listesi yerleşik komutları, istem şablonlarını, eklenti komutlarını ve skill komutlarını kapsar. `/etc/hosts` gibi yollar ve bilinen komutlar hiçbir zaman işaretlenmez.
+**Sorun:** `/setings` gibi bir yazım hatası komut olarak tanınmaz ve **modele istem olarak gönderilir**: token harcar, kafa karıştırır.
 
-## 3. pi: Markdown dışa aktarma
+**Çözüm:** Metin bilinen bir komuta yakınsa (4 harfe kadar 1, daha uzun kelimelerde 2 düzenleme) gönderilmez; `Unknown command. Did you mean /settings? Press Enter again to send it as a message.` uyarısı gösterilir. Aynı metin tekrar gönderilirse olduğu gibi iletilir. Adaylar: yerleşik, şablon, eklenti ve skill komutları. `/etc/hosts` gibi yollar hiçbir zaman işaretlenmez.
 
-**Sorun:** `/export` yalnızca HTML (tarayıcıda görüntülemek için) ve JSONL (makine için) üretiyordu. Bir oturumu PR açıklamasına, nota ya da rapora koymak için okunabilir bir metin biçimi yoktu.
+### P2. `/export oturum.md` ile Markdown dışa aktarma
 
-**Çözüm:** `/export oturum.md` geçerli dalı Markdown olarak yazar:
+**Sorun:** `/export` yalnızca HTML ve JSONL üretiyordu; PR açıklamasına ya da rapora konacak okunabilir bir biçim yoktu.
 
-- kullanıcı ve asistan bölümleri;
-- araç çağrıları (biçimlendirilmiş JSON argümanlarıyla);
-- `<details>` içinde katlanabilir araç sonuçları;
-- kabuk komutları ve sıkıştırma özetleri.
+**Çözüm:** Geçerli dal Markdown olarak yazılır: kullanıcı/asistan bölümleri, JSON argümanlı araç çağrıları, `<details>` içinde katlanabilir araç sonuçları. Thinking blokları dışarıda kalır. Kod çiti, içerikteki en uzun backtick dizisinden uzun seçilir; araç çıktısı belgeyi bozamaz.
 
-Düşünme (thinking) blokları dışarıda bırakılır. Her kod bloğunun çiti, içindeki en uzun backtick dizisinden uzun seçilir; böylece araç çıktısı belgeyi bozamaz.
+### P3. Bilinmeyen komut satırı seçeneğine öneri
+
+**Sorun:** `pi --mdoel claude` yazan kullanıcı yalnızca `Unknown option: --mdoel` görür.
+
+**Çözüm:**
+
+```text
+Unknown option: --mdoel (did you mean --model?)
+```
+
+- Adaylar: pi'nin **41 yerleşik seçeneği** ve yüklü **eklentilerin kaydettiği seçenekler** (ör. bir eklentinin `--plan-mode` bayrağı).
+- Yerleşik seçenek listesi `args.ts` içinde dışa aktarılır. Bir test, listenin ayrıştırıcının (`parseArgs`) gerçekten tanıdığı seçeneklerle **birebir aynı** olduğunu kaynak koddan doğrular; yeni bir seçenek eklenip listeye yazılmazsa test kırılır.
+- P1 ile aynı `closestName` yardımcısını kullanır (kod tekrarı yok).
+
+### P4. Markdown dışa aktarmada oturum istatistikleri
+
+**Çözüm:** Markdown dosyası, transkriptten önce bir özet tabloyla başlar:
+
+| Metric | Value |
+|---|---|
+| User messages | 1 |
+| Assistant replies | 2 |
+| Tool calls | 1 (`bash` ×1) |
+| Tool errors | 0 |
+| Tokens (input / output) | 1,201 / 341 |
+| Cost | $0.0125 |
+
+Araçlar en çok kullanılandan aza sıralanır; maliyet sıfırsa satır gösterilmez. Değerler oturum kayıtlarındaki `usage` alanlarından hesaplanır (`collectSessionBranchStats`).
+
+### P5. Komut satırından Markdown dışa aktarma
+
+**Çözüm:** `pi --export oturum.jsonl oturum.md` artık Markdown yazar (çıktı adı `.md` ile bitiyorsa). Diğer adlar eskisi gibi HTML üretir. Yardım metni ve `docs/cli.md` güncellendi. Bulunamayan dosya için açık bir hata verilir.
 
 **Kanıt (CI, pi'nin kendi kontrolleri):**
 
@@ -55,18 +114,27 @@ Düşünme (thinking) blokları dışarıda bırakılır. Her kod bloğunun çit
 |---|---|
 | `npm run build` | ✅ |
 | `npm run check` (Biome, `tsc --noEmit` ve diğer depo kontrolleri) | ✅ |
-| Yeni testler: `slash-command-suggestions.test.ts` (5 test), `export-markdown.test.ts` (3 test) | ✅ |
+| `slash-command-suggestions.test.ts` (5 test) | ✅ |
+| `export-markdown.test.ts` (5 test: P2 + P4 + P5) | ✅ |
+| `cli-option-suggestions.test.ts` (5 test: P3) | ✅ |
 | `packages/coding-agent` test takımının tamamı (Vitest) | ✅ |
 
-Taban: GitHub `earendil-works/pi` commit `475d8087b4cb`. Dokümanlar (`docs/usage.md`, `docs/sessions.md`, `docs/slash-commands.md`) ve `CHANGELOG.md` güncellendi.
+Taban: GitHub `earendil-works/pi` commit `475d8087b4cb`. Dokümanlar (`docs/usage.md`, `docs/sessions.md`, `docs/slash-commands.md`, `docs/cli.md`) ve `CHANGELOG.md` güncellendi.
+
+## 📦 Yamalar
+
+| Dosya | Commit sayısı | İçerik |
+|---|---|---|
+| [`zig-yenilikler.patch`](zig-yenilikler.patch) | 2 | Z1, Z2 |
+| [`pi-yenilikler.patch`](pi-yenilikler.patch) | 2 | P1+P2, P3+P4+P5 |
 
 ## ▶️ Yeniden üretme
 
 ```bash
 # Zig
 git clone https://codeberg.org/ziglang/zig && cd zig
-git checkout 1261d08ffd93
-git am ../zig-yenilik.patch
+git checkout 99ab0934a5bc
+git am ../zig-yenilikler.patch
 
 # pi
 git clone https://github.com/earendil-works/pi && cd pi
@@ -75,4 +143,9 @@ git am ../pi-yenilikler.patch
 npm ci --ignore-scripts && npm run build && npm run test --workspace packages/coding-agent
 ```
 
-Yamalar, iş akışının kendi CI'ında (temiz Ubuntu makinesi) uygulanıp test edildikten sonra `git format-patch` ile üretildi. Biçimlendirme (Biome, `zig fmt`) yamaya dahildir.
+Yamalar, iş akışının kendi CI'ında uygulanıp test edildikten sonra `git format-patch` ile üretildi. Biçimlendirme (Biome, `zig fmt`) yamaya dahildir.
+
+## ⚠ Sınırlar
+
+- Öneriler yalnızca yakın yazım hatalarında çıkar (en çok 2 düzenleme; kısa kelimelerde 1). Alakasız adlar için eski mesaj değişmeden kalır; yanlış öneri riski bu yüzden düşüktür.
+- Yamalar henüz projelerin ana depolarına gönderilmedi (upstream PR açılmadı); fork'ta ve CI'da doğrulandı.

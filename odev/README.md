@@ -1,6 +1,6 @@
 # herdr — Açık Kaynak Katkı Çalışması
 
-### 38 hata düzeltmesi · 7 yeni özellik · 67 yeni otomatik test · Zig ve pi'ye 3 yenilik · tamamı CI ile doğrulandı
+### 38 hata düzeltmesi · 7 yeni özellik · 67 yeni otomatik test · Zig ve pi'ye 7 yenilik · tamamı CI ile doğrulandı
 
 | | |
 |---|---|
@@ -40,7 +40,7 @@
 | 📦 Commit / değişen dosya | 42 commit · 97 dosya · +3.944 / −211 satır |
 | 🌍 Doküman dilleri | İngilizce, Japonca, Çince (çeviri eşliği CI'da kontrol edildi) |
 | 🔍 İncelenip gerekçesiyle bırakılan | 20 issue + 3 grup |
-| 🌐 Diğer projelere yenilik (Zig, pi) | **3** ([ayrıntı](yenilikler/README.md)) |
+| 🌐 Diğer projelere yenilik (Zig, pi) | **7** (Zig 2, pi 5; [ayrıntı](yenilikler/README.md)) |
 
 ### Teslim edilenler
 
@@ -399,12 +399,16 @@ git -c user.name="Ad" -c user.email="e@posta" am herdr-fixes.patch
 
 ## 12. 🌐 Diğer projelere yenilikler: Zig ve pi
 
-Hocanın listesindeki diğer iki projeye ([Zig](https://codeberg.org/ziglang/zig), [pi](https://pi.dev/)) toplam **3 yenilik** getirildi. Hepsi aynı CI düzeniyle (projenin kendi kontrolleri ve testleri) doğrulandı. Ayrıntılı açıklama, kanıt tabloları ve yamalar [`odev/yenilikler/`](yenilikler/README.md) klasöründe.
+Hocanın listesindeki diğer iki projeye ([Zig](https://codeberg.org/ziglang/zig), [pi](https://pi.dev/)) toplam **7 yenilik** getirildi: Zig'e 2, pi'ye 5. Hepsi projenin kendi kontrolleri ve testleriyle CI'da doğrulandı. Ayrıntılı açıklama, kanıt tabloları ve yamalar [`odev/yenilikler/`](yenilikler/README.md) klasöründe.
 
 | # | Proje | Yenilik | Örnek |
 |---|---|---|---|
-| 1 | Zig | `zig build` yanlış adım adına "did you mean" önerisi + `std.ascii` düzenleme uzaklığı fonksiyonları | `zig build tset` → `did you mean 'test'?` |
-| 2 | pi | Yanlış yazılmış slash komutu modele gönderilmez, en yakın komut önerilir | `/setings` → `Did you mean /settings?` |
-| 3 | pi | `/export oturum.md` ile Markdown transkript | Kullanıcı, yanıt, araç çağrısı ve sonucu okunabilir biçimde |
+| Z1 | Zig | `zig build` yanlış adım adına öneri + `std.ascii` düzenleme uzaklığı fonksiyonları | `zig build tset` → `did you mean 'test'?` |
+| Z2 | Zig | Yanlış yazılmış `-D` seçeneğine öneri | `-Denable-tsets` → `did you mean "enable-tests"?` |
+| P1 | pi | Yanlış yazılmış slash komutu modele gönderilmez, en yakın komut önerilir | `/setings` → `Did you mean /settings?` |
+| P2 | pi | `/export oturum.md` ile Markdown transkript | Kullanıcı, yanıt, araç çağrısı ve sonucu |
+| P3 | pi | Bilinmeyen komut satırı seçeneğine öneri (yerleşik + eklenti seçenekleri) | `--mdoel` → `did you mean --model?` |
+| P4 | pi | Markdown dışa aktarmada istatistik tablosu | Mesaj, araç çağrısı, hata, token, maliyet |
+| P5 | pi | Komut satırından Markdown dışa aktarma | `pi --export oturum.jsonl oturum.md` |
 
-👉 Ortak fikir: herdr'daki `suggest-rule` gibi, **kullanıcının elle yaptığı düzeltmeyi araca yaptırmak**. Aynı Levenshtein algoritması iki farklı dilde (Zig, TypeScript) ve iki farklı kullanıcı arayüzünde (derleme sistemi, sohbet editörü) uygulandı.
+👉 Ortak fikir: herdr'daki `suggest-rule` gibi, **kullanıcının elle yaptığı düzeltmeyi araca yaptırmak**. Her dilde tek bir yardımcı fonksiyon yazıldı ve birden çok yerde kullanıldı: Zig'de `std.ascii.closestMatchIgnoreCase` (2 özellik), pi'de `closestName` (2 özellik).

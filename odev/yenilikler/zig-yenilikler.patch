@@ -1,8 +1,8 @@
-From 8b1acb79cd3f18ff40c4ea058eae65eff541cfe0 Mon Sep 17 00:00:00 2001
+From 067a0c9834301b427676a7899b38339477806114 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Umut=20B=C3=BCd=C3=BCn?=
  <umutbudun94@users.noreply.github.com>
 Date: Tue, 8 Dec 2026 19:38:02 +0000
-Subject: [PATCH] build: suggest the closest step for an unknown step name
+Subject: [PATCH 1/2] build: suggest the closest step for an unknown step name
 
 `zig build tset` used to stop with only "no such step: tset". The
 maker now suggests the closest top-level step within two edits:
@@ -25,10 +25,10 @@ Claude-Session: https://claude.ai/code/session_018Vad4ZQkAzPTApy5bzUqM7
  2 files changed, 69 insertions(+)
 
 diff --git a/lib/compiler/Maker.zig b/lib/compiler/Maker.zig
-index c35e4846b..63da37a8c 100644
+index fa1ec6f1d..3b7a209fe 100644
 --- a/lib/compiler/Maker.zig
 +++ b/lib/compiler/Maker.zig
-@@ -2713,6 +2713,11 @@ fn resolveTopLevelSteps(maker: *Maker, step_names: []const []const u8) ![]const
+@@ -2878,6 +2878,11 @@ fn resolveTopLevelSteps(maker: *Maker, step_names: []const []const u8) ![]const
          const step_name = step_names[step_names.len - i - 1];
          const s = maker.scanned_config.top_level_steps.get(step_name) orelse {
              log.info("to list available steps: zig build -l", .{});
@@ -41,10 +41,10 @@ index c35e4846b..63da37a8c 100644
          };
          result.putAssumeCapacity(s, {});
 diff --git a/lib/std/ascii.zig b/lib/std/ascii.zig
-index 90fce8cb5..df5c6b6e3 100644
+index a79e460f3..dd6d4a1a1 100644
 --- a/lib/std/ascii.zig
 +++ b/lib/std/ascii.zig
-@@ -524,3 +524,67 @@ test hexEscape {
+@@ -517,3 +517,67 @@ test hexEscape {
      try std.testing.expectFmt("abc 123", "{f}", .{hexEscape("abc 123", .upper)});
      try std.testing.expectFmt("ab\\xFFc", "{f}", .{hexEscape("ab\xffc", .upper)});
  }
@@ -112,6 +112,51 @@ index 90fce8cb5..df5c6b6e3 100644
 +    try std.testing.expectEqual(@as(?usize, null), try closestMatchIgnoreCase(gpa, "benchmark", &steps, 2));
 +    try std.testing.expectEqual(@as(?usize, null), try closestMatchIgnoreCase(gpa, "tset", &steps, 1));
 +}
+-- 
+2.56.1
+
+
+From e85a5b483e9dc481d025b0776cc353d8aa08223a Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Umut=20B=C3=BCd=C3=BCn?=
+ <umutbudun94@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 05:46:38 +0000
+Subject: [PATCH 2/2] build: suggest the closest option for an unknown -D
+ option
+
+`zig build -Denable-tsets` used to list every option the package
+declares and report "invalid option". It now also names the closest
+declared option within two edits:
+
+    error: invalid option: "enable-tsets"; did you mean "enable-tests"?
+
+The configurer uses std.ascii.closestMatchIgnoreCase, added in the
+previous commit. Without a close match the message is unchanged.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018Vad4ZQkAzPTApy5bzUqM7
+---
+ lib/compiler/configurer.zig | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/lib/compiler/configurer.zig b/lib/compiler/configurer.zig
+index 4c7907def..1cf37c466 100644
+--- a/lib/compiler/configurer.zig
++++ b/lib/compiler/configurer.zig
+@@ -189,7 +189,13 @@ pub fn main(init: process.Init.Minimal) !void {
+     // Make sure the package actually provides all the arguments specified.
+     for (root_package.user_input_options.keys()) |name| {
+         if (!root_package.available_options_map.contains(name)) {
+-            log.err("invalid option: {q}", .{name});
++            // Suggest the closest declared option for a likely typo, such as `-Doptimze`.
++            const declared_option_names = root_package.available_options_map.keys();
++            if (std.ascii.closestMatchIgnoreCase(arena, name, declared_option_names, 2) catch null) |suggestion_index| {
++                log.err("invalid option: {q}; did you mean {q}?", .{ name, declared_option_names[suggestion_index] });
++            } else {
++                log.err("invalid option: {q}", .{name});
++            }
+             root_package.invalid_user_input = true;
+         }
+     }
 -- 
 2.56.1
 
