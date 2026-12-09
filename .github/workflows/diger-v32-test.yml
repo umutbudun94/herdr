@@ -1,0 +1,224 @@
+name: diger-v32-test
+
+# Verifies one more innovation for each of Zig (std.math.RunningStats) and pi (time and cache
+# profile in Markdown statistics) on top of the published series, with each project's own
+# checks and tests. Publishes nothing; the patch series are uploaded as artifacts.
+on:
+  push:
+    branches: [apply-fixes]
+    paths: [".github/workflows/diger-v32-test.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PI_BASE: 475d8087b4cb7d3f1caba5da0a9e720b40a4ee2a
+  PI_SERIES_SHA256: 20fb13e028a34df5aae2f37009e0b93834a90172afa183f9299c8e84ceb5dc92
+  PI_PATCH4_SHA256: f7063b460102455f072a15adc90e2bd3a3dfba61bf3372860806e309c44d3745
+  ZIG_SERIES_SHA256: da8dc910c961cb6d575b7593679f7ffd9f20b012a5bfeabf70a762228d16467b
+  RUNNING_STATS_SHA256: a7a28c015d1fa78f435f8ce45e9c15592b92fb02fa9567c6b6db3c00bffc0657
+  GIT_AUTHOR_NAME: Umut Büdün
+  GIT_AUTHOR_EMAIL: umutbudun94@users.noreply.github.com
+  GIT_COMMITTER_NAME: Umut Büdün
+  GIT_COMMITTER_EMAIL: umutbudun94@users.noreply.github.com
+
+jobs:
+  pi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout patches
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+
+      - name: Clone pi at the base commit and apply the four patches
+        run: |
+          # 1-3: the published series.
+          curl -fsSL https://raw.githubusercontent.com/umutbudun94/herdr/1eb66168/odev/yenilikler/pi-yenilikler.patch -o "$RUNNER_TEMP/pi123.patch"
+          echo "$PI_SERIES_SHA256  $RUNNER_TEMP/pi123.patch" | sha256sum -c -
+          # 4: time and cache profile in the Markdown statistics.
+          cat patches32/part0 patches32/part1 patches32/part2 | base64 -d | tar -xz -C "$RUNNER_TEMP" pi4.patch
+          echo "$PI_PATCH4_SHA256  $RUNNER_TEMP/pi4.patch" | sha256sum -c -
+          git clone --filter=blob:none https://github.com/earendil-works/pi "$RUNNER_TEMP/pi"
+          cd "$RUNNER_TEMP/pi"
+          git checkout "$PI_BASE"
+          git am "$RUNNER_TEMP/pi123.patch" "$RUNNER_TEMP/pi4.patch"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fd-find ripgrep
+          sudo ln -s $(which fdfind) /usr/local/bin/fd
+
+      - name: Install, build and format
+        working-directory: ${{ runner.temp }}/pi
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          # pi's check formats with Biome first; fold any formatting into the new commit.
+          node scripts/biome-check.mjs --write
+          if ! git diff --quiet; then git commit -a --amend --no-edit; fi
+          git show --stat HEAD
+
+      - name: Check (Biome, tsc and repository checks)
+        working-directory: ${{ runner.temp }}/pi
+        run: |
+          npm run check
+          git diff --exit-code
+
+      - name: New tests
+        working-directory: ${{ runner.temp }}/pi/packages/coding-agent
+        run: npx vitest --run test/session-profile.test.ts test/export-markdown.test.ts
+
+      - name: Full coding-agent test suite
+        working-directory: ${{ runner.temp }}/pi
+        run: npm run test --workspace packages/coding-agent
+
+      - name: Export the patch series
+        working-directory: ${{ runner.temp }}/pi
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          git format-patch -4 --stdout > "$RUNNER_TEMP/out/pi-yenilikler.patch"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pi
+          path: ${{ runner.temp }}/out/pi-yenilikler.patch
+
+  zig:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      base: ${{ steps.nightly.outputs.base }}
+      version: ${{ steps.nightly.outputs.version }}
+    steps:
+      - name: Download the Zig nightly and check out its source commit
+        id: nightly
+        run: |
+          curl -fsSL https://ziglang.org/download/index.json -o "$RUNNER_TEMP/index.json"
+          version=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['master']['version'])" "$RUNNER_TEMP/index.json")
+          tarball=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['master']['x86_64-linux']['tarball'])" "$RUNNER_TEMP/index.json")
+          echo "nightly $version"
+          curl -fsSL "$tarball" -o "$RUNNER_TEMP/zig.tar.xz"
+          mkdir -p "$RUNNER_TEMP/zigbin"
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP/zigbin" --strip-components=1
+          echo "$RUNNER_TEMP/zigbin" >> "$GITHUB_PATH"
+          hash="${version##*+}"
+          git clone --filter=blob:none --no-checkout https://codeberg.org/ziglang/zig "$RUNNER_TEMP/zig"
+          git -C "$RUNNER_TEMP/zig" checkout "$hash"
+          echo "base=$(git -C "$RUNNER_TEMP/zig" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout patches
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+
+      - name: Apply the published series (step, -D option and enum value suggestions)
+        working-directory: ${{ runner.temp }}/zig
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/umutbudun94/herdr/1eb66168/odev/yenilikler/zig-yenilikler.patch -o "$RUNNER_TEMP/zig123.patch"
+          echo "$ZIG_SERIES_SHA256  $RUNNER_TEMP/zig123.patch" | sha256sum -c -
+          git am -3 "$RUNNER_TEMP/zig123.patch"
+
+      - name: Add std.math.RunningStats and commit it
+        working-directory: ${{ runner.temp }}/zig
+        run: |
+          cat "$GITHUB_WORKSPACE"/patches32/part0 "$GITHUB_WORKSPACE"/patches32/part1 "$GITHUB_WORKSPACE"/patches32/part2 | base64 -d | tar -xz -C "$RUNNER_TEMP" running_stats.zig
+          echo "$RUNNING_STATS_SHA256  $RUNNER_TEMP/running_stats.zig" | sha256sum -c -
+          cat > "$RUNNER_TEMP/zig_edit4.sh" <<'SH'
+          # Adds lib/std/math/running_stats.zig and exports it from std.math.
+          set -euo pipefail
+          test ! -e lib/std/math/running_stats.zig
+          if grep -rqE "RunningStats|running_stats" lib/std; then echo "std already has a running-statistics helper" >&2; exit 1; fi
+          cp "$1" lib/std/math/running_stats.zig
+          cat >> lib/std/math.zig <<'ZIG'
+
+          pub const RunningStats = @import("math/running_stats.zig").RunningStats;
+
+          test {
+              _ = @import("math/running_stats.zig");
+          }
+          ZIG
+          SH
+          bash "$RUNNER_TEMP/zig_edit4.sh" "$RUNNER_TEMP/running_stats.zig"
+          zig fmt lib/std/math.zig lib/std/math/running_stats.zig
+          zig fmt --check lib/std/math.zig lib/std/math/running_stats.zig lib/std/ascii.zig lib/compiler/Maker.zig lib/compiler/configurer.zig
+          git add lib/std/math.zig lib/std/math/running_stats.zig
+          git commit -q -F - <<'MSG'
+          std.math: add RunningStats for streaming mean and variance
+
+          RunningStats(T) keeps the count, mean, sum of squared deviations,
+          minimum and maximum of a stream of floats and updates them one value
+          at a time with Welford's algorithm, in constant memory. Unlike the
+          textbook E[x^2] - E[x]^2, it keeps its precision when the values
+          share a large offset: for 1e9 + {4, 7, 13, 16} it gives the exact
+          variance 22.5, where the textbook formula gives 0 in f64.
+
+          merge() combines two partial results, for example from separate
+          threads, with the pairwise formula of Chan, Golub and LeVeque; the
+          tests check that every split of a data set merges to the sequential
+          result.
+
+          Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+          Claude-Session: https://claude.ai/code/session_018Vad4ZQkAzPTApy5bzUqM7
+          MSG
+          git show --stat HEAD
+
+      - name: std.math.RunningStats tests
+        working-directory: ${{ runner.temp }}/zig
+        run: zig test lib/std/std.zig --zig-lib-dir lib --test-filter RunningStats 2>&1 | tee "$RUNNER_TEMP/rs-test.txt"
+
+      - name: std.ascii tests
+        working-directory: ${{ runner.temp }}/zig
+        run: zig test lib/std/std.zig --zig-lib-dir lib --test-filter ascii
+
+      - name: End-to-end zig build suggestions
+        run: |
+          mkdir -p "$RUNNER_TEMP/demo" && cd "$RUNNER_TEMP/demo"
+          cat > build.zig <<'ZIG'
+          const std = @import("std");
+
+          pub fn build(b: *std.Build) void {
+              _ = b.option(bool, "enable-tests", "Build the tests") orelse false;
+              _ = b.step("test", "Run the tests");
+              _ = b.step("docs", "Build the docs");
+          }
+          ZIG
+          # zig build has no --zig-lib-dir, so the nightly's lib/ is swapped for the changed source (same commit).
+          rm -rf "$RUNNER_TEMP/zigbin/lib"
+          cp -r "$RUNNER_TEMP/zig/lib" "$RUNNER_TEMP/zigbin/lib"
+          set +e
+          step_typo=$(zig build tset 2>&1)
+          step_unrelated=$(zig build benchmark 2>&1)
+          opt_typo=$(zig build -Denable-tsets 2>&1)
+          opt_unrelated=$(zig build -Dfrobnicate 2>&1)
+          enum_typo=$(zig build --summary failure 2>&1)
+          color_typo=$(zig build --color atuo 2>&1)
+          enum_unrelated=$(zig build --summary bogus 2>&1)
+          set -e
+          for v in step_typo step_unrelated opt_typo opt_unrelated enum_typo color_typo enum_unrelated; do echo "--- $v"; echo "${!v}"; done
+          echo "$step_typo" | grep -F "no such step: tset; did you mean 'test'?"
+          echo "$step_unrelated" | grep -F "no such step: benchmark"
+          if echo "$step_unrelated" | grep -F "did you mean"; then exit 1; fi
+          echo "$opt_typo" | grep -E 'invalid option: "?enable-tsets"?; did you mean "?enable-tests"?\?'
+          echo "$opt_unrelated" | grep -E 'invalid option: "?frobnicate"?$'
+          if echo "$opt_unrelated" | grep -F "did you mean"; then exit 1; fi
+          echo "$enum_typo" | grep -E 'found "?failure"?; did you mean "?failures"?\?'
+          echo "$color_typo" | grep -E 'found "?atuo"?; did you mean "?auto"?\?'
+          echo "$enum_unrelated" | grep -E 'found "?bogus"?$'
+          if echo "$enum_unrelated" | grep -F "did you mean"; then exit 1; fi
+
+      - name: Export the patch series
+        working-directory: ${{ runner.temp }}/zig
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          git format-patch -4 --stdout > "$RUNNER_TEMP/out/zig-yenilikler.patch"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zig
+          path: ${{ runner.temp }}/out/zig-yenilikler.patch
