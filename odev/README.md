@@ -1,6 +1,6 @@
 # herdr — Açık Kaynak Katkı Çalışması
 
-### 38 hata düzeltmesi · 8 yeni özellik · 76 yeni otomatik test (herdr) · Zig ve pi'ye 12 yenilik (32 test) · tamamı CI ile doğrulandı
+### 38 hata düzeltmesi · 8 yeni özellik · 76 yeni otomatik test (herdr) · Zig ve pi'ye 12 yenilik (32 test) · Sunshine'a 5 yenilik (57 test) · tamamı CI ile doğrulandı
 
 | | |
 |---|---|
@@ -25,6 +25,7 @@
 10. [Öğrenilenler](#bolum-10)
 11. [Yeniden üretme](#bolum-11)
 12. [Diğer projelere yenilikler: Zig ve pi](#bolum-12)
+13. [Sunshine: Linux'ta çözünürlük eşleştirme ve arayüz](#bolum-13)
 
 <a id="bolum-1"></a>
 
@@ -43,6 +44,7 @@
 | 🌍 Doküman dilleri | İngilizce, Japonca, Çince (çeviri eşliği CI'da kontrol edildi) |
 | 🔍 İncelenip gerekçesiyle bırakılan | 20 issue + 3 grup |
 | 🌐 Diğer projelere yenilik (Zig, pi) | **12** (Zig 4, pi 8; [ayrıntı](yenilikler/README.md)) |
+| ☀️ Sunshine yeniliği (hocanın istediği çözünürlük + arayüz, 3 ek) | **5** · 57 yeni test ([ayrıntı](sunshine/README.md)) |
 
 ### Teslim edilenler
 
@@ -53,6 +55,7 @@
 | 🌿 Kod (temiz commit serisi) | [`herdr-fixes-v19` dalı](https://github.com/umutbudun94/herdr/tree/herdr-fixes-v19) |
 | 🩹 Yama dosyası + Excel | [Release `herdr-fixes-v19`](https://github.com/umutbudun94/herdr/releases/tag/herdr-fixes-v19) |
 | ⚙️ CI çalıştırmaları | herdr: [48296820378](https://github.com/umutbudun94/herdr/actions/runs/48296820378) · Zig/pi: [48298227159](https://github.com/umutbudun94/herdr/actions/runs/48298227159) · yayın: [48299615334](https://github.com/umutbudun94/herdr/actions/runs/48299615334), [48301159856](https://github.com/umutbudun94/herdr/actions/runs/48301159856). Actions geçmişindeki başarısız çalışmalar ara denemelerdir; geçerli kanıt bu çalışmalardır. |
+| ☀️ Sunshine yenilikleri (rapor + fork) | [`odev/sunshine/`](sunshine/README.md) · [umutbudun94/Sunshine `odev-yenilikler-v2`](https://github.com/umutbudun94/Sunshine/tree/odev-yenilikler-v2) |
 | 🌐 Zig ve pi yenilikleri (rapor + 2 yama serisi) | [`odev/yenilikler/`](yenilikler/README.md) · [Release `diger-projeler-v4`](https://github.com/umutbudun94/herdr/releases/tag/diger-projeler-v4) |
 
 <a id="bolum-2"></a>
@@ -533,3 +536,19 @@ Ders kapsamında verilen diğer iki projeye ([Zig](https://codeberg.org/ziglang/
 | P8 | pi | 🧮 Zaman ve önbellek profili: model/araç süresi, en yavaş araçlar (p50, max), önbellek isabet oranı, çıktı hızı | `bash p50 1.2s · max 31.0s`, `hit rate 60.0%` |
 
 ⚠️ Zig'in davranış kuralları LLM ile üretilmiş içeriği açıkça yasaklar ([Code of Conduct](https://ziglang.org/code-of-conduct/)). Bu yüzden Zig yamaları ders çalışması olarak fork'ta kalır ve bu hâliyle upstream'e gönderilemez.
+
+<a id="bolum-13"></a>
+
+## 13. ☀️ Sunshine: Linux'ta çözünürlük eşleştirme ve arayüz
+
+Hocanın eklediği üçüncü proje [SunshineStream/Sunshine](https://github.com/SunshineStream/Sunshine) için ayrı bir fork açıldı: [umutbudun94/Sunshine](https://github.com/umutbudun94/Sunshine), dal [`odev-yenilikler-v2`](https://github.com/umutbudun94/Sunshine/tree/odev-yenilikler-v2) (4 commit; bağımsız incelemeden sonraki düzeltilmiş sürüm). Hocanın belirttiği iki eksik (çözünürlük, arayüz) ve kendi seçtiğim üç ek yenilik yapıldı. **Ayrıntılı rapor: [`odev/sunshine/README.md`](sunshine/README.md).**
+
+| # | Yenilik | Kaynak | Test |
+|---|---|---|---|
+| S1 | 🖥️ Linux'ta istemci çözünürlüğüne otomatik geçiş (`xrandr`, `wlr-randr`, `kscreen-doctor`) ve akıştan/çökmeden sonra eski moda dönüş. Önceden Linux'ta bu ayarlar hiçbir şey yapmıyordu | Hoca: çözünürlük | 35 C++ + 2 yapılandırma |
+| S2 | 🧭 Web arayüzünde Linux ekran ayarları paneli ve ekran aracı seçimi | Hoca: GUI | 5 web |
+| S3 | 🎯 Desteklenmeyen çözünürlükte en yakın en-boy oranı / boyut / yenileme hızı seçimi | Ek | S1 içinde |
+| S4 | 🔍 Hazırlık komutlarının örnek istemci değerleriyle önizlenmesi | Ek | 5 web |
+| S5 | 💾 Ayarların JSON yedeği olarak dışa/içe aktarılması | Ek | 10 web |
+
+Doğrulama ([CI çalıştırması](https://github.com/umutbudun94/Sunshine/actions/runs/48558881955)): web arayüzü takımı **239/239**, `clang-format` temiz, Linux derlemesi ✅, yeni ve etkilenen C++ testleri **213/213** (gerçek `xrandr` testi dahil), tüm C++ takımı **1222/1228** (0 başarısız, 6 donanım testi atlandı).
