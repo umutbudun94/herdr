@@ -4519,7 +4519,12 @@ fn claude_session_hook_reports_on_python_without_time_ns() {
     )
     .unwrap();
 
-    let socket_path = base.join("herdr.sock");
+    // macOS caps a Unix socket path at 104 bytes (SUN_LEN) and its per-user
+    // temp dir is already long, so a socket inside `base` can overflow it.
+    // Bind a short name straight under the temp dir, as the remote bridge
+    // tests do, and remove it with `base` at the end.
+    let socket_path = std::env::temp_dir().join(format!("hpy-{}.sock", std::process::id()));
+    let _ = fs::remove_file(&socket_path);
     let listener = UnixListener::bind(&socket_path).unwrap();
     let server = std::thread::spawn(move || {
         let (mut stream, _) = listener.accept().unwrap();
@@ -4571,6 +4576,7 @@ fn claude_session_hook_reports_on_python_without_time_ns() {
     assert_eq!(request["params"]["agent_session_id"], "s1");
     assert!(request["params"]["seq"].as_u64().unwrap() > 0);
 
+    let _ = fs::remove_file(&socket_path);
     let _ = fs::remove_dir_all(base);
 }
 
