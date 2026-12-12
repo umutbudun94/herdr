@@ -9,7 +9,7 @@
 | **Fork** | [umutbudun94/herdr](https://github.com/umutbudun94/herdr) |
 | **Tarih** | Aralık 2026 |
 
-> **Yönetici özeti.** herdr'ın açık issue'ları tarandı; Linux'ta yeniden üretilebilen ve testle kanıtlanabilen **38 hata** kök nedenleriyle düzeltildi. Düzeltmeler sırasında görülen eksiklerden **8 yeni komut ve seçenek** geliştirildi; bunların öne çıkanları, elle yapılan kural yazma işini otomatikleştiren `agent suggest-rule`, algılama kurallarının doğruluğunu karışıklık matrisi ve kesinlik/duyarlılık ile **ölçen** `agent eval` ve yapay zekâ ajanlarını aynı görevde yarıştıran `agent race`'tir. 38 düzeltmenin 36'sına test eklendi; bu testlerin hatayı yakaladığı CI'da düzeltme geri alınarak ölçüldü (bkz. [6. bölüm](#bolum-6)): testli 36 `fix:` commit'inin 22'sinde düzeltmesiz kırmızı, 11'inde düzeltmesiz derlenmiyor, 1'inde (#5934) yakalamıyor, 2'si ölçülemedi (issue bazında 23 / 10 / 1 / 2); tüm değişiklikler projenin kendi CI kontrollerinden (lint, tüm test takımı, doküman testleri) geçti. Sonuç, upstream'e `git am` ile uygulanabilen **45 commit'lik bir yama serisi**dir.
+> **Yönetici özeti.** herdr'ın açık issue'ları tarandı; Linux'ta yeniden üretilebilen ve testle kanıtlanabilen **38 hata** kök nedenleriyle düzeltildi. Düzeltmeler sırasında görülen eksiklerden **8 yeni komut ve seçenek** geliştirildi; bunların öne çıkanları, elle yapılan kural yazma işini otomatikleştiren `agent suggest-rule`, algılama kurallarının doğruluğunu karışıklık matrisi ve kesinlik/duyarlılık ile **ölçen** `agent eval` ve yapay zekâ ajanlarını aynı görevde yarıştıran `agent race`'tir. 38 düzeltmenin 36'sına test eklendi; bu testlerin hatayı yakaladığı CI'da düzeltme geri alınarak ölçüldü (bkz. [6. bölüm](#bolum-6)): testli 36 `fix:` commit'inin 22'sinde düzeltmesiz kırmızı, 11'inde düzeltmesiz derlenmiyor, 1'inde (#5934) yakalamıyor, 2'si ölçülemedi (issue bazında 23 / 10 / 1 / 2); tüm değişiklikler projenin kendi CI kontrollerinden (lint, tüm test takımı, doküman testleri) geçti. Sonuç, upstream'e `git am` ile uygulanabilen **46 commit'lik bir yama serisi**dir.
 
 ## 📑 İçindekiler
 
@@ -38,9 +38,9 @@
 | 🧪 Eklenen otomatik test | **76** (72 Rust + 4 Bun/TypeScript) |
 | 🔁 Master'da çözülmüş hatalara regresyon testi | 2 |
 | 📝 Dokümantasyon düzeltmesi | 1 |
-| 📦 Commit / değişen dosya | 45 commit · 105 dosya · +4.558 / −211 satır |
+| 📦 Commit / değişen dosya | 46 commit · 105 dosya · +4.565 / −212 satır |
 | 🎯 Algılama regresyon kontrolü (`agent eval`, Devin örnek kümesi, 7 ekran) | **%100** (7/7; kurallar bu ekranlarla yazıldığı için genelleme değil regresyon ölçüsüdür) — [CI çalıştırması](https://github.com/umutbudun94/herdr/actions/runs/48296820378) |
-| 🔖 Son doğrulanan sürüm | `herdr-fixes-v19` başı `ecc55405da7f` · tüm takımda **4.223 test geçti** (17 atlandı) — [CI çalıştırması](https://github.com/umutbudun94/herdr/actions/runs/48296820378) · aynı kod ağacı (`ee1a40b`); commit mesajlarına `Co-Authored-By` satırı eklenince SHA'lar değişti ([48301159856](https://github.com/umutbudun94/herdr/actions/runs/48301159856)) |
+| 🔖 Son doğrulanan sürüm | `herdr-fixes-v19` başı `ecc55405da7f` · tüm takımda **4.223 test geçti** (17 atlandı) — [CI çalıştırması](https://github.com/umutbudun94/herdr/actions/runs/48296820378) · aynı kod ağacı (`ee1a40b`); commit mesajlarına `Co-Authored-By` satırı eklenince SHA'lar değişti ([48301159856](https://github.com/umutbudun94/herdr/actions/runs/48301159856)) · sonra yalnızca test dosyasını değiştiren [`54fb443`](https://github.com/umutbudun94/herdr/commit/54fb443107e63de00d31e9965d5f638e1b8037a2) eklendi (macOS'ta socket yolu 104 bayt sınırını aşıyordu, [hata veren çalıştırma](https://github.com/umutbudun94/herdr/actions/runs/47709791385)); dal başı artık `54fb443`, bu commit tüm takımla henüz CI'da çalıştırılmadı |
 | 🌍 Doküman dilleri | İngilizce, Japonca, Çince (çeviri eşliği CI'da kontrol edildi) |
 | 🔍 İncelenip gerekçesiyle bırakılan | 20 issue + 3 grup |
 | 🌐 Diğer projelere yenilik (Zig, pi) | **12** (Zig 4, pi 8; [ayrıntı](yenilikler/README.md)) |
@@ -53,7 +53,7 @@
 | 📄 Bu rapor | [`odev/README.md`](README.md) |
 | 📊 Excel tablosu (düzeltmeler, yeni özellikler, özet) | [`odev/herdr-odev-duzeltmeler.xlsx`](herdr-odev-duzeltmeler.xlsx) |
 | 🌿 Kod (temiz commit serisi) | [`herdr-fixes-v19` dalı](https://github.com/umutbudun94/herdr/tree/herdr-fixes-v19) |
-| 🩹 Yama dosyası + Excel | [Release `herdr-fixes-v19`](https://github.com/umutbudun94/herdr/releases/tag/herdr-fixes-v19) |
+| 🩹 Yama dosyası + Excel | [Release `herdr-fixes-v19`](https://github.com/umutbudun94/herdr/releases/tag/herdr-fixes-v19) (ilk 45 commit; 46. commit olan macOS test düzeltmesi yalnızca dalda) |
 | ⚙️ CI çalıştırmaları | herdr: [48296820378](https://github.com/umutbudun94/herdr/actions/runs/48296820378) · Zig/pi: [48298227159](https://github.com/umutbudun94/herdr/actions/runs/48298227159) · yayın: [48299615334](https://github.com/umutbudun94/herdr/actions/runs/48299615334), [48301159856](https://github.com/umutbudun94/herdr/actions/runs/48301159856). Actions geçmişindeki başarısız çalışmalar ara denemelerdir; geçerli kanıt bu çalışmalardır. |
 | ☀️ Sunshine yenilikleri (rapor + fork) | [`odev/sunshine/`](sunshine/README.md) · [umutbudun94/Sunshine `odev-yenilikler-v2`](https://github.com/umutbudun94/Sunshine/tree/odev-yenilikler-v2) |
 | 🌐 Zig ve pi yenilikleri (rapor + 2 yama serisi) | [`odev/yenilikler/`](yenilikler/README.md) · [Release `diger-projeler-v4`](https://github.com/umutbudun94/herdr/releases/tag/diger-projeler-v4) |
@@ -359,7 +359,7 @@ Her teslim, `apply-fixes` dalındaki bir GitHub Actions iş akışında **temiz 
 
 ## 7. 🔗 Commit serisi
 
-**Katkılar ile commit'lerin eşleşmesi (toplam 45):**
+**Katkılar ile commit'lerin eşleşmesi (toplam 46):**
 
 | Katkı | Commit | Not |
 |---|---|---|
@@ -368,8 +368,9 @@ Her teslim, `apply-fixes` dalındaki bir GitHub Actions iş akışında **temiz 
 | 1 doküman düzeltmesi (#5968) | 1 `docs:` | |
 | 8 yeni komut/seçenek | 4 `feat:` | list --status/summary/wait-all/check-manifest · suggest-rule · top/race · eval |
 | `agent race` adil zamanlama | 1 `fix:` | Her yarışçının süresi kendi isteminden ölçülür |
+| macOS test kararlılığı | 1 `test:` | `claude_session_hook_reports_on_python_without_time_ns` testi socket'i kısa bir yolda açar; macOS'ta 104 baytlık `SUN_LEN` sınırı aşılmaz |
 | Değişiklik günlüğü | 1 `docs:` | `CHANGELOG.md`'ye her düzeltme için kullanıcıya dönük bir `Fixed` satırı (issue numarasıyla). ⚠️ Yalnızca ders için tutuldu; upstream'de bu girdileri sürüm öncesi bakımcı yazar (bkz. [§9](#bolum-9)) |
-| **Toplam** | **45** | 37 + 1 (race) `fix:` + 1 `test:` + 2 `docs:` + 4 `feat:` |
+| **Toplam** | **46** | 37 + 1 (race) `fix:` + 2 `test:` + 2 `docs:` + 4 `feat:` |
 
 Aşağıdaki liste CI tarafından `herdr-fixes-v19` dalından otomatik üretilmiştir; her satır GitHub'daki commit'e bağlantıdır.
 
@@ -420,6 +421,7 @@ Aşağıdaki liste CI tarafından `herdr-fixes-v19` dalından otomatik üretilmi
 | 43 | [`09bc0f7`](https://github.com/umutbudun94/herdr/commit/09bc0f769e486cb3e273b0c0d65f8708ee75ad0b) | docs: list every fix in the changelog |
 | 44 | [`1fe28d1`](https://github.com/umutbudun94/herdr/commit/1fe28d112ef62eb001c5970a21ed4142b496b931) | fix: time each agent race racer from its own prompt |
 | 45 | [`ecc5540`](https://github.com/umutbudun94/herdr/commit/ecc55405da7fef45987b97e2ed35da55995a3d27) | feat: measure detection accuracy with agent eval |
+| 46 | [`54fb443`](https://github.com/umutbudun94/herdr/commit/54fb443107e63de00d31e9965d5f638e1b8037a2) | test: keep the python hook socket path under the macOS limit |
 
 <a id="bolum-8"></a>
 
@@ -465,7 +467,7 @@ Tekil issue'lar kod düzeyinde incelendi (ilgili dosyalar gerekçede belirtilmi�
 - **Platform:** Tüm testler Linux'ta yapıldı; macOS/Windows'a özel davranışlar doğrulanmadı.
 - **Ekran örnekleri:** Algılama düzeltmeleri issue'lardaki gerçek ekran metinleriyle test edildi; ilgili ajan programları kurulu değildi.
 - **Yeni özellikler:** `agent race` ve `agent top` çalışan bir herdr sunucusu ister; canlı ajanlarla değil, saf fonksiyonlar üzerinden birim testleriyle doğrulandı; `suggest-rule` kesin kural değil taslak üretir. `agent eval` ise gerçek binary ile CI'da çalıştırıldı; örnek kümesi tek ajanın 7 ekranıdır ve kurallar bu ekranlarla yazıldığı için sonucu bir **regresyon kontrolüdür**, farklı ekranlara genelleme ölçüsü değildir.
-- **Yapay zekâ desteği:** Analiz ve kod yazımında yapay zekâ asistanı (Claude) kullanıldı; bu, 45 commit'in **hepsinde** `Co-Authored-By` satırıyla belirtildi. İlk 13 commit'te eksik olan satır sonradan eklendi; bu sırada kod ağacının değişmediği CI'da kontrol edildi ([48301159856](https://github.com/umutbudun94/herdr/actions/runs/48301159856)). Issue seçimi, kapsam dışı kararları ve her değişikliğin incelenip kabulü tarafımdan yapıldı; doğruluk projenin kendi CI'ı ile kontrol edildi.
+- **Yapay zekâ desteği:** Analiz ve kod yazımında yapay zekâ asistanı (Claude) kullanıldı; bu, 46 commit'in **hepsinde** `Co-Authored-By` satırıyla belirtildi. İlk 13 commit'te eksik olan satır sonradan eklendi; bu sırada kod ağacının değişmediği CI'da kontrol edildi ([48301159856](https://github.com/umutbudun94/herdr/actions/runs/48301159856)). Issue seçimi, kapsam dışı kararları ve her değişikliğin incelenip kabulü tarafımdan yapıldı; doğruluk projenin kendi CI'ı ile kontrol edildi.
 
 <a id="bolum-10"></a>
 
@@ -483,7 +485,7 @@ Tekil issue'lar kod düzeyinde incelendi (ilgili dosyalar gerekçede belirtilmi�
 
 ```bash
 git clone https://github.com/umutbudun94/herdr && cd herdr                                        # fork'u indir
-git checkout herdr-fixes-v19                                     # 45 commit'lik seriyi içeren dal
+git checkout herdr-fixes-v19                                     # 46 commit'lik seriyi içeren dal
 cargo nextest run                                                # Rust testleri (eklenen 72 test dahil); 4 Bun testi için: just integration-assets-test
 cargo run -- agent check-manifest src/detect/manifests/claude.toml   # sunucu gerektirmeyen yeni özelliği dene
 ```
@@ -502,7 +504,7 @@ git -c user.name="Ad" -c user.email="e@posta" am herdr-fixes.patch
 | Dal | Amaç |
 |---|---|
 | `master` | Upstream `master` + bu rapor ve Excel (`odev/`) |
-| `herdr-fixes-v19` | Tüm değişiklikler: upstream `master` üzerine temiz, 45 commit'lik seri; her commit'te `Co-Authored-By` satırı var |
+| `herdr-fixes-v19` | Tüm değişiklikler: upstream `master` üzerine temiz, 46 commit'lik seri; her commit'te `Co-Authored-By` satırı var |
 | `herdr-fixes` | Aynı kod ağacı (`ee1a40b`), önceki commit mesajlarıyla; geçmiş korunsun diye değiştirilmedi |
 | `apply-fixes` | Teslim/CI dalı: yamaların uygulanıp test edildiği iş akışları |
 
