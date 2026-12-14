@@ -1,5 +1,7 @@
 # herdr — Açık Kaynak Katkı Çalışması
 
+> 📁 **Ödevin tamamı (herdr, Zig, pi, Sunshine) tek depoda toplandı: [umutbudun94/acik-kaynak-odevi](https://github.com/umutbudun94/acik-kaynak-odevi).** Bu klasör aynı raporların ilk yayımlandığı yerdir.
+
 ### 38 hata düzeltmesi · 8 yeni özellik · 76 yeni otomatik test (herdr) · Zig ve pi'ye 12 yenilik (32 test) · Sunshine'a 5 yenilik (57 test) · tamamı CI ile doğrulandı
 
 | | |
